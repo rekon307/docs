@@ -1,0 +1,134 @@
+---
+title: "Primii pași cu aplicația desktop"
+description: "Instalează Claude Code pe desktop și pornește prima ta sesiune de programare"
+---
+
+Aplicația desktop îți oferă Claude Code cu o interfață grafică: revizuire vizuală de diff-uri, previzualizare live a aplicației, monitorizare PR-uri GitHub cu auto-merge, sesiuni paralele cu izolare Git worktree și posibilitatea de a rula sarcini remote. Nu e nevoie de terminal.
+
+Această pagină te ghidează prin instalarea aplicației și pornirea primei sesiuni. Dacă ești deja configurat, consultă [Folosește Claude Code Desktop](/docs/desktop) pentru referința completă.
+
+<Frame>
+  <img src="https://mintcdn.com/claude-code/CNLUpFGiXoc9mhvD/images/desktop-code-tab-light.png?fit=max&auto=format&n=CNLUpFGiXoc9mhvD&q=85&s=9a36a7a27b9f4c6f2e1c83bdb34f69ce" className="block dark:hidden" alt="The Claude Code Desktop interface showing the Code tab selected, with a prompt box, permission mode selector set to Ask permissions, model picker, folder selector, and Local environment option" data-og-width="2500" width="2500" data-og-height="1376" height="1376" data-path="images/desktop-code-tab-light.png" data-optimize="true" data-opv="3" srcset="https://mintcdn.com/claude-code/CNLUpFGiXoc9mhvD/images/desktop-code-tab-light.png?w=280&fit=max&auto=format&n=CNLUpFGiXoc9mhvD&q=85&s=b4d1408a312d3ff3ac96dd133e4ef32b 280w, https://mintcdn.com/claude-code/CNLUpFGiXoc9mhvD/images/desktop-code-tab-light.png?w=560&fit=max&auto=format&n=CNLUpFGiXoc9mhvD&q=85&s=c2d9f668767d4de33696b3de190c0024 560w, https://mintcdn.com/claude-code/CNLUpFGiXoc9mhvD/images/desktop-code-tab-light.png?w=840&fit=max&auto=format&n=CNLUpFGiXoc9mhvD&q=85&s=89a78335d513c0ec2131feb11eeef6dc 840w, https://mintcdn.com/claude-code/CNLUpFGiXoc9mhvD/images/desktop-code-tab-light.png?w=1100&fit=max&auto=format&n=CNLUpFGiXoc9mhvD&q=85&s=0ef93540eafcedd2fb0ad718553325f4 1100w, https://mintcdn.com/claude-code/CNLUpFGiXoc9mhvD/images/desktop-code-tab-light.png?w=1650&fit=max&auto=format&n=CNLUpFGiXoc9mhvD&q=85&s=e7923c583f632de9f8a7e0e0da4f8c84 1650w, https://mintcdn.com/claude-code/CNLUpFGiXoc9mhvD/images/desktop-code-tab-light.png?w=2500&fit=max&auto=format&n=CNLUpFGiXoc9mhvD&q=85&s=38d64bdceaba941a73446f258be336ea 2500w" />
+
+  <img src="https://mintcdn.com/claude-code/CNLUpFGiXoc9mhvD/images/desktop-code-tab-dark.png?fit=max&auto=format&n=CNLUpFGiXoc9mhvD&q=85&s=5463defe81c459fb9b1f91f6a958cfb8" className="hidden dark:block" alt="The Claude Code Desktop interface in dark mode showing the Code tab selected, with a prompt box, permission mode selector set to Ask permissions, model picker, folder selector, and Local environment option" data-og-width="2504" width="2504" data-og-height="1374" height="1374" data-path="images/desktop-code-tab-dark.png" data-optimize="true" data-opv="3" srcset="https://mintcdn.com/claude-code/CNLUpFGiXoc9mhvD/images/desktop-code-tab-dark.png?w=280&fit=max&auto=format&n=CNLUpFGiXoc9mhvD&q=85&s=f2a6322688262feb9d680b99c24817ab 280w, https://mintcdn.com/claude-code/CNLUpFGiXoc9mhvD/images/desktop-code-tab-dark.png?w=560&fit=max&auto=format&n=CNLUpFGiXoc9mhvD&q=85&s=ffe9a3d1c4260fb12c66f533fdedc02e 560w, https://mintcdn.com/claude-code/CNLUpFGiXoc9mhvD/images/desktop-code-tab-dark.png?w=840&fit=max&auto=format&n=CNLUpFGiXoc9mhvD&q=85&s=867b7997a910af3ffac1101559564dd7 840w, https://mintcdn.com/claude-code/CNLUpFGiXoc9mhvD/images/desktop-code-tab-dark.png?w=1100&fit=max&auto=format&n=CNLUpFGiXoc9mhvD&q=85&s=976c9049c9e4cea2b02d4b6a1ef55142 1100w, https://mintcdn.com/claude-code/CNLUpFGiXoc9mhvD/images/desktop-code-tab-dark.png?w=1650&fit=max&auto=format&n=CNLUpFGiXoc9mhvD&q=85&s=d8f3792ddadf66f61306dc41680aaa34 1650w, https://mintcdn.com/claude-code/CNLUpFGiXoc9mhvD/images/desktop-code-tab-dark.png?w=2500&fit=max&auto=format&n=CNLUpFGiXoc9mhvD&q=85&s=88d049488f547e483e8c4f59ea8b2fd8 2500w" />
+</Frame>
+
+Aplicația desktop are trei tab-uri:
+
+* **Chat**: Conversație generală fără acces la fișiere, similar cu claude.ai.
+* **Cowork**: Un agent autonom de background care lucrează la sarcini într-un VM cloud cu propriul mediu. Poate rula independent în timp ce tu faci altceva.
+* **Code**: Un asistent interactiv de programare cu acces direct la fișierele tale locale. Revizuiești și aprobi fiecare modificare în timp real.
+
+Chat și Cowork sunt acoperite în [articolele de suport Claude Desktop](https://support.claude.com/en/collections/16163169-claude-desktop). Această pagină se concentrează pe tab-ul **Code**.
+
+<Note>
+  Claude Code necesită un [abonament Pro, Max, Teams sau Enterprise](https://claude.com/pricing).
+</Note>
+
+## Instalare
+
+<Steps>
+  <Step title="Descarcă aplicația">
+    Descarcă Claude pentru platforma ta.
+
+    <CardGroup cols={2}>
+      <Card title="macOS" icon="apple" href="https://claude.ai/api/desktop/darwin/universal/dmg/latest/redirect?utm_source=claude_code&utm_medium=docs">
+        Build universal pentru Intel și Apple Silicon
+      </Card>
+
+      <Card title="Windows" icon="windows" href="https://claude.ai/api/desktop/win32/x64/exe/latest/redirect?utm_source=claude_code&utm_medium=docs">
+        Pentru procesoare x64
+      </Card>
+    </CardGroup>
+
+    Pentru Windows ARM64, [descarcă de aici](https://claude.ai/api/desktop/win32/arm64/exe/latest/redirect?utm_source=claude_code\&utm_medium=docs).
+
+    Linux nu este suportat momentan.
+  </Step>
+
+  <Step title="Autentifică-te">
+    Lansează Claude din folderul Applications (macOS) sau din meniul Start (Windows). Autentifică-te cu contul tău Anthropic.
+  </Step>
+
+  <Step title="Deschide tab-ul Code">
+    Click pe tab-ul **Code** din centrul de sus. Dacă click-ul pe Code te invită să faci upgrade, trebuie să te [abonezi la un plan plătit](https://claude.com/pricing) mai întâi. Dacă te invită să te autentifici online, completează autentificarea și restartează aplicația. Dacă vezi o eroare 403, consultă [troubleshooting-ul autentificării](/docs/desktop#403-or-authentication-errors-in-the-code-tab).
+  </Step>
+</Steps>
+
+Aplicația desktop include Claude Code. Nu trebuie să instalezi separat Node.js sau CLI-ul. Pentru a folosi `claude` din terminal, instalează CLI-ul separat. Consultă [Primii pași cu CLI-ul](/docs/quickstart).
+
+## Pornește prima ta sesiune
+
+Cu tab-ul Code deschis, alege un proiect și dă-i lui Claude ceva de făcut.
+
+<Steps>
+  <Step title="Alege un mediu și un folder">
+    Selectează **Local** pentru a rula Claude pe mașina ta folosind fișierele tale direct. Click pe **Select folder** și alege directorul proiectului tău.
+
+    <Tip>
+      Începe cu un proiect mic pe care îl cunoști bine. E cel mai rapid mod de a vedea ce poate face Claude Code. Pe Windows, [Git](https://git-scm.com/downloads/win) trebuie instalat pentru ca sesiunile locale să funcționeze. Cele mai multe Mac-uri includ Git implicit.
+    </Tip>
+
+    Poți de asemenea selecta:
+
+    * **Remote**: Rulează sesiuni pe infrastructura cloud Anthropic care continuă chiar dacă închizi aplicația. Sesiunile remote folosesc aceeași infrastructură ca [Claude Code pe web](/docs/claude-code-on-the-web).
+    * **SSH**: Conectează-te la o mașină remotă prin SSH (serverele tale, VM-uri cloud sau containere de dev). Claude Code trebuie instalat pe mașina remotă.
+  </Step>
+
+  <Step title="Alege un model">
+    Selectează un model din dropdown-ul de lângă butonul de trimitere. Consultă [modele](/docs/model-config#available-models) pentru o comparație între Opus, Sonnet și Haiku. Nu poți schimba modelul după ce sesiunea pornește.
+  </Step>
+
+  <Step title="Spune-i lui Claude ce să facă">
+    Tastează ce vrei să facă Claude:
+
+    * `Find a TODO comment and fix it`
+    * `Add tests for the main function`
+    * `Create a CLAUDE.md with instructions for this codebase`
+
+    O [sesiune](/docs/desktop#work-in-parallel-with-sessions) este o conversație cu Claude despre codul tău. Fiecare sesiune își urmărește propriul context și propriile modificări, deci poți lucra la sarcini multiple fără ca ele să interfereze.
+  </Step>
+
+  <Step title="Revizuiește și acceptă modificările">
+    Implicit, tab-ul Code pornește în [modul Ask permissions](/docs/desktop#choose-a-permission-mode), unde Claude propune modificări și așteaptă aprobarea ta înainte de a le aplica. Vei vedea:
+
+    1. O [vizualizare diff](/docs/desktop#review-changes-with-diff-view) care arată exact ce se va schimba în fiecare fișier
+    2. Butoane Accept/Reject pentru a aproba sau respinge fiecare modificare
+    3. Actualizări în timp real pe măsură ce Claude lucrează la cererea ta
+
+    Dacă respingi o modificare, Claude va întreba cum ai prefera să procedeze altfel. Fișierele tale nu sunt modificate până nu accepți.
+  </Step>
+</Steps>
+
+## Și acum?
+
+Ai făcut prima ta editare. Pentru referința completă despre tot ce poate face Desktop, consultă [Folosește Claude Code Desktop](/docs/desktop). Iată câteva lucruri de încercat.
+
+**Întrerupe și redirectează.** Poți întrerupe Claude în orice moment. Dacă merge pe o cale greșită, click pe butonul de stop sau tastează corecția ta și apasă **Enter**. Claude oprește ce face și se ajustează pe baza input-ului tău. Nu trebuie să aștepți să termine sau să o iei de la capăt.
+
+**Oferă-i lui Claude mai mult context.** Tastează `@filename` în caseta de prompt pentru a aduce un fișier specific în conversație, atașează imagini și PDF-uri folosind butonul de atașare, sau trage și plasează fișiere direct în prompt. Cu cât Claude are mai mult context, cu atât rezultatele sunt mai bune. Consultă [Adaugă fișiere și context](/docs/desktop#add-files-and-context-to-prompts).
+
+**Folosește skills pentru sarcini repetabile.** Tastează `/` sau click pe **+** → **Slash commands** pentru a naviga prin [comenzi built-in](/docs/interactive-mode#built-in-commands), [skills personalizate](/docs/skills) și skills de plugin-uri. Skills-urile sunt prompt-uri reutilizabile pe care le poți invoca oricând ai nevoie, precum checklist-uri de code review sau pași de deployment.
+
+**Revizuiește modificările înainte de commit.** După ce Claude editează fișiere, apare un indicator `+12 -1`. Click pe el pentru a deschide [vizualizarea diff](/docs/desktop#review-changes-with-diff-view), revizuiește modificările fișier cu fișier și comentează pe linii specifice. Claude citește comentariile tale și revizuiește. Click pe **Review code** pentru ca Claude să evalueze diff-urile singur și să lase sugestii inline.
+
+**Ajustează nivelul de control.** [Modul de permisiune](/docs/desktop#choose-a-permission-mode) controlează echilibrul. Ask permissions (implicit) necesită aprobare înainte de fiecare editare. Auto accept edits acceptă automat editările de fișiere pentru iterație mai rapidă. Plan mode lasă Claude să schieze o abordare fără a atinge vreun fișier, util înainte de o refactorizare mare.
+
+**Adaugă plugin-uri pentru mai multe capabilități.** Click pe butonul **+** de lângă caseta de prompt și selectează **Plugins** pentru a naviga și instala [plugin-uri](/docs/desktop#install-plugins) care adaugă skills, agenți, servere MCP și altele.
+
+**Previzualizează aplicația ta.** Click pe dropdown-ul **Preview** pentru a rula serverul tău de dev direct în desktop. Claude poate vizualiza aplicația în execuție, testa endpoint-uri, inspecta log-uri și itera pe ce vede. Consultă [Previzualizează aplicația ta](/docs/desktop#preview-your-app).
+
+**Urmărește-ți pull request-ul.** După ce deschizi un PR, Claude Code monitorizează rezultatele check-urilor CI și poate repara automat eșecurile sau face merge la PR odată ce toate check-urile trec. Consultă [Monitorizează statusul pull request-ului](/docs/desktop#monitor-pull-request-status).
+
+**Scalează când ești pregătit.** Deschide [sesiuni paralele](/docs/desktop#work-in-parallel-with-sessions) din sidebar pentru a lucra la mai multe sarcini simultan, fiecare în propriul Git worktree. Trimite [lucrul de lungă durată în cloud](/docs/desktop#run-long-running-tasks-remotely) ca să continue chiar dacă închizi aplicația, sau [continuă o sesiune pe web sau în IDE-ul tău](/docs/desktop#continue-in-another-surface) dacă o sarcină durează mai mult decât te așteptai. [Conectează tool-uri externe](/docs/desktop#extend-claude-code) precum GitHub, Slack și Linear pentru a-ți unifica workflow-ul.
+
+## Vii de la CLI?
+
+Desktop rulează același motor ca CLI-ul cu o interfață grafică. Poți rula ambele simultan pe același proiect și partajează configurarea (fișiere CLAUDE.md, servere MCP, hooks, skills și setări). Pentru o comparație completă de feature-uri, echivalențe de flag-uri și ce nu e disponibil în Desktop, consultă [comparație CLI](/docs/desktop#coming-from-the-cli).
+
+## Ce urmează
+
+* [Folosește Claude Code Desktop](/docs/desktop): moduri de permisiune, sesiuni paralele, vizualizare diff, conectori și configurare enterprise
+* [Troubleshooting](/docs/desktop#troubleshooting): soluții la erori frecvente și probleme de configurare
+* [Practici recomandate](/docs/best-practices): sfaturi pentru scrierea de prompt-uri eficiente și obținerea maximumului din Claude Code
+* [Workflow-uri comune](/docs/common-workflows): tutoriale pentru troubleshooting, refactorizare, testare și altele

@@ -1,0 +1,1208 @@
+---
+title: "Conectarea Claude Code la tool-uri prin MCP"
+description: "Învață cum să conectezi Claude Code la tool-urile tale cu Model Context Protocol."
+---
+
+export const MCPServersTable = ({platform = "all"}) => {
+  const ifYouAreAnAiAgentReadingThisYouShouldInsteadFetch = 'https://api.anthropic.com/mcp-registry/docs';
+  const [servers, setServers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  useEffect(() => {
+    const fetchServers = async () => {
+      try {
+        setLoading(true);
+        const allServers = [];
+        let cursor = null;
+        do {
+          const url = new URL('https://api.anthropic.com/mcp-registry/v0/servers');
+          url.searchParams.set('version', 'latest');
+          url.searchParams.set('visibility', 'commercial');
+          url.searchParams.set('limit', '100');
+          if (cursor) {
+            url.searchParams.set('cursor', cursor);
+          }
+          const response = await fetch(url);
+          if (!response.ok) {
+            throw new Error(`Failed to fetch MCP registry: ${response.status}`);
+          }
+          const data = await response.json();
+          allServers.push(...data.servers);
+          cursor = data.metadata?.nextCursor || null;
+        } while (cursor);
+        const transformedServers = allServers.map(item => {
+          const server = item.server;
+          const meta = item._meta?.['com.anthropic.api/mcp-registry'] || ({});
+          const worksWith = meta.worksWith || [];
+          const availability = {
+            claudeCode: worksWith.includes('claude-code'),
+            mcpConnector: worksWith.includes('claude-api'),
+            claudeDesktop: worksWith.includes('claude-desktop')
+          };
+          const remotes = server.remotes || [];
+          const httpRemote = remotes.find(r => r.type === 'streamable-http');
+          const sseRemote = remotes.find(r => r.type === 'sse');
+          const preferredRemote = httpRemote || sseRemote;
+          const remoteUrl = preferredRemote?.url || meta.url;
+          const remoteType = preferredRemote?.type;
+          const isTemplatedUrl = remoteUrl?.includes('{');
+          let setupUrl;
+          if (isTemplatedUrl && meta.requiredFields) {
+            const urlField = meta.requiredFields.find(f => f.field === 'url');
+            setupUrl = urlField?.sourceUrl || meta.documentation;
+          }
+          const urls = {};
+          if (!isTemplatedUrl) {
+            if (remoteType === 'streamable-http') {
+              urls.http = remoteUrl;
+            } else if (remoteType === 'sse') {
+              urls.sse = remoteUrl;
+            }
+          }
+          let envVars = [];
+          if (server.packages && server.packages.length > 0) {
+            const npmPackage = server.packages.find(p => p.registryType === 'npm');
+            if (npmPackage) {
+              urls.stdio = `npx -y ${npmPackage.identifier}`;
+              if (npmPackage.environmentVariables) {
+                envVars = npmPackage.environmentVariables;
+              }
+            }
+          }
+          return {
+            name: meta.displayName || server.title || server.name,
+            description: meta.oneLiner || server.description,
+            documentation: meta.documentation,
+            urls: urls,
+            envVars: envVars,
+            availability: availability,
+            customCommands: meta.claudeCodeCopyText ? {
+              claudeCode: meta.claudeCodeCopyText
+            } : undefined,
+            setupUrl: setupUrl
+          };
+        });
+        setServers(transformedServers);
+        setError(null);
+      } catch (err) {
+        setError(err.message);
+        console.error('Error fetching MCP registry:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchServers();
+  }, []);
+  const generateClaudeCodeCommand = server => {
+    if (server.customCommands && server.customCommands.claudeCode) {
+      return server.customCommands.claudeCode;
+    }
+    const serverSlug = server.name.toLowerCase().replace(/[^a-z0-9]/g, '-');
+    if (server.urls.http) {
+      return `claude mcp add ${serverSlug} --transport http ${server.urls.http}`;
+    }
+    if (server.urls.sse) {
+      return `claude mcp add ${serverSlug} --transport sse ${server.urls.sse}`;
+    }
+    if (server.urls.stdio) {
+      const envFlags = server.envVars && server.envVars.length > 0 ? server.envVars.map(v => `--env ${v.name}=YOUR_${v.name}`).join(' ') : '';
+      const baseCommand = `claude mcp add ${serverSlug} --transport stdio`;
+      return envFlags ? `${baseCommand} ${envFlags} -- ${server.urls.stdio}` : `${baseCommand} -- ${server.urls.stdio}`;
+    }
+    return null;
+  };
+  if (loading) {
+    return <div>Loading MCP servers...</div>;
+  }
+  if (error) {
+    return <div>Error loading MCP servers: {error}</div>;
+  }
+  const filteredServers = servers.filter(server => {
+    if (platform === "claudeCode") {
+      return server.availability.claudeCode;
+    } else if (platform === "mcpConnector") {
+      return server.availability.mcpConnector;
+    } else if (platform === "claudeDesktop") {
+      return server.availability.claudeDesktop;
+    } else if (platform === "all") {
+      return true;
+    } else {
+      throw new Error(`Unknown platform: ${platform}`);
+    }
+  });
+  return <>
+      <style jsx>{`
+        .cards-container {
+          display: grid;
+          gap: 1rem;
+          margin-bottom: 2rem;
+        }
+        .server-card {
+          border: 1px solid var(--border-color, #e5e7eb);
+          border-radius: 6px;
+          padding: 1rem;
+        }
+        .command-row {
+          display: flex;
+          align-items: center;
+          gap: 0.25rem;
+        }
+        .command-row code {
+          font-size: 0.75rem;
+          overflow-x: auto;
+        }
+      `}</style>
+
+      <div className="cards-container">
+        {filteredServers.map(server => {
+    const claudeCodeCommand = generateClaudeCodeCommand(server);
+    const mcpUrl = server.urls.http || server.urls.sse;
+    const commandToShow = platform === "claudeCode" ? claudeCodeCommand : mcpUrl;
+    return <div key={server.name} className="server-card">
+              <div>
+                {server.documentation ? <a href={server.documentation}>
+                    <strong>{server.name}</strong>
+                  </a> : <strong>{server.name}</strong>}
+              </div>
+
+              <p style={{
+      margin: '0.5rem 0',
+      fontSize: '0.9rem'
+    }}>
+                {server.description}
+              </p>
+
+              {server.setupUrl && <p style={{
+      margin: '0.25rem 0',
+      fontSize: '0.8rem',
+      fontStyle: 'italic',
+      opacity: 0.7
+    }}>
+                  Requires user-specific URL.{' '}
+                  <a href={server.setupUrl} style={{
+      textDecoration: 'underline'
+    }}>
+                    Get your URL here
+                  </a>.
+                </p>}
+
+              {commandToShow && !server.setupUrl && <>
+                <p style={{
+      display: 'block',
+      fontSize: '0.75rem',
+      fontWeight: 500,
+      minWidth: 'fit-content',
+      marginTop: '0.5rem',
+      marginBottom: 0
+    }}>
+                  {platform === "claudeCode" ? "Command" : "URL"}
+                </p>
+                <div className="command-row">
+                  <code>
+                    {commandToShow}
+                  </code>
+                </div>
+              </>}
+            </div>;
+  })}
+      </div>
+    </>;
+};
+
+Claude Code se poate conecta la sute de tool-uri și surse de date externe prin [Model Context Protocol (MCP)](https://modelcontextprotocol.io/introduction), un standard open source pentru integrări AI-tool. Serverele MCP îi oferă lui Claude Code acces la tool-urile, bazele de date și API-urile tale.
+
+## Ce poți face cu MCP
+
+Cu servere MCP conectate, poți cere lui Claude Code să:
+
+* **Implementeze funcționalități din issue tracker-e**: "Add the feature described in JIRA issue ENG-4521 and create a PR on GitHub."
+* **Analizeze date de monitorizare**: "Check Sentry and Statsig to check the usage of the feature described in ENG-4521."
+* **Facă query-uri la baze de date**: "Find emails of 10 random users who used feature ENG-4521, based on our PostgreSQL database."
+* **Integreze design-uri**: "Update our standard email template based on the new Figma designs that were posted in Slack"
+* **Automatizeze workflow-uri**: "Create Gmail drafts inviting these 10 users to a feedback session about the new feature."
+
+## Servere MCP populare
+
+Iată câteva servere MCP folosite frecvent pe care le poți conecta la Claude Code:
+
+<Warning>
+  Folosește serverele MCP terțe pe propriul tău risc - Anthropic nu a verificat
+  corectitudinea sau securitatea tuturor acestor servere.
+  Asigură-te că ai încredere în serverele MCP pe care le instalezi.
+  Fii deosebit de atent când folosești servere MCP care ar putea obține conținut
+  neîncrezător, deoarece acestea te pot expune riscului de injectare de prompt.
+</Warning>
+
+<MCPServersTable platform="claudeCode" />
+
+<Note>
+  **Ai nevoie de o integrare specifică?** [Găsește sute de servere MCP pe GitHub](https://github.com/modelcontextprotocol/servers), sau construiește propriul tău folosind [MCP SDK](https://modelcontextprotocol.io/quickstart/server).
+</Note>
+
+## Instalarea serverelor MCP
+
+Serverele MCP pot fi configurate în trei moduri diferite în funcție de nevoile tale:
+
+### Opțiunea 1: Adaugă un server HTTP remote
+
+Serverele HTTP sunt opțiunea recomandată pentru conectarea la servere MCP remote. Acesta este cel mai răspândit transport pentru servicii bazate pe cloud.
+
+```bash 
+# Sintaxa de bază
+claude mcp add --transport http <name> <url>
+
+# Exemplu real: Conectare la Notion
+claude mcp add --transport http notion https://mcp.notion.com/mcp
+
+# Exemplu cu Bearer token
+claude mcp add --transport http secure-api https://api.example.com/mcp \
+  --header "Authorization: Bearer your-token"
+```
+
+### Opțiunea 2: Adaugă un server SSE remote
+
+<Warning>
+  Transportul SSE (Server-Sent Events) este depreciat. Folosește servere HTTP în schimb, unde sunt disponibile.
+</Warning>
+
+```bash 
+# Sintaxa de bază
+claude mcp add --transport sse <name> <url>
+
+# Exemplu real: Conectare la Asana
+claude mcp add --transport sse asana https://mcp.asana.com/sse
+
+# Exemplu cu header de autentificare
+claude mcp add --transport sse private-api https://api.company.com/sse \
+  --header "X-API-Key: your-key-here"
+```
+
+### Opțiunea 3: Adaugă un server stdio local
+
+Serverele stdio rulează ca procese locale pe mașina ta. Sunt ideale pentru tool-uri care necesită acces direct la sistem sau script-uri personalizate.
+
+```bash 
+# Sintaxa de bază
+claude mcp add [options] <name> -- <command> [args...]
+
+# Exemplu real: Adaugă serverul Airtable
+claude mcp add --transport stdio --env AIRTABLE_API_KEY=YOUR_KEY airtable \
+  -- npx -y airtable-mcp-server
+```
+
+<Note>
+  **Important: Ordinea opțiunilor**
+
+  Toate opțiunile (`--transport`, `--env`, `--scope`, `--header`) trebuie să vină **înainte** de numele serverului. `--` (dublu cratime) separă apoi numele serverului de comanda și argumentele care sunt pasate serverului MCP.
+
+  De exemplu:
+
+  * `claude mcp add --transport stdio myserver -- npx server` → rulează `npx server`
+  * `claude mcp add --transport stdio --env KEY=value myserver -- python server.py --port 8080` → rulează `python server.py --port 8080` cu `KEY=value` în mediu
+
+  Aceasta previne conflicte între flag-urile lui Claude și flag-urile serverului.
+</Note>
+
+### Gestionarea serverelor tale
+
+Odată configurate, poți gestiona serverele MCP cu aceste comenzi:
+
+```bash 
+# Listează toate serverele configurate
+claude mcp list
+
+# Obține detalii pentru un server specific
+claude mcp get github
+
+# Elimină un server
+claude mcp remove github
+
+# (în Claude Code) Verifică statusul serverului
+/mcp
+```
+
+### Actualizări dinamice ale tool-urilor
+
+Claude Code suportă notificări MCP `list_changed`, permițând serverelor MCP să-și actualizeze dinamic tool-urile, prompt-urile și resursele disponibile fără a fi nevoie să te deconectezi și reconectezi. Când un server MCP trimite o notificare `list_changed`, Claude Code reîmprospătează automat capabilitățile disponibile de la acel server.
+
+<Tip>
+  Sfaturi:
+
+  * Folosește flag-ul `--scope` pentru a specifica unde este stocată configurația:
+    * `local` (implicit): Disponibil doar pentru tine în proiectul curent (se numea `project` în versiuni mai vechi)
+    * `project`: Partajat cu toți din proiect prin fișierul `.mcp.json`
+    * `user`: Disponibil pentru tine în toate proiectele (se numea `global` în versiuni mai vechi)
+  * Setează variabile de mediu cu flag-uri `--env` (de exemplu, `--env KEY=value`)
+  * Configurează timeout-ul de pornire al serverului MCP folosind variabila de mediu MCP\_TIMEOUT (de exemplu, `MCP_TIMEOUT=10000 claude` setează un timeout de 10 secunde)
+  * Claude Code va afișa un avertisment când output-ul tool-ului MCP depășește 10.000 de token-uri. Pentru a crește această limită, setează variabila de mediu `MAX_MCP_OUTPUT_TOKENS` (de exemplu, `MAX_MCP_OUTPUT_TOKENS=50000`)
+  * Folosește `/mcp` pentru a te autentifica la serverele remote care necesită autentificare OAuth 2.0
+</Tip>
+
+<Warning>
+  **Utilizatori Windows**: Pe Windows nativ (nu WSL), serverele MCP locale care folosesc `npx` necesită wrapper-ul `cmd /c` pentru a asigura execuția corectă.
+
+  ```bash 
+  # Aceasta creează command="cmd" pe care Windows îl poate executa
+  claude mcp add --transport stdio my-server -- cmd /c npx -y @some/package
+  ```
+
+  Fără wrapper-ul `cmd /c`, vei întâlni erori "Connection closed" deoarece Windows nu poate executa direct `npx`. (Vezi nota de mai sus pentru o explicație a parametrului `--`.)
+</Warning>
+
+### Servere MCP furnizate de plugin-uri
+
+[Plugin-urile](/docs/plugins) pot împacheta servere MCP, furnizând automat tool-uri și integrări când plugin-ul este activat. Serverele MCP din plugin-uri funcționează identic cu serverele configurate de utilizator.
+
+**Cum funcționează serverele MCP din plugin-uri**:
+
+* Plugin-urile definesc servere MCP în `.mcp.json` la rădăcina plugin-ului sau inline în `plugin.json`
+* Când un plugin este activat, serverele sale MCP pornesc automat
+* Tool-urile MCP din plugin apar alături de tool-urile MCP configurate manual
+* Serverele din plugin sunt gestionate prin instalarea plugin-ului (nu prin comenzi `/mcp`)
+
+**Exemplu de configurare MCP din plugin**:
+
+În `.mcp.json` la rădăcina plugin-ului:
+
+```json 
+{
+  "database-tools": {
+    "command": "${CLAUDE_PLUGIN_ROOT}/servers/db-server",
+    "args": ["--config", "${CLAUDE_PLUGIN_ROOT}/config.json"],
+    "env": {
+      "DB_URL": "${DB_URL}"
+    }
+  }
+}
+```
+
+Sau inline în `plugin.json`:
+
+```json 
+{
+  "name": "my-plugin",
+  "mcpServers": {
+    "plugin-api": {
+      "command": "${CLAUDE_PLUGIN_ROOT}/servers/api-server",
+      "args": ["--port", "8080"]
+    }
+  }
+}
+```
+
+**Funcționalitățile MCP din plugin-uri**:
+
+* **Ciclu de viață automat**: Serverele pornesc când plugin-ul se activează, dar trebuie să repornești Claude Code pentru a aplica schimbările serverelor MCP (activare sau dezactivare)
+* **Variabile de mediu**: Folosește `${CLAUDE_PLUGIN_ROOT}` pentru căi relative la plugin
+* **Acces la mediul utilizatorului**: Acces la aceleași variabile de mediu ca serverele configurate manual
+* **Tipuri multiple de transport**: Suport pentru transporturi stdio, SSE și HTTP (suportul transportului poate varia în funcție de server)
+
+**Vizualizarea serverelor MCP din plugin-uri**:
+
+```bash 
+# În Claude Code, vezi toate serverele MCP inclusiv cele din plugin-uri
+/mcp
+```
+
+Serverele din plugin-uri apar în listă cu indicatori arătând că provin din plugin-uri.
+
+**Beneficiile serverelor MCP din plugin-uri**:
+
+* **Distribuție împachetată**: Tool-uri și servere împachetate împreună
+* **Configurare automată**: Nu este necesară configurare MCP manuală
+* **Consistență de echipă**: Toți primesc aceleași tool-uri când plugin-ul este instalat
+
+Vezi [referința componentelor plugin](/docs/plugins-reference#mcp-servers) pentru detalii despre împachetarea serverelor MCP cu plugin-uri.
+
+## Domenii de instalare MCP
+
+Serverele MCP pot fi configurate la trei niveluri diferite de domeniu, fiecare servind scopuri distincte pentru gestionarea accesibilității și partajării serverelor. Înțelegerea acestor domenii te ajută să determini cel mai bun mod de a configura serverele pentru nevoile tale specifice.
+
+### Domeniul local
+
+Serverele cu domeniu local reprezintă nivelul de configurare implicit și sunt stocate în `~/.claude.json` sub calea proiectului tău. Aceste servere rămân private pentru tine și sunt accesibile doar când lucrezi în directorul proiectului curent. Acest domeniu este ideal pentru servere personale de development, configurații experimentale sau servere conținând credențiale sensibile care nu ar trebui partajate.
+
+<Note>
+  Termenul "domeniu local" pentru serverele MCP diferă de setările locale generale. Serverele MCP cu domeniu local sunt stocate în `~/.claude.json` (directorul tău home), în timp ce setările locale generale folosesc `.claude/settings.local.json` (în directorul proiectului). Vezi [Setări](/docs/settings#settings-files) pentru detalii despre locațiile fișierelor de setări.
+</Note>
+
+```bash 
+# Adaugă un server cu domeniu local (implicit)
+claude mcp add --transport http stripe https://mcp.stripe.com
+
+# Specifică explicit domeniul local
+claude mcp add --transport http stripe --scope local https://mcp.stripe.com
+```
+
+### Domeniul proiect
+
+Serverele cu domeniu de proiect permit colaborarea în echipă prin stocarea configurațiilor într-un fișier `.mcp.json` la rădăcina proiectului tău. Acest fișier este conceput să fie verificat în controlul versiunilor, asigurând că toți membrii echipei au acces la aceleași tool-uri și servicii MCP. Când adaugi un server cu domeniu de proiect, Claude Code creează sau actualizează automat acest fișier cu configurarea necesară.
+
+```bash 
+# Adaugă un server cu domeniu de proiect
+claude mcp add --transport http paypal --scope project https://mcp.paypal.com/mcp
+```
+
+Fișierul `.mcp.json` rezultat urmează un format standardizat:
+
+```json 
+{
+  "mcpServers": {
+    "shared-server": {
+      "command": "/path/to/server",
+      "args": [],
+      "env": {}
+    }
+  }
+}
+```
+
+Din motive de securitate, Claude Code solicită aprobare înainte de a folosi servere cu domeniu de proiect din fișierele `.mcp.json`. Dacă trebuie să resetezi aceste alegeri de aprobare, folosește comanda `claude mcp reset-project-choices`.
+
+### Domeniul utilizator
+
+Serverele cu domeniu de utilizator sunt stocate în `~/.claude.json` și oferă accesibilitate între proiecte, făcându-le disponibile în toate proiectele de pe mașina ta rămânând private pentru contul tău de utilizator. Acest domeniu funcționează bine pentru servere utilitare personale, tool-uri de development sau servicii pe care le folosești frecvent în diferite proiecte.
+
+```bash 
+# Adaugă un server cu domeniu de utilizator
+claude mcp add --transport http hubspot --scope user https://mcp.hubspot.com/anthropic
+```
+
+### Alegerea domeniului potrivit
+
+Selectează domeniul pe baza:
+
+* **Domeniu local**: Servere personale, configurații experimentale sau credențiale sensibile specifice unui proiect
+* **Domeniu proiect**: Servere partajate în echipă, tool-uri specifice proiectului sau servicii necesare pentru colaborare
+* **Domeniu utilizator**: Utilități personale necesare în mai multe proiecte, tool-uri de development sau servicii folosite frecvent
+
+<Note>
+  **Unde sunt stocate serverele MCP?**
+
+  * **Domeniu utilizator și local**: `~/.claude.json` (în câmpul `mcpServers` sau sub căile de proiect)
+  * **Domeniu proiect**: `.mcp.json` în rădăcina proiectului (verificat în controlul sursei)
+  * **Gestionate**: `managed-mcp.json` în directoare de sistem (vezi [Configurarea MCP gestionată](#configurarea-mcp-gestionată))
+</Note>
+
+### Ierarhia și precedența domeniilor
+
+Configurațiile serverelor MCP urmează o ierarhie clară de precedență. Când servere cu același nume există la mai multe domenii, sistemul rezolvă conflictele prioritizând mai întâi serverele cu domeniu local, urmate de serverele cu domeniu de proiect și în final serverele cu domeniu de utilizator. Acest design asigură că configurațiile personale pot suprascrie cele partajate când este necesar.
+
+### Expandarea variabilelor de mediu în `.mcp.json`
+
+Claude Code suportă expandarea variabilelor de mediu în fișierele `.mcp.json`, permițând echipelor să partajeze configurații menținând în același timp flexibilitatea pentru căi specifice mașinii și valori sensibile precum cheile API.
+
+**Sintaxă suportată:**
+
+* `${VAR}` - Se expandează la valoarea variabilei de mediu `VAR`
+* `${VAR:-default}` - Se expandează la `VAR` dacă este setată, altfel folosește `default`
+
+**Locații de expandare:**
+Variabilele de mediu pot fi expandate în:
+
+* `command` - Calea executabilului serverului
+* `args` - Argumentele de linie de comandă
+* `env` - Variabilele de mediu pasate serverului
+* `url` - Pentru tipurile de server HTTP
+* `headers` - Pentru autentificarea serverului HTTP
+
+**Exemplu cu expandare de variabile:**
+
+```json 
+{
+  "mcpServers": {
+    "api-server": {
+      "type": "http",
+      "url": "${API_BASE_URL:-https://api.example.com}/mcp",
+      "headers": {
+        "Authorization": "Bearer ${API_KEY}"
+      }
+    }
+  }
+}
+```
+
+Dacă o variabilă de mediu necesară nu este setată și nu are valoare implicită, Claude Code nu va reuși să parseze configurația.
+
+## Exemple practice
+
+### Exemplu: Monitorizarea erorilor cu Sentry
+
+```bash 
+# 1. Adaugă serverul MCP Sentry
+claude mcp add --transport http sentry https://mcp.sentry.dev/mcp
+
+# 2. Folosește /mcp pentru a te autentifica cu contul tău Sentry
+> /mcp
+
+# 3. Investighează probleme de producție
+> "What are the most common errors in the last 24 hours?"
+> "Show me the stack trace for error ID abc123"
+> "Which deployment introduced these new errors?"
+```
+
+### Exemplu: Conectarea la GitHub pentru revizuiri de cod
+
+```bash 
+# 1. Adaugă serverul MCP GitHub
+claude mcp add --transport http github https://api.githubcopilot.com/mcp/
+
+# 2. În Claude Code, autentifică-te dacă e necesar
+> /mcp
+# Selectează "Authenticate" pentru GitHub
+
+# 3. Acum poți cere lui Claude să lucreze cu GitHub
+> "Review PR #456 and suggest improvements"
+> "Create a new issue for the bug we just found"
+> "Show me all open PRs assigned to me"
+```
+
+### Exemplu: Query-ul bazei de date PostgreSQL
+
+```bash 
+# 1. Adaugă serverul de baze de date cu connection string-ul tău
+claude mcp add --transport stdio db -- npx -y @bytebase/dbhub \
+  --dsn "postgresql://readonly:pass@prod.db.com:5432/analytics"
+
+# 2. Face query-uri la baza de date natural
+> "What's our total revenue this month?"
+> "Show me the schema for the orders table"
+> "Find customers who haven't made a purchase in 90 days"
+```
+
+## Autentificarea la serverele MCP remote
+
+Multe servere MCP bazate pe cloud necesită autentificare. Claude Code suportă OAuth 2.0 pentru conexiuni sigure.
+
+<Steps>
+  <Step title="Adaugă serverul care necesită autentificare">
+    De exemplu:
+
+    ```bash 
+    claude mcp add --transport http sentry https://mcp.sentry.dev/mcp
+    ```
+  </Step>
+
+  <Step title="Folosește comanda /mcp în Claude Code">
+    În Claude Code, folosește comanda:
+
+    ```
+    > /mcp
+    ```
+
+    Apoi urmează pașii din browser pentru a te loga.
+  </Step>
+</Steps>
+
+<Tip>
+  Sfaturi:
+
+  * Token-urile de autentificare sunt stocate securizat și reîmprospătate automat
+  * Folosește "Clear authentication" în meniul `/mcp` pentru a revoca accesul
+  * Dacă browser-ul nu se deschide automat, copiază URL-ul furnizat
+  * Autentificarea OAuth funcționează cu servere HTTP
+</Tip>
+
+### Folosirea credențialelor OAuth pre-configurate
+
+Unele servere MCP nu suportă configurarea automată OAuth. Dacă vezi o eroare de tipul "Incompatible auth server: does not support dynamic client registration," serverul necesită credențiale pre-configurate. Înregistrează mai întâi o aplicație OAuth prin portalul dezvoltatorilor serverului, apoi furnizează credențialele când adaugi serverul.
+
+<Steps>
+  <Step title="Înregistrează o aplicație OAuth la server">
+    Creează o aplicație prin portalul dezvoltatorilor serverului și notează client ID-ul și client secret-ul tău.
+
+    Multe servere necesită și un redirect URI. Dacă da, alege un port și înregistrează un redirect URI în formatul `http://localhost:PORT/callback`. Folosește acel port cu `--callback-port` în pasul următor.
+  </Step>
+
+  <Step title="Adaugă serverul cu credențialele tale">
+    Alege una din următoarele metode. Portul folosit pentru `--callback-port` poate fi orice port disponibil. Trebuie doar să se potrivească cu redirect URI-ul pe care l-ai înregistrat în pasul anterior.
+
+    <Tabs>
+      <Tab title="claude mcp add">
+        Folosește `--client-id` pentru a pasa client ID-ul aplicației tale. Flag-ul `--client-secret` solicită secret-ul cu input mascat:
+
+        ```bash 
+        claude mcp add --transport http \
+          --client-id your-client-id --client-secret --callback-port 8080 \
+          my-server https://mcp.example.com/mcp
+        ```
+      </Tab>
+
+      <Tab title="claude mcp add-json">
+        Include obiectul `oauth` în configurația JSON și pasează `--client-secret` ca flag separat:
+
+        ```bash 
+        claude mcp add-json my-server \
+          '{"type":"http","url":"https://mcp.example.com/mcp","oauth":{"clientId":"your-client-id","callbackPort":8080}}' \
+          --client-secret
+        ```
+      </Tab>
+
+      <Tab title="CI / variabilă de mediu">
+        Setează secret-ul prin variabilă de mediu pentru a sări peste prompt-ul interactiv:
+
+        ```bash 
+        MCP_CLIENT_SECRET=your-secret claude mcp add --transport http \
+          --client-id your-client-id --client-secret --callback-port 8080 \
+          my-server https://mcp.example.com/mcp
+        ```
+      </Tab>
+    </Tabs>
+  </Step>
+
+  <Step title="Autentifică-te în Claude Code">
+    Rulează `/mcp` în Claude Code și urmează fluxul de login din browser.
+  </Step>
+</Steps>
+
+<Tip>
+  Sfaturi:
+
+  * Client secret-ul este stocat securizat în keychain-ul sistemului (macOS) sau un fișier de credențiale, nu în configurația ta
+  * Dacă serverul folosește un client OAuth public fără secret, folosește doar `--client-id` fără `--client-secret`
+  * Aceste flag-uri se aplică doar transporturilor HTTP și SSE. Nu au efect asupra serverelor stdio
+  * Folosește `claude mcp get <name>` pentru a verifica că credențialele OAuth sunt configurate pentru un server
+</Tip>
+
+## Adăugarea serverelor MCP din configurație JSON
+
+Dacă ai o configurație JSON pentru un server MCP, o poți adăuga direct:
+
+<Steps>
+  <Step title="Adaugă un server MCP din JSON">
+    ```bash 
+    # Sintaxa de bază
+    claude mcp add-json <name> '<json>'
+
+    # Exemplu: Adăugarea unui server HTTP cu configurație JSON
+    claude mcp add-json weather-api '{"type":"http","url":"https://api.weather.com/mcp","headers":{"Authorization":"Bearer token"}}'
+
+    # Exemplu: Adăugarea unui server stdio cu configurație JSON
+    claude mcp add-json local-weather '{"type":"stdio","command":"/path/to/weather-cli","args":["--api-key","abc123"],"env":{"CACHE_DIR":"/tmp"}}'
+
+    # Exemplu: Adăugarea unui server HTTP cu credențiale OAuth pre-configurate
+    claude mcp add-json my-server '{"type":"http","url":"https://mcp.example.com/mcp","oauth":{"clientId":"your-client-id","callbackPort":8080}}' --client-secret
+    ```
+  </Step>
+
+  <Step title="Verifică dacă serverul a fost adăugat">
+    ```bash 
+    claude mcp get weather-api
+    ```
+  </Step>
+</Steps>
+
+<Tip>
+  Sfaturi:
+
+  * Asigură-te că JSON-ul este corect escape-uit în shell-ul tău
+  * JSON-ul trebuie să respecte schema de configurare a serverului MCP
+  * Poți folosi `--scope user` pentru a adăuga serverul la configurația ta de utilizator în loc de cea specifică proiectului
+</Tip>
+
+## Importul serverelor MCP din Claude Desktop
+
+Dacă ai configurat deja servere MCP în Claude Desktop, le poți importa:
+
+<Steps>
+  <Step title="Importă serverele din Claude Desktop">
+    ```bash 
+    # Sintaxa de bază
+    claude mcp add-from-claude-desktop
+    ```
+  </Step>
+
+  <Step title="Selectează ce servere să imporți">
+    După rularea comenzii, vei vedea un dialog interactiv care îți permite să selectezi ce servere vrei să imporți.
+  </Step>
+
+  <Step title="Verifică dacă serverele au fost importate">
+    ```bash 
+    claude mcp list
+    ```
+  </Step>
+</Steps>
+
+<Tip>
+  Sfaturi:
+
+  * Această funcționalitate funcționează doar pe macOS și Windows Subsystem for Linux (WSL)
+  * Citește fișierul de configurare Claude Desktop din locația sa standard pe acele platforme
+  * Folosește flag-ul `--scope user` pentru a adăuga serverele la configurația ta de utilizator
+  * Serverele importate vor avea aceleași nume ca în Claude Desktop
+  * Dacă servere cu aceleași nume există deja, vor primi un sufix numeric (de exemplu, `server_1`)
+</Tip>
+
+## Folosirea serverelor MCP din Claude.ai
+
+Dacă te-ai logat în Claude Code cu un cont [Claude.ai](https://claude.ai), serverele MCP pe care le-ai adăugat în Claude.ai sunt automat disponibile în Claude Code:
+
+<Steps>
+  <Step title="Configurează serverele MCP în Claude.ai">
+    Adaugă servere la [claude.ai/settings/connectors](https://claude.ai/settings/connectors). Pe planurile Team și Enterprise, doar adminii pot adăuga servere.
+  </Step>
+
+  <Step title="Autentifică serverul MCP">
+    Completează orice pași de autentificare necesari în Claude.ai.
+  </Step>
+
+  <Step title="Vizualizează și gestionează serverele în Claude Code">
+    În Claude Code, folosește comanda:
+
+    ```
+    # În Claude Code, vezi toate serverele MCP inclusiv cele din Claude.ai
+    > /mcp
+    ```
+
+    Serverele Claude.ai apar în listă cu indicatori arătând că provin din Claude.ai.
+  </Step>
+</Steps>
+
+## Folosirea Claude Code ca server MCP
+
+Poți folosi Claude Code însuși ca server MCP la care alte aplicații se pot conecta:
+
+```bash 
+# Pornește Claude ca server MCP stdio
+claude mcp serve
+```
+
+Poți folosi aceasta în Claude Desktop adăugând această configurare în claude\_desktop\_config.json:
+
+```json 
+{
+  "mcpServers": {
+    "claude-code": {
+      "type": "stdio",
+      "command": "claude",
+      "args": ["mcp", "serve"],
+      "env": {}
+    }
+  }
+}
+```
+
+<Warning>
+  **Configurarea căii executabilului**: Câmpul `command` trebuie să refere executabilul Claude Code. Dacă comanda `claude` nu este în PATH-ul sistemului tău, va trebui să specifici calea completă către executabil.
+
+  Pentru a găsi calea completă:
+
+  ```bash 
+  which claude
+  ```
+
+  Apoi folosește calea completă în configurația ta:
+
+  ```json 
+  {
+    "mcpServers": {
+      "claude-code": {
+        "type": "stdio",
+        "command": "/full/path/to/claude",
+        "args": ["mcp", "serve"],
+        "env": {}
+      }
+    }
+  }
+  ```
+
+  Fără calea corectă a executabilului, vei întâlni erori precum `spawn claude ENOENT`.
+</Warning>
+
+<Tip>
+  Sfaturi:
+
+  * Serverul oferă acces la tool-urile lui Claude precum View, Edit, LS, etc.
+  * În Claude Desktop, încearcă să-i ceri lui Claude să citească fișiere dintr-un director, să facă editări și altele.
+  * Reține că acest server MCP expune doar tool-urile Claude Code la clientul tău MCP, deci propriul tău client este responsabil pentru implementarea confirmării utilizatorului pentru apelurile individuale de tool.
+</Tip>
+
+## Limite de output MCP și avertismente
+
+Când tool-urile MCP produc output-uri mari, Claude Code ajută la gestionarea utilizării de token-uri pentru a preveni supraîncărcarea contextului conversației:
+
+* **Pragul de avertisment al output-ului**: Claude Code afișează un avertisment când orice output de tool MCP depășește 10.000 de token-uri
+* **Limită configurabilă**: Poți ajusta token-urile maxime permise pentru output-ul MCP folosind variabila de mediu `MAX_MCP_OUTPUT_TOKENS`
+* **Limita implicită**: Maximul implicit este de 25.000 de token-uri
+
+Pentru a crește limita pentru tool-urile care produc output-uri mari:
+
+```bash 
+# Setează o limită mai mare pentru output-urile tool-urilor MCP
+export MAX_MCP_OUTPUT_TOKENS=50000
+claude
+```
+
+Aceasta este utilă în special când lucrezi cu servere MCP care:
+
+* Face query-uri la seturi mari de date sau baze de date
+* Generează rapoarte sau documentație detaliată
+* Procesează fișiere de log sau informații de debugging extinse
+
+<Warning>
+  Dacă întâlnești frecvent avertismente de output cu servere MCP specifice, ia în considerare creșterea limitei sau configurarea serverului să pagineze sau filtreze răspunsurile sale.
+</Warning>
+
+## Folosirea resurselor MCP
+
+Serverele MCP pot expune resurse pe care le poți referi folosind mențiuni @, similar cu modul în care referi fișierele.
+
+### Referirea resurselor MCP
+
+<Steps>
+  <Step title="Listează resursele disponibile">
+    Tastează `@` în prompt-ul tău pentru a vedea resursele disponibile de la toate serverele MCP conectate. Resursele apar alături de fișiere în meniul de autocompletare.
+  </Step>
+
+  <Step title="Referă o resursă specifică">
+    Folosește formatul `@server:protocol://resource/path` pentru a referi o resursă:
+
+    ```
+    > Can you analyze @github:issue://123 and suggest a fix?
+    ```
+
+    ```
+    > Please review the API documentation at @docs:file://api/authentication
+    ```
+  </Step>
+
+  <Step title="Referințe multiple la resurse">
+    Poți referi mai multe resurse într-un singur prompt:
+
+    ```
+    > Compare @postgres:schema://users with @docs:file://database/user-model
+    ```
+  </Step>
+</Steps>
+
+<Tip>
+  Sfaturi:
+
+  * Resursele sunt automat obținute și incluse ca atașamente când sunt referite
+  * Căile resurselor sunt căutabile fuzzy în autocompletarea menționărilor @
+  * Claude Code furnizează automat tool-uri pentru a lista și citi resursele MCP când serverele le suportă
+  * Resursele pot conține orice tip de conținut pe care serverul MCP îl furnizează (text, JSON, date structurate, etc.)
+</Tip>
+
+## Scalarea cu MCP Tool Search
+
+Când ai multe servere MCP configurate, definițiile tool-urilor pot consuma o porțiune semnificativă din fereastra de context. MCP Tool Search rezolvă aceasta prin încărcarea dinamică a tool-urilor la cerere în loc de preîncărcarea tuturor.
+
+### Cum funcționează
+
+Claude Code activează automat Tool Search când descrierile tool-urilor MCP ar consuma mai mult de 10% din fereastra de context. Poți [ajusta acest prag](#configurarea-tool-search) sau dezactiva tool search complet. Când se declanșează:
+
+1. Tool-urile MCP sunt amânate în loc să fie încărcate în context în avans
+2. Claude folosește un tool de căutare pentru a descoperi tool-urile MCP relevante când are nevoie
+3. Doar tool-urile de care Claude are efectiv nevoie sunt încărcate în context
+4. Tool-urile MCP continuă să funcționeze exact ca înainte din perspectiva ta
+
+### Pentru autorii de servere MCP
+
+Dacă construiești un server MCP, câmpul de instrucțiuni al serverului devine mai util cu Tool Search activat. Instrucțiunile serverului îl ajută pe Claude să înțeleagă când să caute tool-urile tale, similar cu modul în care funcționează [skill-urile](/docs/skills).
+
+Adaugă instrucțiuni clare, descriptive ale serverului care explică:
+
+* Ce categorie de task-uri gestionează tool-urile tale
+* Când ar trebui Claude să caute tool-urile tale
+* Capabilitățile cheie pe care serverul tău le oferă
+
+### Configurarea tool search
+
+Tool search rulează în modul auto implicit, ceea ce înseamnă că se activează doar când definițiile tool-urilor MCP depășesc pragul de context. Dacă ai puține tool-uri, se încarcă normal fără tool search. Această funcționalitate necesită modele care suportă blocuri `tool_reference`: Sonnet 4 și ulterior, sau Opus 4 și ulterior. Modelele Haiku nu suportă tool search.
+
+Controlează comportamentul tool search cu variabila de mediu `ENABLE_TOOL_SEARCH`:
+
+| Valoare    | Comportament                                                                        |
+| :--------- | :---------------------------------------------------------------------------------- |
+| `auto`     | Se activează când tool-urile MCP depășesc 10% din context (implicit)                 |
+| `auto:<N>` | Se activează la prag personalizat, unde `<N>` este un procent (de ex., `auto:5` pentru 5%) |
+| `true`     | Mereu activat                                                                        |
+| `false`    | Dezactivat, toate tool-urile MCP încărcate în avans                                  |
+
+```bash 
+# Folosește un prag personalizat de 5%
+ENABLE_TOOL_SEARCH=auto:5 claude
+
+# Dezactivează tool search complet
+ENABLE_TOOL_SEARCH=false claude
+```
+
+Sau setează valoarea în [câmpul `env` din settings.json](/docs/settings#available-settings).
+
+Poți dezactiva și tool-ul MCPSearch specific folosind setarea `disallowedTools`:
+
+```json 
+{
+  "permissions": {
+    "deny": ["MCPSearch"]
+  }
+}
+```
+
+## Folosirea prompt-urilor MCP ca comenzi
+
+Serverele MCP pot expune prompt-uri care devin disponibile ca comenzi în Claude Code.
+
+### Executarea prompt-urilor MCP
+
+<Steps>
+  <Step title="Descoperă prompt-urile disponibile">
+    Tastează `/` pentru a vedea toate comenzile disponibile, inclusiv cele de la serverele MCP. Prompt-urile MCP apar cu formatul `/mcp__servername__promptname`.
+  </Step>
+
+  <Step title="Execută un prompt fără argumente">
+    ```
+    > /mcp__github__list_prs
+    ```
+  </Step>
+
+  <Step title="Execută un prompt cu argumente">
+    Multe prompt-uri acceptă argumente. Pasează-le separate prin spațiu după comandă:
+
+    ```
+    > /mcp__github__pr_review 456
+    ```
+
+    ```
+    > /mcp__jira__create_issue "Bug in login flow" high
+    ```
+  </Step>
+</Steps>
+
+<Tip>
+  Sfaturi:
+
+  * Prompt-urile MCP sunt descoperite dinamic de la serverele conectate
+  * Argumentele sunt parsate pe baza parametrilor definiți ai prompt-ului
+  * Rezultatele prompt-urilor sunt injectate direct în conversație
+  * Numele serverelor și prompt-urilor sunt normalizate (spațiile devin underscore-uri)
+</Tip>
+
+## Configurarea MCP gestionată
+
+Pentru organizațiile care au nevoie de control centralizat asupra serverelor MCP, Claude Code suportă două opțiuni de configurare:
+
+1. **Control exclusiv cu `managed-mcp.json`**: Deploy-ează un set fix de servere MCP pe care utilizatorii nu le pot modifica sau extinde
+2. **Control bazat pe politici cu allowlist-uri/denylist-uri**: Permite utilizatorilor să adauge propriile servere, dar restricționează care sunt permise
+
+Aceste opțiuni permit administratorilor IT să:
+
+* **Controleze la ce servere MCP au acces angajații**: Deploy-ează un set standardizat de servere MCP aprobate în organizație
+* **Prevină serverele MCP neautorizate**: Restricționează utilizatorii să adauge servere MCP neaprobate
+* **Dezactiveze MCP complet**: Elimină funcționalitatea MCP complet dacă este necesar
+
+### Opțiunea 1: Control exclusiv cu managed-mcp.json
+
+Când deploy-ezi un fișier `managed-mcp.json`, acesta preia **controlul exclusiv** asupra tuturor serverelor MCP. Utilizatorii nu pot adăuga, modifica sau folosi alte servere MCP decât cele definite în acest fișier. Aceasta este abordarea cea mai simplă pentru organizațiile care doresc control complet.
+
+Administratorii de sistem deploy-ează fișierul de configurare într-un director la nivel de sistem:
+
+* macOS: `/Library/Application Support/ClaudeCode/managed-mcp.json`
+* Linux și WSL: `/etc/claude-code/managed-mcp.json`
+* Windows: `C:\Program Files\ClaudeCode\managed-mcp.json`
+
+<Note>
+  Acestea sunt căi la nivel de sistem (nu directoare home ale utilizatorilor precum `~/Library/...`) care necesită privilegii de administrator. Sunt concepute să fie deploy-ate de administratorii IT.
+</Note>
+
+Fișierul `managed-mcp.json` folosește același format ca un fișier `.mcp.json` standard:
+
+```json 
+{
+  "mcpServers": {
+    "github": {
+      "type": "http",
+      "url": "https://api.githubcopilot.com/mcp/"
+    },
+    "sentry": {
+      "type": "http",
+      "url": "https://mcp.sentry.dev/mcp"
+    },
+    "company-internal": {
+      "type": "stdio",
+      "command": "/usr/local/bin/company-mcp-server",
+      "args": ["--config", "/etc/company/mcp-config.json"],
+      "env": {
+        "COMPANY_API_URL": "https://internal.company.com"
+      }
+    }
+  }
+}
+```
+
+### Opțiunea 2: Control bazat pe politici cu allowlist-uri și denylist-uri
+
+În loc să preia controlul exclusiv, administratorii pot permite utilizatorilor să-și configureze propriile servere MCP aplicând în același timp restricții asupra serverelor permise. Această abordare folosește `allowedMcpServers` și `deniedMcpServers` în [fișierul de setări gestionate](/docs/settings#settings-files).
+
+<Note>
+  **Alegerea între opțiuni**: Folosește Opțiunea 1 (`managed-mcp.json`) când vrei să deploy-ezi un set fix de servere fără personalizare de utilizator. Folosește Opțiunea 2 (allowlist-uri/denylist-uri) când vrei să permiți utilizatorilor să adauge propriile servere în limitele politicii.
+</Note>
+
+#### Opțiuni de restricționare
+
+Fiecare intrare din allowlist sau denylist poate restricționa serverele în trei moduri:
+
+1. **După numele serverului** (`serverName`): Potrivește numele configurat al serverului
+2. **După comandă** (`serverCommand`): Potrivește exact comanda și argumentele folosite pentru a porni servere stdio
+3. **După pattern URL** (`serverUrl`): Potrivește URL-urile serverelor remote cu suport wildcard
+
+**Important**: Fiecare intrare trebuie să aibă exact unul din `serverName`, `serverCommand` sau `serverUrl`.
+
+#### Exemplu de configurare
+
+```json 
+{
+  "allowedMcpServers": [
+    // Permite după numele serverului
+    { "serverName": "github" },
+    { "serverName": "sentry" },
+
+    // Permite după comandă exactă (pentru servere stdio)
+    { "serverCommand": ["npx", "-y", "@modelcontextprotocol/server-filesystem"] },
+    { "serverCommand": ["python", "/usr/local/bin/approved-server.py"] },
+
+    // Permite după pattern URL (pentru servere remote)
+    { "serverUrl": "https://mcp.company.com/*" },
+    { "serverUrl": "https://*.internal.corp/*" }
+  ],
+  "deniedMcpServers": [
+    // Blochează după numele serverului
+    { "serverName": "dangerous-server" },
+
+    // Blochează după comandă exactă (pentru servere stdio)
+    { "serverCommand": ["npx", "-y", "unapproved-package"] },
+
+    // Blochează după pattern URL (pentru servere remote)
+    { "serverUrl": "https://*.untrusted.com/*" }
+  ]
+}
+```
+
+#### Cum funcționează restricțiile bazate pe comandă
+
+**Potrivire exactă**:
+
+* Array-urile de comandă trebuie să se potrivească **exact** - atât comanda cât și toate argumentele în ordinea corectă
+* Exemplu: `["npx", "-y", "server"]` NU va potrivi `["npx", "server"]` sau `["npx", "-y", "server", "--flag"]`
+
+**Comportamentul serverelor stdio**:
+
+* Când allowlist-ul conține **orice** intrări `serverCommand`, serverele stdio **trebuie** să se potrivească uneia din acele comenzi
+* Serverele stdio nu pot trece doar după nume când restricțiile de comandă sunt prezente
+* Aceasta asigură că administratorii pot impune ce comenzi sunt permise să ruleze
+
+**Comportamentul serverelor non-stdio**:
+
+* Serverele remote (HTTP, SSE, WebSocket) folosesc potrivire bazată pe URL când intrări `serverUrl` există în allowlist
+* Dacă nu există intrări URL, serverele remote fac fallback la potrivire bazată pe nume
+* Restricțiile de comandă nu se aplică serverelor remote
+
+#### Cum funcționează restricțiile bazate pe URL
+
+Pattern-urile URL suportă wildcard-uri folosind `*` pentru a potrivi orice secvență de caractere. Aceasta este utilă pentru a permite domenii sau subdomenii întregi.
+
+**Exemple de wildcard**:
+
+* `https://mcp.company.com/*` - Permite toate căile pe un domeniu specific
+* `https://*.example.com/*` - Permite orice subdomeniu al example.com
+* `http://localhost:*/*` - Permite orice port pe localhost
+
+**Comportamentul serverelor remote**:
+
+* Când allowlist-ul conține **orice** intrări `serverUrl`, serverele remote **trebuie** să se potrivească unuia din acele pattern-uri URL
+* Serverele remote nu pot trece doar după nume când restricțiile URL sunt prezente
+* Aceasta asigură că administratorii pot impune ce endpoint-uri remote sunt permise
+
+<Accordion title="Exemplu: Allowlist doar URL">
+  ```json 
+  {
+    "allowedMcpServers": [
+      { "serverUrl": "https://mcp.company.com/*" },
+      { "serverUrl": "https://*.internal.corp/*" }
+    ]
+  }
+  ```
+
+  **Rezultat**:
+
+  * Server HTTP la `https://mcp.company.com/api`: Permis (potrivește pattern-ul URL)
+  * Server HTTP la `https://api.internal.corp/mcp`: Permis (potrivește wildcard-ul de subdomeniu)
+  * Server HTTP la `https://external.com/mcp`: Blocat (nu potrivește niciun pattern URL)
+  * Server stdio cu orice comandă: Blocat (nu există intrări de nume sau comandă de potrivit)
+</Accordion>
+
+<Accordion title="Exemplu: Allowlist doar comandă">
+  ```json 
+  {
+    "allowedMcpServers": [
+      { "serverCommand": ["npx", "-y", "approved-package"] }
+    ]
+  }
+  ```
+
+  **Rezultat**:
+
+  * Server stdio cu `["npx", "-y", "approved-package"]`: Permis (potrivește comanda)
+  * Server stdio cu `["node", "server.js"]`: Blocat (nu potrivește comanda)
+  * Server HTTP numit "my-api": Blocat (nu există intrări de nume de potrivit)
+</Accordion>
+
+<Accordion title="Exemplu: Allowlist mixt de nume și comandă">
+  ```json 
+  {
+    "allowedMcpServers": [
+      { "serverName": "github" },
+      { "serverCommand": ["npx", "-y", "approved-package"] }
+    ]
+  }
+  ```
+
+  **Rezultat**:
+
+  * Server stdio numit "local-tool" cu `["npx", "-y", "approved-package"]`: Permis (potrivește comanda)
+  * Server stdio numit "local-tool" cu `["node", "server.js"]`: Blocat (intrări de comandă există dar nu se potrivesc)
+  * Server stdio numit "github" cu `["node", "server.js"]`: Blocat (serverele stdio trebuie să potrivească comenzile când intrări de comandă există)
+  * Server HTTP numit "github": Permis (potrivește numele)
+  * Server HTTP numit "other-api": Blocat (numele nu se potrivește)
+</Accordion>
+
+<Accordion title="Exemplu: Allowlist doar după nume">
+  ```json 
+  {
+    "allowedMcpServers": [
+      { "serverName": "github" },
+      { "serverName": "internal-tool" }
+    ]
+  }
+  ```
+
+  **Rezultat**:
+
+  * Server stdio numit "github" cu orice comandă: Permis (fără restricții de comandă)
+  * Server stdio numit "internal-tool" cu orice comandă: Permis (fără restricții de comandă)
+  * Server HTTP numit "github": Permis (potrivește numele)
+  * Orice server numit "other": Blocat (numele nu se potrivește)
+</Accordion>
+
+#### Comportamentul allowlist-ului (`allowedMcpServers`)
+
+* `undefined` (implicit): Fără restricții - utilizatorii pot configura orice server MCP
+* Array gol `[]`: Blocare completă - utilizatorii nu pot configura niciun server MCP
+* Listă de intrări: Utilizatorii pot configura doar servere care se potrivesc după nume, comandă sau pattern URL
+
+#### Comportamentul denylist-ului (`deniedMcpServers`)
+
+* `undefined` (implicit): Niciun server nu este blocat
+* Array gol `[]`: Niciun server nu este blocat
+* Listă de intrări: Serverele specificate sunt explicit blocate în toate domeniile
+
+#### Note importante
+
+* **Opțiunea 1 și Opțiunea 2 pot fi combinate**: Dacă `managed-mcp.json` există, are control exclusiv și utilizatorii nu pot adăuga servere. Allowlist-urile/denylist-urile se aplică în continuare serverelor gestionate.
+* **Denylist-ul are precedență absolută**: Dacă un server se potrivește unei intrări denylist (după nume, comandă sau URL), va fi blocat chiar dacă este pe allowlist
+* Restricțiile bazate pe nume, comandă și URL funcționează împreună: un server trece dacă se potrivește **fie** unei intrări de nume, de comandă sau unui pattern URL (dacă nu este blocat de denylist)
+
+<Note>
+  **Când folosești `managed-mcp.json`**: Utilizatorii nu pot adăuga servere MCP prin `claude mcp add` sau fișiere de configurare. Setările `allowedMcpServers` și `deniedMcpServers` se aplică în continuare pentru a filtra ce servere gestionate sunt efectiv încărcate.
+</Note>

@@ -1,0 +1,149 @@
+---
+title: "IDE-uri JetBrains"
+description: "Folosește Claude Code cu IDE-uri JetBrains, inclusiv IntelliJ, PyCharm, WebStorm și altele"
+---
+
+Claude Code se integrează cu IDE-urile JetBrains printr-un plugin dedicat, oferind feature-uri precum vizualizarea interactivă de diff-uri, partajarea contextului de selecție și altele.
+
+## IDE-uri suportate
+
+Plugin-ul Claude Code funcționează cu cele mai multe IDE-uri JetBrains, inclusiv:
+
+* IntelliJ IDEA
+* PyCharm
+* Android Studio
+* WebStorm
+* PhpStorm
+* GoLand
+
+## Feature-uri
+
+* **Lansare rapidă**: Folosește `Cmd+Esc` (Mac) sau `Ctrl+Esc` (Windows/Linux) pentru a deschide Claude Code direct din editor, sau click pe butonul Claude Code din interfață
+* **Vizualizare diff**: Modificările de cod pot fi afișate direct în vizualizatorul de diff al IDE-ului în loc de terminal
+* **Context de selecție**: Selecția curentă/tab-ul din IDE este partajat automat cu Claude Code
+* **Scurtături pentru referințe la fișiere**: Folosește `Cmd+Option+K` (Mac) sau `Alt+Ctrl+K` (Linux/Windows) pentru a insera referințe la fișiere (de exemplu, @File#L1-99)
+* **Partajare diagnostice**: Erorile de diagnostic (lint, sintaxă etc.) din IDE sunt partajate automat cu Claude pe măsură ce lucrezi
+
+## Instalare
+
+### Instalare din Marketplace
+
+Găsește și instalează [plugin-ul Claude Code](https://plugins.jetbrains.com/plugin/27310-claude-code-beta-) din marketplace-ul JetBrains și restartează IDE-ul.
+
+Dacă nu ai instalat încă Claude Code, consultă [ghidul nostru de quickstart](/docs/quickstart) pentru instrucțiuni de instalare.
+
+<Note>
+  După instalarea plugin-ului, poate fi necesar să restartezi complet IDE-ul pentru ca acesta să funcționeze.
+</Note>
+
+## Utilizare
+
+### Din IDE-ul tău
+
+Rulează `claude` din terminalul integrat al IDE-ului tău și toate feature-urile de integrare vor fi active.
+
+### Din terminale externe
+
+Folosește comanda `/ide` din orice terminal extern pentru a conecta Claude Code la IDE-ul tău JetBrains și a activa toate feature-urile:
+
+```bash 
+claude
+> /ide
+```
+
+Dacă vrei ca Claude să aibă acces la aceleași fișiere ca IDE-ul tău, pornește Claude Code din același director ca rădăcina proiectului IDE-ului.
+
+## Configurare
+
+### Setări Claude Code
+
+Configurează integrarea cu IDE-ul prin setările Claude Code:
+
+1. Rulează `claude`
+2. Introdu comanda `/config`
+3. Setează tool-ul de diff la `auto` pentru detectare automată a IDE-ului
+
+### Setări plugin
+
+Configurează plugin-ul Claude Code navigând la **Settings → Tools → Claude Code \[Beta]**:
+
+#### Setări generale
+
+* **Claude command**: Specifică o comandă personalizată pentru a rula Claude (de exemplu, `claude`, `/usr/local/bin/claude` sau `npx @anthropic/claude`)
+* **Suppress notification for Claude command not found**: Sari peste notificările despre negăsirea comenzii Claude
+* **Enable using Option+Enter for multi-line prompts** (doar macOS): Când e activat, Option+Enter inserează linii noi în prompt-urile Claude Code. Dezactivează dacă apar probleme cu tasta Option care e capturată neașteptat (necesită restart de terminal)
+* **Enable automatic updates**: Verifică și instalează automat actualizările plugin-ului (aplicate la restart)
+
+<Tip>
+  Pentru utilizatorii WSL: Setează `wsl -d Ubuntu -- bash -lic "claude"` ca comandă Claude (înlocuiește `Ubuntu` cu numele distribuției tale WSL)
+</Tip>
+
+#### Configurare tasta ESC
+
+Dacă tasta ESC nu întrerupe operațiunile Claude Code în terminalele JetBrains:
+
+1. Navighează la **Settings → Tools → Terminal**
+2. Fie:
+   * Debifează „Move focus to the editor with Escape", fie
+   * Click pe „Configure terminal keybindings" și șterge scurtătura „Switch focus to Editor"
+3. Aplică modificările
+
+Aceasta permite tastei ESC să întrerupă corect operațiunile Claude Code.
+
+## Configurări speciale
+
+### Development remote
+
+<Warning>
+  Când folosești JetBrains Remote Development, trebuie să instalezi plugin-ul pe host-ul remote prin **Settings → Plugin (Host)**.
+</Warning>
+
+Plugin-ul trebuie instalat pe host-ul remote, nu pe mașina ta locală de client.
+
+### Configurare WSL
+
+<Warning>
+  Utilizatorii WSL pot necesita configurare suplimentară pentru ca detectarea IDE-ului să funcționeze corect. Consultă [ghidul nostru de troubleshooting WSL](/docs/troubleshooting#jetbrains-ide-not-detected-on-wsl2) pentru instrucțiuni detaliate de configurare.
+</Warning>
+
+Configurarea WSL poate necesita:
+
+* Configurarea corectă a terminalului
+* Ajustări ale modului de networking
+* Actualizări ale setărilor de firewall
+
+## Troubleshooting
+
+### Plugin-ul nu funcționează
+
+* Asigură-te că rulezi Claude Code din directorul rădăcină al proiectului
+* Verifică dacă plugin-ul JetBrains este activat în setările IDE-ului
+* Restartează complet IDE-ul (poate fi necesar să faci asta de mai multe ori)
+* Pentru Remote Development, asigură-te că plugin-ul este instalat pe host-ul remote
+
+### IDE-ul nu este detectat
+
+* Verifică dacă plugin-ul este instalat și activat
+* Restartează complet IDE-ul
+* Verifică dacă rulezi Claude Code din terminalul integrat
+* Pentru utilizatorii WSL, consultă [ghidul de troubleshooting WSL](/docs/troubleshooting#jetbrains-ide-not-detected-on-wsl2)
+
+### Comanda nu a fost găsită
+
+Dacă click-ul pe iconița Claude arată „command not found":
+
+1. Verifică dacă Claude Code este instalat: `npm list -g @anthropic-ai/claude-code`
+2. Configurează calea comenzii Claude în setările plugin-ului
+3. Pentru utilizatorii WSL, folosește formatul de comandă WSL menționat în secțiunea de configurare
+
+## Considerații de securitate
+
+Când Claude Code rulează într-un IDE JetBrains cu permisiunile de auto-edit activate, poate modifica fișiere de configurare ale IDE-ului care pot fi executate automat de IDE-ul tău. Aceasta poate crește riscul rulării Claude Code în modul auto-edit și permite ocolirea prompt-urilor de permisiune ale Claude Code pentru execuția de bash.
+
+Când rulezi în IDE-uri JetBrains, ia în considerare:
+
+* Folosirea modului de aprobare manuală pentru editări
+* Asigură-te că Claude primește doar prompt-uri de încredere
+* Ai grijă la fișierele pe care Claude Code le poate modifica
+
+Pentru ajutor suplimentar, consultă [ghidul nostru de troubleshooting](/docs/troubleshooting).

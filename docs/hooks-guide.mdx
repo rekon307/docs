@@ -1,0 +1,658 @@
+---
+title: "Automatizarea workflow-urilor cu hook-uri"
+description: "Rulează comenzi shell automat când Claude Code editează fișiere, termină task-uri sau are nevoie de input. Formatează cod, trimite notificări, validează comenzi și aplică reguli de proiect."
+---
+
+Hook-urile sunt comenzi shell definite de utilizator care se execută automat la puncte specifice din ciclul de viață al Claude Code. Oferă control determinist asupra comportamentului Claude Code, asigurând că anumite acțiuni au loc întotdeauna, în loc să lași LLM-ul să decidă dacă le execută. Folosește hook-uri pentru a aplica reguli de proiect, automatiza task-uri repetitive și integra Claude Code cu tool-urile tale existente.
+
+Pentru decizii care necesită judecată în loc de reguli deterministe, poți folosi și [hook-uri bazate pe prompt](#hook-uri-bazate-pe-prompt) sau [hook-uri bazate pe agent](#hook-uri-bazate-pe-agent) care folosesc un model Claude pentru a evalua condițiile.
+
+Pentru alte modalități de a extinde Claude Code, vezi [skill-uri](/docs/skills) pentru a oferi lui Claude instrucțiuni suplimentare și comenzi executabile, [subagenți](/docs/sub-agents) pentru a rula task-uri în contexte izolate, și [plugin-uri](/docs/plugins) pentru a împacheta extensii pe care să le distribui între proiecte.
+
+<Tip>
+  Acest ghid acoperă cazuri comune de utilizare și cum să începi. Pentru specificații complete de evenimente, formate JSON de input/output și funcționalități avansate precum hook-uri asincrone și hook-uri pentru tool-uri MCP, vezi [Referința hook-urilor](/docs/hooks).
+</Tip>
+
+## Configurarea primului tău hook
+
+Cel mai rapid mod de a crea un hook este prin meniul interactiv `/hooks` din Claude Code. Acest tutorial creează un hook de notificare desktop, astfel încât primești o alertă de fiecare dată când Claude așteaptă input-ul tău, în loc să supraveghezi terminalul.
+
+<Steps>
+  <Step title="Deschide meniul hooks">
+    Tastează `/hooks` în CLI-ul Claude Code. Vei vedea o listă cu toate evenimentele de hook disponibile, plus o opțiune de a dezactiva toate hook-urile. Fiecare eveniment corespunde unui punct din ciclul de viață al lui Claude unde poți rula cod personalizat. Selectează `Notification` pentru a crea un hook care se declanșează când Claude are nevoie de atenția ta.
+  </Step>
+
+  <Step title="Configurează matcher-ul">
+    Meniul afișează o listă de matcher-e, care filtrează când se declanșează hook-ul. Setează matcher-ul la `*` pentru a se declanșa la toate tipurile de notificări. Poți restrânge ulterior schimbând matcher-ul la o valoare specifică precum `permission_prompt` sau `idle_prompt`.
+  </Step>
+
+  <Step title="Adaugă comanda ta">
+    Selectează `+ Add new hook…`. Meniul îți cere o comandă shell de rulat când evenimentul se declanșează. Hook-urile rulează orice comandă shell furnizezi, deci poți folosi tool-ul nativ de notificare al platformei tale. Copiază comanda pentru sistemul tău de operare:
+
+    <Tabs>
+      <Tab title="macOS">
+        Folosește [`osascript`](https://ss64.com/mac/osascript.html) pentru a declanșa o notificare macOS nativă prin AppleScript:
+
+        ```
+        osascript -e 'display notification "Claude Code needs your attention" with title "Claude Code"'
+        ```
+      </Tab>
+
+      <Tab title="Linux">
+        Folosește `notify-send`, care este preinstalat pe majoritatea desktop-urilor Linux cu un daemon de notificări:
+
+        ```
+        notify-send 'Claude Code' 'Claude Code needs your attention'
+        ```
+      </Tab>
+
+      <Tab title="Windows (PowerShell)">
+        Folosește PowerShell pentru a afișa o casetă de mesaj nativă prin .NET Windows Forms:
+
+        ```
+        powershell.exe -Command "[System.Reflection.Assembly]::LoadWithPartialName('System.Windows.Forms'); [System.Windows.Forms.MessageBox]::Show('Claude Code needs your attention', 'Claude Code')"
+        ```
+      </Tab>
+    </Tabs>
+  </Step>
+
+  <Step title="Alege o locație de stocare">
+    Meniul te întreabă unde să salveze configurația hook-ului. Selectează `User settings` pentru a o stoca în `~/.claude/settings.json`, ceea ce aplică hook-ul la toate proiectele tale. Ai putea alege și `Project settings` pentru a-l limita la proiectul curent. Vezi [Configurarea locației hook-ului](#configurarea-locației-hook-ului) pentru toate domeniile disponibile.
+  </Step>
+
+  <Step title="Testează hook-ul">
+    Apasă `Esc` pentru a reveni la CLI. Cere-i lui Claude să facă ceva ce necesită permisiune, apoi comută de la terminal. Ar trebui să primești o notificare desktop.
+  </Step>
+</Steps>
+
+## Ce poți automatiza
+
+Hook-urile îți permit să rulezi cod în puncte cheie din ciclul de viață al Claude Code: formatează fișiere după editări, blochează comenzi înainte de execuție, trimite notificări când Claude are nevoie de input, injectează context la pornirea sesiunii și altele. Pentru lista completă de evenimente hook, vezi [Referința hook-urilor](/docs/hooks#hook-lifecycle).
+
+Fiecare exemplu include un bloc de configurare gata de folosit pe care îl adaugi într-un [fișier de setări](#configurarea-locației-hook-ului). Cele mai comune pattern-uri:
+
+* [Primește notificări când Claude are nevoie de input](#primește-notificări-când-claude-are-nevoie-de-input)
+* [Formatare automată a codului după editări](#formatare-automată-a-codului-după-editări)
+* [Blochează editările la fișiere protejate](#blochează-editările-la-fișiere-protejate)
+* [Reinjectează context după compactare](#reinjectează-context-după-compactare)
+* [Auditează modificările de configurare](#auditează-modificările-de-configurare)
+
+### Primește notificări când Claude are nevoie de input
+
+Primește o notificare desktop de fiecare dată când Claude termină de lucrat și are nevoie de input-ul tău, ca să poți comuta la alte task-uri fără să verifici terminalul.
+
+Acest hook folosește evenimentul `Notification`, care se declanșează când Claude așteaptă input sau permisiune. Fiecare tab de mai jos folosește comanda de notificare nativă a platformei. Adaugă aceasta în `~/.claude/settings.json`, sau folosește [tutorialul interactiv](#configurarea-primului-tău-hook) de mai sus pentru a-l configura cu `/hooks`:
+
+<Tabs>
+  <Tab title="macOS">
+    ```json 
+    {
+      "hooks": {
+        "Notification": [
+          {
+            "matcher": "",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "osascript -e 'display notification \"Claude Code needs your attention\" with title \"Claude Code\"'"
+              }
+            ]
+          }
+        ]
+      }
+    }
+    ```
+  </Tab>
+
+  <Tab title="Linux">
+    ```json 
+    {
+      "hooks": {
+        "Notification": [
+          {
+            "matcher": "",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "notify-send 'Claude Code' 'Claude Code needs your attention'"
+              }
+            ]
+          }
+        ]
+      }
+    }
+    ```
+  </Tab>
+
+  <Tab title="Windows (PowerShell)">
+    ```json 
+    {
+      "hooks": {
+        "Notification": [
+          {
+            "matcher": "",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "powershell.exe -Command \"[System.Reflection.Assembly]::LoadWithPartialName('System.Windows.Forms'); [System.Windows.Forms.MessageBox]::Show('Claude Code needs your attention', 'Claude Code')\""
+              }
+            ]
+          }
+        ]
+      }
+    }
+    ```
+  </Tab>
+</Tabs>
+
+### Formatare automată a codului după editări
+
+Rulează automat [Prettier](https://prettier.io/) pe fiecare fișier pe care Claude îl editează, astfel încât formatarea rămâne consecventă fără intervenție manuală.
+
+Acest hook folosește evenimentul `PostToolUse` cu un matcher `Edit|Write`, deci rulează doar după tool-urile de editare a fișierelor. Comanda extrage calea fișierului editat cu [`jq`](https://jqlang.github.io/jq/) și o pasează la Prettier. Adaugă aceasta în `.claude/settings.json` în rădăcina proiectului:
+
+```json 
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -r '.tool_input.file_path' | xargs npx prettier --write"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+<Note>
+  Exemplele Bash din această pagină folosesc `jq` pentru parsarea JSON. Instalează-l cu `brew install jq` (macOS), `apt-get install jq` (Debian/Ubuntu), sau vezi [descărcări `jq`](https://jqlang.github.io/jq/download/).
+</Note>
+
+### Blochează editările la fișiere protejate
+
+Previne modificarea de către Claude a fișierelor sensibile precum `.env`, `package-lock.json` sau orice din `.git/`. Claude primește feedback care explică de ce editarea a fost blocată, astfel încât poate să-și ajusteze abordarea.
+
+Acest exemplu folosește un fișier script separat pe care hook-ul îl apelează. Script-ul verifică calea fișierului țintă față de o listă de pattern-uri protejate și iese cu codul 2 pentru a bloca editarea.
+
+<Steps>
+  <Step title="Creează script-ul hook">
+    Salvează aceasta în `.claude/hooks/protect-files.sh`:
+
+    ```bash 
+    #!/bin/bash
+    # protect-files.sh
+
+    INPUT=$(cat)
+    FILE_PATH=$(echo "$INPUT" | jq -r '.tool_input.file_path // empty')
+
+    PROTECTED_PATTERNS=(".env" "package-lock.json" ".git/")
+
+    for pattern in "${PROTECTED_PATTERNS[@]}"; do
+      if [[ "$FILE_PATH" == *"$pattern"* ]]; then
+        echo "Blocked: $FILE_PATH matches protected pattern '$pattern'" >&2
+        exit 2
+      fi
+    done
+
+    exit 0
+    ```
+  </Step>
+
+  <Step title="Fă script-ul executabil (macOS/Linux)">
+    Script-urile hook trebuie să fie executabile pentru ca Claude Code să le poată rula:
+
+    ```bash 
+    chmod +x .claude/hooks/protect-files.sh
+    ```
+  </Step>
+
+  <Step title="Înregistrează hook-ul">
+    Adaugă un hook `PreToolUse` în `.claude/settings.json` care rulează script-ul înainte de orice apel `Edit` sau `Write`:
+
+    ```json 
+    {
+      "hooks": {
+        "PreToolUse": [
+          {
+            "matcher": "Edit|Write",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/protect-files.sh"
+              }
+            ]
+          }
+        ]
+      }
+    }
+    ```
+  </Step>
+</Steps>
+
+### Reinjectează context după compactare
+
+Când fereastra de context a lui Claude se umple, compactarea sumarizează conversația pentru a elibera spațiu. Aceasta poate pierde detalii importante. Folosește un hook `SessionStart` cu un matcher `compact` pentru a reinjecta context critic după fiecare compactare.
+
+Orice text pe care comanda ta îl scrie în stdout este adăugat în contextul lui Claude. Acest exemplu îi reamintește lui Claude convențiile proiectului și lucrul recent. Adaugă aceasta în `.claude/settings.json` în rădăcina proiectului:
+
+```json 
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo 'Reminder: use Bun, not npm. Run bun test before committing. Current sprint: auth refactor.'"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Poți înlocui `echo` cu orice comandă care produce output dinamic, cum ar fi `git log --oneline -5` pentru a arăta commit-urile recente. Pentru injectarea contextului la fiecare pornire de sesiune, ia în considerare folosirea [CLAUDE.md](/docs/memory). Pentru variabile de mediu, vezi [`CLAUDE_ENV_FILE`](/docs/hooks#persist-environment-variables) în referință.
+
+### Auditează modificările de configurare
+
+Urmărește când fișierele de setări sau skill-uri se modifică în timpul unei sesiuni. Evenimentul `ConfigChange` se declanșează când un proces extern sau editor modifică un fișier de configurare, astfel încât poți loga schimbările pentru conformitate sau bloca modificările neautorizate.
+
+Acest exemplu adaugă fiecare schimbare într-un jurnal de audit. Adaugă aceasta în `~/.claude/settings.json`:
+
+```json 
+{
+  "hooks": {
+    "ConfigChange": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -c '{timestamp: now | todate, source: .source, file: .file_path}' >> ~/claude-config-audit.log"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Matcher-ul filtrează după tipul de configurare: `user_settings`, `project_settings`, `local_settings`, `policy_settings` sau `skills`. Pentru a bloca o schimbare să aibă efect, ieși cu codul 2 sau returnează `{"decision": "block"}`. Vezi [referința ConfigChange](/docs/hooks#configchange) pentru schema completă de input.
+
+## Cum funcționează hook-urile
+
+Evenimentele hook se declanșează la puncte specifice din ciclul de viață al Claude Code. Când un eveniment se declanșează, toate hook-urile care se potrivesc rulează în paralel, iar duplicatele comenzilor hook sunt eliminate automat. Tabelul de mai jos arată fiecare eveniment și când se declanșează:
+
+| Eveniment            | Când se declanșează                                                              |
+| :------------------- | :------------------------------------------------------------------------------- |
+| `SessionStart`       | Când o sesiune începe sau este reluată                                            |
+| `UserPromptSubmit`   | Când trimiți un prompt, înainte ca Claude să îl proceseze                         |
+| `PreToolUse`         | Înainte ca un apel de tool să se execute. Poate bloca                             |
+| `PermissionRequest`  | Când apare un dialog de permisiune                                                |
+| `PostToolUse`        | După ce un apel de tool reușește                                                  |
+| `PostToolUseFailure` | După ce un apel de tool eșuează                                                   |
+| `Notification`       | Când Claude Code trimite o notificare                                             |
+| `SubagentStart`      | Când un subagent este pornit                                                      |
+| `SubagentStop`       | Când un subagent termină                                                          |
+| `Stop`               | Când Claude termină de răspuns                                                    |
+| `TeammateIdle`       | Când un coechipier din [echipa de agenți](/docs/agent-teams) urmează să devină inactiv |
+| `TaskCompleted`      | Când un task este marcat ca finalizat                                              |
+| `ConfigChange`       | Când un fișier de configurare se schimbă în timpul unei sesiuni                    |
+| `PreCompact`         | Înainte de compactarea contextului                                                |
+| `SessionEnd`         | Când o sesiune se termină                                                         |
+
+Fiecare hook are un `type` care determină cum rulează. Cele mai multe hook-uri folosesc `"type": "command"`, care rulează o comandă shell. Alte două opțiuni folosesc un model Claude pentru a lua decizii: `"type": "prompt"` pentru evaluare single-turn și `"type": "agent"` pentru verificare multi-turn cu acces la tool-uri. Vezi [Hook-uri bazate pe prompt](#hook-uri-bazate-pe-prompt) și [Hook-uri bazate pe agent](#hook-uri-bazate-pe-agent) pentru detalii.
+
+### Citirea input-ului și returnarea output-ului
+
+Hook-urile comunică cu Claude Code prin stdin, stdout, stderr și coduri de ieșire. Când un eveniment se declanșează, Claude Code pasează date specifice evenimentului ca JSON la stdin-ul script-ului tău. Script-ul tău citește acele date, își face treaba și îi spune lui Claude Code ce să facă mai departe prin codul de ieșire.
+
+#### Input-ul hook-ului
+
+Fiecare eveniment include câmpuri comune precum `session_id` și `cwd`, dar fiecare tip de eveniment adaugă date diferite. De exemplu, când Claude rulează o comandă Bash, un hook `PreToolUse` primește ceva de genul acesta pe stdin:
+
+```json 
+{
+  "session_id": "abc123",          // ID unic pentru această sesiune
+  "cwd": "/Users/sarah/myproject", // directorul de lucru când evenimentul s-a declanșat
+  "hook_event_name": "PreToolUse", // ce eveniment a declanșat acest hook
+  "tool_name": "Bash",             // tool-ul pe care Claude urmează să-l folosească
+  "tool_input": {                  // argumentele pe care Claude le-a pasat tool-ului
+    "command": "npm test"          // pentru Bash, aceasta este comanda shell
+  }
+}
+```
+
+Script-ul tău poate parsa acel JSON și acționa pe baza oricăruia dintre acele câmpuri. Hook-urile `UserPromptSubmit` primesc textul `prompt` în schimb, hook-urile `SessionStart` primesc `source` (startup, resume, compact), și așa mai departe. Vezi [Câmpuri comune de input](/docs/hooks#common-input-fields) în referință pentru câmpurile partajate, și secțiunea fiecărui eveniment pentru specificațiile fiecărui eveniment.
+
+#### Output-ul hook-ului
+
+Script-ul tău îi spune lui Claude Code ce să facă mai departe scriind în stdout sau stderr și ieșind cu un cod specific. De exemplu, un hook `PreToolUse` care vrea să blocheze o comandă:
+
+```bash 
+#!/bin/bash
+INPUT=$(cat)
+COMMAND=$(echo "$INPUT" | jq -r '.tool_input.command')
+
+if echo "$COMMAND" | grep -q "drop table"; then
+  echo "Blocked: dropping tables is not allowed" >&2  # stderr devine feedback-ul lui Claude
+  exit 2                                               # exit 2 = blochează acțiunea
+fi
+
+exit 0  # exit 0 = lasă să continue
+```
+
+Codul de ieșire determină ce se întâmplă mai departe:
+
+* **Exit 0**: acțiunea continuă. Pentru hook-urile `UserPromptSubmit` și `SessionStart`, orice scrii în stdout este adăugat în contextul lui Claude.
+* **Exit 2**: acțiunea este blocată. Scrie un motiv în stderr, iar Claude îl primește ca feedback pentru a-și putea ajusta abordarea.
+* **Orice alt cod de ieșire**: acțiunea continuă. Stderr-ul este logat dar nu este arătat lui Claude. Comută modul verbose cu `Ctrl+O` pentru a vedea aceste mesaje în transcriere.
+
+#### Output JSON structurat
+
+Codurile de ieșire îți dau două opțiuni: permite sau blochează. Pentru mai mult control, ieși cu 0 și printează un obiect JSON în stdout.
+
+<Note>
+  Folosește exit 2 pentru a bloca cu un mesaj stderr, sau exit 0 cu JSON pentru control structurat. Nu le combina: Claude Code ignoră JSON-ul când ieși cu 2.
+</Note>
+
+De exemplu, un hook `PreToolUse` poate refuza un apel de tool și să-i spună lui Claude de ce, sau să-l escaladeze utilizatorului pentru aprobare:
+
+```json 
+{
+  "hookSpecificOutput": {
+    "hookEventName": "PreToolUse",
+    "permissionDecision": "deny",
+    "permissionDecisionReason": "Use rg instead of grep for better performance"
+  }
+}
+```
+
+Claude Code citește `permissionDecision` și anulează apelul de tool, apoi oferă `permissionDecisionReason` ca feedback lui Claude. Aceste trei opțiuni sunt specifice `PreToolUse`:
+
+* `"allow"`: continuă fără a arăta un prompt de permisiune
+* `"deny"`: anulează apelul de tool și trimite motivul lui Claude
+* `"ask"`: arată prompt-ul de permisiune utilizatorului ca de obicei
+
+Alte evenimente folosesc pattern-uri de decizie diferite. De exemplu, hook-urile `PostToolUse` și `Stop` folosesc un câmp `decision: "block"` la nivel superior, în timp ce `PermissionRequest` folosește `hookSpecificOutput.decision.behavior`. Vezi [tabelul sumar](/docs/hooks#decision-control) în referință pentru o defalcare completă pe evenimente.
+
+Pentru hook-urile `UserPromptSubmit`, folosește `additionalContext` în schimb pentru a injecta text în contextul lui Claude. Hook-urile bazate pe prompt (`type: "prompt"`) gestionează output-ul diferit: vezi [Hook-uri bazate pe prompt](#hook-uri-bazate-pe-prompt).
+
+### Filtrarea hook-urilor cu matcher-e
+
+Fără un matcher, un hook se declanșează la fiecare apariție a evenimentului său. Matcher-ele îți permit să restrângi aceasta. De exemplu, dacă vrei să rulezi un formatter doar după editări de fișiere (nu după fiecare apel de tool), adaugă un matcher la hook-ul tău `PostToolUse`:
+
+```json 
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          { "type": "command", "command": "prettier --write ..." }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Matcher-ul `"Edit|Write"` este un pattern regex care se potrivește cu numele tool-ului. Hook-ul se declanșează doar când Claude folosește tool-ul `Edit` sau `Write`, nu când folosește `Bash`, `Read` sau orice alt tool.
+
+Fiecare tip de eveniment se potrivește pe un câmp specific. Matcher-ele suportă șiruri exacte și pattern-uri regex:
+
+| Eveniment                                                                      | Ce filtrează matcher-ul     | Exemple de valori matcher                                                      |
+| :----------------------------------------------------------------------------- | :-------------------------- | :----------------------------------------------------------------------------- |
+| `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `PermissionRequest`         | numele tool-ului            | `Bash`, `Edit\|Write`, `mcp__.*`                                               |
+| `SessionStart`                                                                 | cum a pornit sesiunea       | `startup`, `resume`, `clear`, `compact`                                        |
+| `SessionEnd`                                                                   | de ce s-a terminat sesiunea | `clear`, `logout`, `prompt_input_exit`, `bypass_permissions_disabled`, `other`  |
+| `Notification`                                                                 | tipul notificării           | `permission_prompt`, `idle_prompt`, `auth_success`, `elicitation_dialog`        |
+| `SubagentStart`                                                                | tipul agentului             | `Bash`, `Explore`, `Plan` sau nume de agenți personalizați                     |
+| `PreCompact`                                                                   | ce a declanșat compactarea  | `manual`, `auto`                                                               |
+| `UserPromptSubmit`, `Stop`, `TeammateIdle`, `TaskCompleted`                    | fără suport matcher         | se declanșează mereu la fiecare apariție                                        |
+| `SubagentStop`                                                                 | tipul agentului             | aceleași valori ca `SubagentStart`                                              |
+
+Câteva exemple suplimentare arătând matcher-e pe diferite tipuri de evenimente:
+
+<Tabs>
+  <Tab title="Loghează fiecare comandă Bash">
+    Potrivește doar apelurile tool-ului `Bash` și loghează fiecare comandă într-un fișier. Evenimentul `PostToolUse` se declanșează după ce comanda se finalizează, deci `tool_input.command` conține ce s-a rulat. Hook-ul primește datele evenimentului ca JSON pe stdin, iar `jq -r '.tool_input.command'` extrage doar șirul comenzii, pe care `>>` îl adaugă în fișierul de log:
+
+    ```json 
+    {
+      "hooks": {
+        "PostToolUse": [
+          {
+            "matcher": "Bash",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "jq -r '.tool_input.command' >> ~/.claude/command-log.txt"
+              }
+            ]
+          }
+        ]
+      }
+    }
+    ```
+  </Tab>
+
+  <Tab title="Potrivește tool-uri MCP">
+    Tool-urile MCP folosesc o convenție de denumire diferită față de tool-urile built-in: `mcp__<server>__<tool>`, unde `<server>` este numele serverului MCP și `<tool>` este tool-ul pe care îl furnizează. De exemplu, `mcp__github__search_repositories` sau `mcp__filesystem__read_file`. Folosește un matcher regex pentru a ținti toate tool-urile de la un server specific, sau potrivește între servere cu un pattern precum `mcp__.*__write.*`. Vezi [Potrivirea tool-urilor MCP](/docs/hooks#match-mcp-tools) în referință pentru lista completă de exemple.
+
+    Comanda de mai jos extrage numele tool-ului din input-ul JSON al hook-ului cu `jq` și îl scrie în stderr, unde apare în modul verbose (`Ctrl+O`):
+
+    ```json 
+    {
+      "hooks": {
+        "PreToolUse": [
+          {
+            "matcher": "mcp__github__.*",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "echo \"GitHub tool called: $(jq -r '.tool_name')\" >&2"
+              }
+            ]
+          }
+        ]
+      }
+    }
+    ```
+  </Tab>
+
+  <Tab title="Curăță la sfârșitul sesiunii">
+    Evenimentul `SessionEnd` suportă matcher-e pe motivul pentru care sesiunea s-a terminat. Acest hook se declanșează doar la `clear` (când rulezi `/clear`), nu la ieșiri normale:
+
+    ```json 
+    {
+      "hooks": {
+        "SessionEnd": [
+          {
+            "matcher": "clear",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "rm -f /tmp/claude-scratch-*.txt"
+              }
+            ]
+          }
+        ]
+      }
+    }
+    ```
+  </Tab>
+</Tabs>
+
+Pentru sintaxa completă a matcher-elor, vezi [Referința hook-urilor](/docs/hooks#configuration).
+
+### Configurarea locației hook-ului
+
+Unde adaugi un hook determină domeniul său:
+
+| Locație                                                    | Domeniu                              | Partajabil                          |
+| :--------------------------------------------------------- | :----------------------------------- | :---------------------------------- |
+| `~/.claude/settings.json`                                  | Toate proiectele tale                | Nu, local pe mașina ta              |
+| `.claude/settings.json`                                    | Un singur proiect                    | Da, poate fi comis în repo          |
+| `.claude/settings.local.json`                              | Un singur proiect                    | Nu, gitignored                      |
+| Setări de politică gestionată                               | La nivel de organizație              | Da, controlat de admin              |
+| [Plugin](/docs/plugins) `hooks/hooks.json`                   | Când plugin-ul este activat          | Da, împachetat cu plugin-ul         |
+| Frontmatter [Skill](/docs/skills) sau [agent](/docs/sub-agents) | Cât timp skill-ul sau agentul este activ | Da, definit în fișierul componentei |
+
+Poți folosi și [meniul `/hooks`](/docs/hooks#the-hooks-menu) din Claude Code pentru a adăuga, șterge și vizualiza hook-uri interactiv. Pentru a dezactiva toate hook-urile simultan, folosește comutatorul din partea de jos a meniului `/hooks` sau setează `"disableAllHooks": true` în fișierul tău de setări.
+
+Hook-urile adăugate prin meniul `/hooks` au efect imediat. Dacă editezi fișierele de setări direct în timp ce Claude Code rulează, schimbările nu vor avea efect până nu le revizuiești în meniul `/hooks` sau repornești sesiunea.
+
+## Hook-uri bazate pe prompt
+
+Pentru decizii care necesită judecată în loc de reguli deterministe, folosește hook-uri `type: "prompt"`. În loc să ruleze o comandă shell, Claude Code trimite prompt-ul tău și datele de input ale hook-ului la un model Claude (Haiku implicit) pentru a lua decizia. Poți specifica un model diferit cu câmpul `model` dacă ai nevoie de mai multă capabilitate.
+
+Singura sarcină a modelului este să returneze o decizie da/nu ca JSON:
+
+* `"ok": true`: acțiunea continuă
+* `"ok": false`: acțiunea este blocată. `"reason"` din partea modelului este oferit ca feedback lui Claude pentru a-și putea ajusta abordarea.
+
+Acest exemplu folosește un hook `Stop` pentru a întreba modelul dacă toate task-urile solicitate sunt complete. Dacă modelul returnează `"ok": false`, Claude continuă să lucreze și folosește `reason` ca instrucțiune următoare:
+
+```json 
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "prompt",
+            "prompt": "Check if all tasks are complete. If not, respond with {\"ok\": false, \"reason\": \"what remains to be done\"}."
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Pentru opțiuni complete de configurare, vezi [Hook-uri bazate pe prompt](/docs/hooks#prompt-based-hooks) în referință.
+
+## Hook-uri bazate pe agent
+
+Când verificarea necesită inspectarea fișierelor sau rularea comenzilor, folosește hook-uri `type: "agent"`. Spre deosebire de hook-urile prompt care fac un singur apel LLM, hook-urile agent pornesc un subagent care poate citi fișiere, căuta cod și folosi alte tool-uri pentru a verifica condiții înainte de a returna o decizie.
+
+Hook-urile agent folosesc același format de răspuns `"ok"` / `"reason"` ca hook-urile prompt, dar cu un timeout implicit mai lung de 60 secunde și până la 50 de tururi de utilizare a tool-urilor.
+
+Acest exemplu verifică că testele trec înainte de a permite lui Claude să se oprească:
+
+```json 
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "agent",
+            "prompt": "Verify that all unit tests pass. Run the test suite and check the results. $ARGUMENTS",
+            "timeout": 120
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Folosește hook-uri prompt când datele de input ale hook-ului singure sunt suficiente pentru a lua o decizie. Folosește hook-uri agent când trebuie să verifici ceva față de starea reală a codebase-ului.
+
+Pentru opțiuni complete de configurare, vezi [Hook-uri bazate pe agent](/docs/hooks#agent-based-hooks) în referință.
+
+## Limitări și troubleshooting
+
+### Limitări
+
+* Hook-urile comunică prin stdout, stderr și coduri de ieșire. Nu pot declanșa comenzi slash sau apeluri de tool direct.
+* Timeout-ul hook-ului este de 10 minute implicit, configurabil per hook cu câmpul `timeout` (în secunde).
+* Hook-urile `PostToolUse` nu pot anula acțiuni deoarece tool-ul s-a executat deja.
+* Hook-urile `PermissionRequest` nu se declanșează în [modul non-interactiv](/docs/headless) (`-p`). Folosește hook-uri `PreToolUse` pentru decizii automate de permisiuni.
+* Hook-urile `Stop` se declanșează de fiecare dată când Claude termină de răspuns, nu doar la finalizarea task-urilor. Nu se declanșează la întreruperi de utilizator.
+
+### Hook-ul nu se declanșează
+
+Hook-ul este configurat dar nu se execută niciodată.
+
+* Rulează `/hooks` și confirmă că hook-ul apare sub evenimentul corect
+* Verifică că pattern-ul matcher-ului se potrivește exact cu numele tool-ului (matcher-ele sunt case-sensitive)
+* Verifică că declanșezi tipul corect de eveniment (de ex., `PreToolUse` se declanșează înainte de execuția tool-ului, `PostToolUse` se declanșează după)
+* Dacă folosești hook-uri `PermissionRequest` în modul non-interactiv (`-p`), comută la `PreToolUse`
+
+### Eroare de hook în output
+
+Vezi un mesaj de tipul "PreToolUse hook error: ..." în transcriere.
+
+* Script-ul tău a ieșit cu un cod non-zero neașteptat. Testează-l manual pasând JSON de exemplu:
+  ```bash 
+  echo '{"tool_name":"Bash","tool_input":{"command":"ls"}}' | ./my-hook.sh
+  echo $?  # Verifică codul de ieșire
+  ```
+* Dacă vezi "command not found", folosește căi absolute sau `$CLAUDE_PROJECT_DIR` pentru a referi script-uri
+* Dacă vezi "jq: command not found", instalează `jq` sau folosește Python/Node.js pentru parsarea JSON
+* Dacă script-ul nu rulează deloc, fă-l executabil: `chmod +x ./my-hook.sh`
+
+### `/hooks` arată niciun hook configurat
+
+Ai editat un fișier de setări dar hook-urile nu apar în meniu.
+
+* Repornește sesiunea sau deschide `/hooks` pentru a reîncărca. Hook-urile adăugate prin meniul `/hooks` au efect imediat, dar editările manuale ale fișierelor necesită o reîncărcare.
+* Verifică că JSON-ul tău este valid (virgulele de la final și comentariile nu sunt permise)
+* Confirmă că fișierul de setări este în locația corectă: `.claude/settings.json` pentru hook-uri de proiect, `~/.claude/settings.json` pentru hook-uri globale
+
+### Hook-ul Stop rulează la infinit
+
+Claude continuă să lucreze într-o buclă infinită în loc să se oprească.
+
+Script-ul tău de hook Stop trebuie să verifice dacă a declanșat deja o continuare. Parsează câmpul `stop_hook_active` din input-ul JSON și ieși devreme dacă este `true`:
+
+```bash 
+#!/bin/bash
+INPUT=$(cat)
+if [ "$(echo "$INPUT" | jq -r '.stop_hook_active')" = "true" ]; then
+  exit 0  # Permite lui Claude să se oprească
+fi
+# ... restul logicii hook-ului tău
+```
+
+### Validarea JSON a eșuat
+
+Claude Code afișează o eroare de parsare JSON deși script-ul tău de hook produce JSON valid.
+
+Când Claude Code rulează un hook, pornește un shell care încarcă profilul tău (`~/.zshrc` sau `~/.bashrc`). Dacă profilul tău conține instrucțiuni `echo` necondiționate, acel output este adăugat înaintea JSON-ului tău:
+
+```
+Shell ready on arm64
+{"decision": "block", "reason": "Not allowed"}
+```
+
+Claude Code încearcă să parseze aceasta ca JSON și eșuează. Pentru a rezolva, învelește instrucțiunile echo din profilul tău shell ca să ruleze doar în shell-uri interactive:
+
+```bash 
+# În ~/.zshrc sau ~/.bashrc
+if [[ $- == *i* ]]; then
+  echo "Shell ready"
+fi
+```
+
+Variabila `$-` conține flag-urile shell-ului, iar `i` înseamnă interactiv. Hook-urile rulează în shell-uri non-interactive, deci echo-ul este omis.
+
+### Tehnici de debugging
+
+Comută modul verbose cu `Ctrl+O` pentru a vedea output-ul hook-urilor în transcriere, sau rulează `claude --debug` pentru detalii complete de execuție inclusiv ce hook-uri s-au potrivit și codurile lor de ieșire.
+
+## Află mai mult
+
+* [Referința hook-urilor](/docs/hooks): specificații complete de evenimente, format JSON de output, hook-uri asincrone și hook-uri pentru tool-uri MCP
+* [Considerații de securitate](/docs/hooks#security-considerations): revizuiește înainte de a deploya hook-uri în medii partajate sau de producție
+* [Exemplu de validator de comenzi Bash](https://github.com/anthropics/claude-code/blob/main/examples/hooks/bash_command_validator_example.py): implementare completă de referință

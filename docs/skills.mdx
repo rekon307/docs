@@ -1,0 +1,675 @@
+---
+title: "Extinderea lui Claude cu skill-uri"
+description: "Creează, gestionează și partajează skill-uri pentru a extinde capabilitățile lui Claude în Claude Code. Include comenzi slash personalizate."
+---
+
+Skill-urile extind ce poate face Claude. Creează un fișier `SKILL.md` cu instrucțiuni, iar Claude îl adaugă în toolkit-ul său. Claude folosește skill-urile când sunt relevante, sau poți invoca unul direct cu `/skill-name`.
+
+<Note>
+  Pentru comenzile built-in precum `/help` și `/compact`, vezi [modul interactiv](/docs/interactive-mode#built-in-commands).
+
+  **Comenzile slash personalizate au fost integrate în skill-uri.** Un fișier la `.claude/commands/review.md` și un skill la `.claude/skills/review/SKILL.md` ambele creează `/review` și funcționează la fel. Fișierele tale existente din `.claude/commands/` continuă să funcționeze. Skill-urile adaugă funcționalități opționale: un director pentru fișiere suport, frontmatter pentru a [controla dacă tu sau Claude le invocă](#controlul-cine-invocă-un-skill), și abilitatea lui Claude de a le încărca automat când sunt relevante.
+</Note>
+
+Skill-urile Claude Code urmează standardul deschis [Agent Skills](https://agentskills.io), care funcționează pe mai multe tool-uri AI. Claude Code extinde standardul cu funcționalități suplimentare precum [controlul invocării](#controlul-cine-invocă-un-skill), [execuție în subagent](#rularea-skill-urilor-într-un-subagent) și [injectare de context dinamic](#injectarea-contextului-dinamic).
+
+## Începe
+
+### Creează primul tău skill
+
+Acest exemplu creează un skill care îl învață pe Claude să explice codul folosind diagrame vizuale și analogii. Deoarece folosește frontmatter implicit, Claude îl poate încărca automat când întrebi cum funcționează ceva, sau poți să-l invoci direct cu `/explain-code`.
+
+<Steps>
+  <Step title="Creează directorul skill-ului">
+    Creează un director pentru skill în folderul tău personal de skill-uri. Skill-urile personale sunt disponibile în toate proiectele tale.
+
+    ```bash 
+    mkdir -p ~/.claude/skills/explain-code
+    ```
+  </Step>
+
+  <Step title="Scrie SKILL.md">
+    Fiecare skill are nevoie de un fișier `SKILL.md` cu două părți: frontmatter YAML (între marcajele `---`) care îi spune lui Claude când să folosească skill-ul, și conținut markdown cu instrucțiuni pe care Claude le urmează când skill-ul este invocat. Câmpul `name` devine `/slash-command`, iar `description` îl ajută pe Claude să decidă când să îl încarce automat.
+
+    Creează `~/.claude/skills/explain-code/SKILL.md`:
+
+    ```yaml 
+    ---
+    name: explain-code
+    description: Explains code with visual diagrams and analogies. Use when explaining how code works, teaching about a codebase, or when the user asks "how does this work?"
+    ---
+
+    When explaining code, always include:
+
+    1. **Start with an analogy**: Compare the code to something from everyday life
+    2. **Draw a diagram**: Use ASCII art to show the flow, structure, or relationships
+    3. **Walk through the code**: Explain step-by-step what happens
+    4. **Highlight a gotcha**: What's a common mistake or misconception?
+
+    Keep explanations conversational. For complex concepts, use multiple analogies.
+    ```
+  </Step>
+
+  <Step title="Testează skill-ul">
+    Poți testa în două moduri:
+
+    **Lasă-l pe Claude să îl invoce automat** întrebând ceva ce se potrivește cu descrierea:
+
+    ```
+    How does this code work?
+    ```
+
+    **Sau invocă-l direct** cu numele skill-ului:
+
+    ```
+    /explain-code src/auth/login.ts
+    ```
+
+    Oricum, Claude ar trebui să includă o analogie și o diagramă ASCII în explicația sa.
+  </Step>
+</Steps>
+
+### Unde se află skill-urile
+
+Unde stochezi un skill determină cine îl poate folosi:
+
+| Locație     | Cale                                                     | Se aplică la                      |
+| :---------- | :------------------------------------------------------- | :-------------------------------- |
+| Enterprise  | Vezi [setări gestionate](/docs/permissions#managed-settings) | Toți utilizatorii din organizație |
+| Personal    | `~/.claude/skills/<skill-name>/SKILL.md`                 | Toate proiectele tale             |
+| Proiect     | `.claude/skills/<skill-name>/SKILL.md`                   | Doar acest proiect               |
+| Plugin      | `<plugin>/skills/<skill-name>/SKILL.md`                  | Unde plugin-ul este activat       |
+
+Când skill-urile partajează același nume între niveluri, locațiile cu prioritate mai mare câștigă: enterprise > personal > proiect. Skill-urile din plugin-uri folosesc un namespace `plugin-name:skill-name`, deci nu pot intra în conflict cu alte niveluri. Dacă ai fișiere în `.claude/commands/`, acelea funcționează la fel, dar dacă un skill și o comandă partajează același nume, skill-ul are prioritate.
+
+#### Descoperire automată din directoare imbricate
+
+Când lucrezi cu fișiere în subdirectoare, Claude Code descoperă automat skill-uri din directoare `.claude/skills/` imbricate. De exemplu, dacă editezi un fișier în `packages/frontend/`, Claude Code caută și skill-uri în `packages/frontend/.claude/skills/`. Aceasta suportă configurații monorepo unde pachetele au propriile skill-uri.
+
+Fiecare skill este un director cu `SKILL.md` ca fișier principal:
+
+```
+my-skill/
+├── SKILL.md           # Instrucțiuni principale (obligatoriu)
+├── template.md        # Template pe care Claude să îl completeze
+├── examples/
+│   └── sample.md      # Exemplu de output arătând formatul așteptat
+└── scripts/
+    └── validate.sh    # Script pe care Claude îl poate executa
+```
+
+`SKILL.md` conține instrucțiunile principale și este obligatoriu. Celelalte fișiere sunt opționale și îți permit să construiești skill-uri mai puternice: template-uri pe care Claude să le completeze, exemple de output arătând formatul așteptat, script-uri pe care Claude le poate executa, sau documentație detaliată de referință. Menționează aceste fișiere în `SKILL.md` ca Claude să știe ce conțin și când să le încarce. Vezi [Adăugarea fișierelor suport](#adăugarea-fișierelor-suport) pentru mai multe detalii.
+
+<Note>
+  Fișierele din `.claude/commands/` continuă să funcționeze și suportă același [frontmatter](#referință-frontmatter). Skill-urile sunt recomandate deoarece suportă funcționalități suplimentare precum fișiere suport.
+</Note>
+
+#### Skill-uri din directoare suplimentare
+
+Skill-urile definite în `.claude/skills/` din directoarele adăugate prin `--add-dir` sunt încărcate automat și detectate de detecția live a schimbărilor, deci le poți edita în timpul unei sesiuni fără a reporni.
+
+<Note>
+  Fișierele CLAUDE.md din directoarele `--add-dir` nu sunt încărcate implicit. Pentru a le încărca, setează `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1`. Vezi [Încărcarea memoriei din directoare suplimentare](/docs/memory#load-memory-from-additional-directories).
+</Note>
+
+## Configurarea skill-urilor
+
+Skill-urile sunt configurate prin frontmatter YAML în partea de sus a `SKILL.md` și conținutul markdown care urmează.
+
+### Tipuri de conținut al skill-urilor
+
+Fișierele skill pot conține orice instrucțiuni, dar dacă te gândești cum vrei să le invoci, știi mai bine ce să incluzi:
+
+**Conținut de referință** adaugă cunoștințe pe care Claude le aplică la lucrul tău curent. Convenții, pattern-uri, ghiduri de stil, cunoștințe de domeniu. Acest conținut rulează inline ca Claude să îl poată folosi alături de contextul conversației tale.
+
+```yaml 
+---
+name: api-conventions
+description: API design patterns for this codebase
+---
+
+When writing API endpoints:
+- Use RESTful naming conventions
+- Return consistent error formats
+- Include request validation
+```
+
+**Conținut de task** îi dă lui Claude instrucțiuni pas cu pas pentru o acțiune specifică, precum deployment-uri, commit-uri sau generare de cod. Acestea sunt adesea acțiuni pe care vrei să le invoci direct cu `/skill-name` în loc să lași pe Claude să decidă când să le ruleze. Adaugă `disable-model-invocation: true` pentru a preveni declanșarea automată de către Claude.
+
+```yaml 
+---
+name: deploy
+description: Deploy the application to production
+context: fork
+disable-model-invocation: true
+---
+
+Deploy the application:
+1. Run the test suite
+2. Build the application
+3. Push to the deployment target
+```
+
+`SKILL.md` poate conține orice, dar dacă te gândești cum vrei să fie invocat skill-ul (de tine, de Claude, sau ambele) și unde vrei să ruleze (inline sau într-un subagent), știi mai bine ce să incluzi. Pentru skill-uri complexe, poți și [adăuga fișiere suport](#adăugarea-fișierelor-suport) pentru a menține skill-ul principal focusat.
+
+### Referință frontmatter
+
+Pe lângă conținutul markdown, poți configura comportamentul skill-ului folosind câmpuri frontmatter YAML între marcajele `---` din partea de sus a fișierului `SKILL.md`:
+
+```yaml 
+---
+name: my-skill
+description: What this skill does
+disable-model-invocation: true
+allowed-tools: Read, Grep
+---
+
+Your skill instructions here...
+```
+
+Toate câmpurile sunt opționale. Doar `description` este recomandat ca Claude să știe când să folosească skill-ul.
+
+| Câmp                         | Obligatoriu | Descriere                                                                                                                                                 |
+| :--------------------------- | :---------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`                       | Nu          | Numele afișat pentru skill. Dacă este omis, folosește numele directorului. Doar litere mici, cifre și cratime (max 64 caractere).                          |
+| `description`                | Recomandat  | Ce face skill-ul și când să fie folosit. Claude folosește aceasta pentru a decide când să aplice skill-ul. Dacă este omis, folosește primul paragraf din conținutul markdown. |
+| `argument-hint`              | Nu          | Indiciu afișat în timpul autocompletării pentru a indica argumentele așteptate. Exemplu: `[issue-number]` sau `[filename] [format]`.                       |
+| `disable-model-invocation`   | Nu          | Setează la `true` pentru a preveni încărcarea automată de către Claude a acestui skill. Folosește pentru workflow-uri pe care vrei să le declanșezi manual cu `/name`. Implicit: `false`. |
+| `user-invocable`             | Nu          | Setează la `false` pentru a ascunde din meniul `/`. Folosește pentru cunoștințe de fundal pe care utilizatorii nu ar trebui să le invoce direct. Implicit: `true`. |
+| `allowed-tools`              | Nu          | Tool-uri pe care Claude le poate folosi fără a cere permisiune când acest skill este activ.                                                                |
+| `model`                      | Nu          | Modelul de folosit când acest skill este activ.                                                                                                            |
+| `context`                    | Nu          | Setează la `fork` pentru a rula într-un context de subagent forked.                                                                                        |
+| `agent`                      | Nu          | Ce tip de subagent să folosească când `context: fork` este setat.                                                                                          |
+| `hooks`                      | Nu          | Hook-uri limitate la ciclul de viață al acestui skill. Vezi [Hook-uri în skill-uri și agenți](/docs/hooks#hooks-in-skills-and-agents) pentru formatul de configurare. |
+
+#### Substituții de șiruri disponibile
+
+Skill-urile suportă substituția de șiruri pentru valori dinamice în conținutul skill-ului:
+
+| Variabilă              | Descriere                                                                                                                                           |
+| :--------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `$ARGUMENTS`           | Toate argumentele pasate la invocarea skill-ului. Dacă `$ARGUMENTS` nu este prezent în conținut, argumentele sunt adăugate ca `ARGUMENTS: <value>`. |
+| `$ARGUMENTS[N]`        | Accesează un argument specific după index bazat pe 0, precum `$ARGUMENTS[0]` pentru primul argument.                                                |
+| `$N`                   | Prescurtare pentru `$ARGUMENTS[N]`, precum `$0` pentru primul argument sau `$1` pentru al doilea.                                                   |
+| `${CLAUDE_SESSION_ID}` | ID-ul sesiunii curente. Util pentru logging, crearea de fișiere specifice sesiunii sau corelarea output-ului skill-ului cu sesiuni.              |
+
+**Exemplu folosind substituții:**
+
+```yaml 
+---
+name: session-logger
+description: Log activity for this session
+---
+
+Log the following to logs/${CLAUDE_SESSION_ID}.log:
+
+$ARGUMENTS
+```
+
+### Adăugarea fișierelor suport
+
+Skill-urile pot include mai multe fișiere în directorul lor. Aceasta menține `SKILL.md` focusat pe esențiale în timp ce permite lui Claude să acceseze material detaliat de referință doar când are nevoie. Documentații mari de referință, specificații API sau colecții de exemple nu trebuie încărcate în context de fiecare dată când skill-ul rulează.
+
+```
+my-skill/
+├── SKILL.md (obligatoriu - prezentare generală și navigare)
+├── reference.md (documentație API detaliată - încărcat la nevoie)
+├── examples.md (exemple de utilizare - încărcat la nevoie)
+└── scripts/
+    └── helper.py (script utilitar - executat, nu încărcat)
+```
+
+Menționează fișierele suport din `SKILL.md` ca Claude să știe ce conține fiecare fișier și când să îl încarce:
+
+```markdown 
+## Resurse suplimentare
+
+- For complete API details, see [reference.md](reference.md)
+- For usage examples, see [examples.md](examples.md)
+```
+
+<Tip>Menține `SKILL.md` sub 500 de linii. Mută materialul detaliat de referință în fișiere separate.</Tip>
+
+### Controlul cine invocă un skill
+
+Implicit, atât tu cât și Claude puteți invoca orice skill. Poți tasta `/skill-name` pentru a-l invoca direct, iar Claude îl poate încărca automat când este relevant pentru conversația ta. Două câmpuri frontmatter îți permit să restricționezi aceasta:
+
+* **`disable-model-invocation: true`**: Doar tu poți invoca skill-ul. Folosește aceasta pentru workflow-uri cu efecte secundare sau unde vrei să controlezi sincronizarea, precum `/commit`, `/deploy` sau `/send-slack-message`. Nu vrei ca Claude să decidă să facă deploy pentru că codul tău arată gata.
+
+* **`user-invocable: false`**: Doar Claude poate invoca skill-ul. Folosește aceasta pentru cunoștințe de fundal care nu sunt acționabile ca o comandă. Un skill `legacy-system-context` explică cum funcționează un sistem vechi. Claude ar trebui să știe aceasta când este relevant, dar `/legacy-system-context` nu este o acțiune semnificativă pentru utilizatori.
+
+Acest exemplu creează un skill de deploy pe care doar tu îl poți declanșa. Câmpul `disable-model-invocation: true` previne rularea automată de către Claude:
+
+```yaml 
+---
+name: deploy
+description: Deploy the application to production
+disable-model-invocation: true
+---
+
+Deploy $ARGUMENTS to production:
+
+1. Run the test suite
+2. Build the application
+3. Push to the deployment target
+4. Verify the deployment succeeded
+```
+
+Iată cum cele două câmpuri afectează invocarea și încărcarea contextului:
+
+| Frontmatter                      | Tu poți invoca | Claude poate invoca | Când se încarcă în context                                            |
+| :------------------------------- | :------------- | :------------------ | :-------------------------------------------------------------------- |
+| (implicit)                       | Da             | Da                  | Descrierea mereu în context, skill-ul complet se încarcă la invocare  |
+| `disable-model-invocation: true` | Da             | Nu                  | Descrierea nu e în context, skill-ul complet se încarcă când tu invoci |
+| `user-invocable: false`          | Nu             | Da                  | Descrierea mereu în context, skill-ul complet se încarcă la invocare  |
+
+<Note>
+  Într-o sesiune normală, descrierile skill-urilor sunt încărcate în context ca Claude să știe ce este disponibil, dar conținutul complet al skill-ului se încarcă doar la invocare. [Subagenții cu skill-uri preîncărcate](/docs/sub-agents#preload-skills-into-subagents) funcționează diferit: conținutul complet al skill-ului este injectat la pornire.
+</Note>
+
+### Restricționarea accesului la tool-uri
+
+Folosește câmpul `allowed-tools` pentru a limita ce tool-uri poate folosi Claude când un skill este activ. Acest skill creează un mod read-only unde Claude poate explora fișiere dar nu le poate modifica:
+
+```yaml 
+---
+name: safe-reader
+description: Read files without making changes
+allowed-tools: Read, Grep, Glob
+---
+```
+
+### Pasarea argumentelor la skill-uri
+
+Atât tu cât și Claude puteți pasa argumente la invocarea unui skill. Argumentele sunt disponibile prin placeholder-ul `$ARGUMENTS`.
+
+Acest skill rezolvă o problemă GitHub după număr. Placeholder-ul `$ARGUMENTS` este înlocuit cu orice urmează după numele skill-ului:
+
+```yaml 
+---
+name: fix-issue
+description: Fix a GitHub issue
+disable-model-invocation: true
+---
+
+Fix GitHub issue $ARGUMENTS following our coding standards.
+
+1. Read the issue description
+2. Understand the requirements
+3. Implement the fix
+4. Write tests
+5. Create a commit
+```
+
+Când rulezi `/fix-issue 123`, Claude primește "Fix GitHub issue 123 following our coding standards..."
+
+Dacă invoci un skill cu argumente dar skill-ul nu include `$ARGUMENTS`, Claude Code adaugă `ARGUMENTS: <your input>` la sfârșitul conținutului skill-ului ca Claude să vadă totuși ce ai tastat.
+
+Pentru a accesa argumente individuale după poziție, folosește `$ARGUMENTS[N]` sau prescurtarea `$N`:
+
+```yaml 
+---
+name: migrate-component
+description: Migrate a component from one framework to another
+---
+
+Migrate the $ARGUMENTS[0] component from $ARGUMENTS[1] to $ARGUMENTS[2].
+Preserve all existing behavior and tests.
+```
+
+Rulând `/migrate-component SearchBar React Vue` înlocuiește `$ARGUMENTS[0]` cu `SearchBar`, `$ARGUMENTS[1]` cu `React` și `$ARGUMENTS[2]` cu `Vue`. Același skill folosind prescurtarea `$N`:
+
+```yaml 
+---
+name: migrate-component
+description: Migrate a component from one framework to another
+---
+
+Migrate the $0 component from $1 to $2.
+Preserve all existing behavior and tests.
+```
+
+## Pattern-uri avansate
+
+### Injectarea contextului dinamic
+
+Sintaxa `!`command\`\` rulează comenzi shell înainte ca conținutul skill-ului să fie trimis lui Claude. Output-ul comenzii înlocuiește placeholder-ul, deci Claude primește date reale, nu comanda în sine.
+
+Acest skill sumarizează un pull request prin obținerea de date PR live cu GitHub CLI. Comenzile `!`gh pr diff\`\` și celelalte rulează mai întâi, iar output-ul lor este inserat în prompt:
+
+```yaml 
+---
+name: pr-summary
+description: Summarize changes in a pull request
+context: fork
+agent: Explore
+allowed-tools: Bash(gh *)
+---
+
+## Pull request context
+- PR diff: !`gh pr diff`
+- PR comments: !`gh pr view --comments`
+- Changed files: !`gh pr diff --name-only`
+
+## Your task
+Summarize this pull request...
+```
+
+Când acest skill rulează:
+
+1. Fiecare `!`command\`\` se execută imediat (înainte ca Claude să vadă ceva)
+2. Output-ul înlocuiește placeholder-ul în conținutul skill-ului
+3. Claude primește prompt-ul complet procesat cu date reale din PR
+
+Aceasta este preprocesare, nu ceva ce Claude execută. Claude vede doar rezultatul final.
+
+<Tip>
+  Pentru a activa [gândirea extinsă](/docs/common-workflows#use-extended-thinking-thinking-mode) într-un skill, include cuvântul "ultrathink" oriunde în conținutul skill-ului tău.
+</Tip>
+
+### Rularea skill-urilor într-un subagent
+
+Adaugă `context: fork` la frontmatter-ul tău când vrei ca un skill să ruleze izolat. Conținutul skill-ului devine prompt-ul care conduce subagentul. Nu va avea acces la istoricul conversației tale.
+
+<Warning>
+  `context: fork` are sens doar pentru skill-uri cu instrucțiuni explicite. Dacă skill-ul tău conține linii directoare precum "use these API conventions" fără un task, subagentul primește liniile directoare dar niciun prompt acționabil, și returnează fără output semnificativ.
+</Warning>
+
+Skill-urile și [subagenții](/docs/sub-agents) funcționează împreună în două direcții:
+
+| Abordare                       | System prompt                             | Task                          | Încarcă și                   |
+| :----------------------------- | :---------------------------------------- | :---------------------------- | :--------------------------- |
+| Skill cu `context: fork`       | De la tipul agentului (`Explore`, `Plan`, etc.) | Conținutul SKILL.md     | CLAUDE.md                    |
+| Subagent cu câmpul `skills`    | Corpul markdown al subagentului           | Mesajul de delegare al lui Claude | Skill-uri preîncărcate + CLAUDE.md |
+
+Cu `context: fork`, scrii task-ul în skill și alegi un tip de agent să îl execute. Pentru inversul (definirea unui subagent personalizat care folosește skill-uri ca material de referință), vezi [Subagenți](/docs/sub-agents#preload-skills-into-subagents).
+
+#### Exemplu: Skill de cercetare folosind agentul Explore
+
+Acest skill rulează cercetare într-un agent Explore forked. Conținutul skill-ului devine task-ul, iar agentul furnizează tool-uri read-only optimizate pentru explorarea codebase-ului:
+
+```yaml 
+---
+name: deep-research
+description: Research a topic thoroughly
+context: fork
+agent: Explore
+---
+
+Research $ARGUMENTS thoroughly:
+
+1. Find relevant files using Glob and Grep
+2. Read and analyze the code
+3. Summarize findings with specific file references
+```
+
+Când acest skill rulează:
+
+1. Un nou context izolat este creat
+2. Subagentul primește conținutul skill-ului ca prompt ("Research \$ARGUMENTS thoroughly...")
+3. Câmpul `agent` determină mediul de execuție (model, tool-uri și permisiuni)
+4. Rezultatele sunt sumarizate și returnate conversației tale principale
+
+Câmpul `agent` specifică ce configurație de subagent să folosească. Opțiunile includ agenți built-in (`Explore`, `Plan`, `general-purpose`) sau orice subagent personalizat din `.claude/agents/`. Dacă este omis, folosește `general-purpose`.
+
+### Restricționarea accesului lui Claude la skill-uri
+
+Implicit, Claude poate invoca orice skill care nu are `disable-model-invocation: true` setat. Skill-urile care definesc `allowed-tools` îi acordă lui Claude acces la acele tool-uri fără aprobare per utilizare când skill-ul este activ. [Setările de permisiuni](/docs/permissions) guvernează în continuare comportamentul de bază al aprobării pentru toate celelalte tool-uri. Comenzile built-in precum `/compact` și `/init` nu sunt disponibile prin tool-ul Skill.
+
+Trei moduri de a controla ce skill-uri poate invoca Claude:
+
+**Dezactivează toate skill-urile** refuzând tool-ul Skill în `/permissions`:
+
+```
+# Adaugă la regulile deny:
+Skill
+```
+
+**Permite sau refuză skill-uri specifice** folosind [reguli de permisiuni](/docs/permissions):
+
+```
+# Permite doar skill-uri specifice
+Skill(commit)
+Skill(review-pr *)
+
+# Refuză skill-uri specifice
+Skill(deploy *)
+```
+
+Sintaxa permisiunilor: `Skill(name)` pentru potrivire exactă, `Skill(name *)` pentru potrivire prefix cu orice argumente.
+
+**Ascunde skill-uri individuale** adăugând `disable-model-invocation: true` la frontmatter-ul lor. Aceasta elimină skill-ul din contextul lui Claude în totalitate.
+
+<Note>
+  Câmpul `user-invocable` controlează doar vizibilitatea în meniu, nu accesul la tool-ul Skill. Folosește `disable-model-invocation: true` pentru a bloca invocarea programatică.
+</Note>
+
+## Partajarea skill-urilor
+
+Skill-urile pot fi distribuite la diferite niveluri în funcție de audiența ta:
+
+* **Skill-uri de proiect**: Comite `.claude/skills/` în controlul versiunilor
+* **Plugin-uri**: Creează un director `skills/` în [plugin-ul](/docs/plugins) tău
+* **Gestionate**: Deploy la nivel de organizație prin [setări gestionate](/docs/permissions#managed-settings)
+
+### Generarea output-ului vizual
+
+Skill-urile pot împacheta și rula script-uri în orice limbaj, oferindu-i lui Claude capabilități dincolo de ce este posibil într-un singur prompt. Un pattern puternic este generarea output-ului vizual: fișiere HTML interactive care se deschid în browser-ul tău pentru explorarea datelor, debugging sau crearea de rapoarte.
+
+Acest exemplu creează un explorator de codebase: o vizualizare arborescentă interactivă unde poți expanda și restrânge directoare, vedea dimensiunile fișierelor dintr-o privire și identifica tipurile de fișiere după culoare.
+
+Creează directorul Skill:
+
+```bash 
+mkdir -p ~/.claude/skills/codebase-visualizer/scripts
+```
+
+Creează `~/.claude/skills/codebase-visualizer/SKILL.md`. Descrierea îi spune lui Claude când să activeze acest Skill, iar instrucțiunile îi spun lui Claude să ruleze script-ul împachetat:
+
+````yaml 
+---
+name: codebase-visualizer
+description: Generate an interactive collapsible tree visualization of your codebase. Use when exploring a new repo, understanding project structure, or identifying large files.
+allowed-tools: Bash(python *)
+---
+
+# Codebase Visualizer
+
+Generate an interactive HTML tree view that shows your project's file structure with collapsible directories.
+
+## Usage
+
+Run the visualization script from your project root:
+
+```bash
+python ~/.claude/skills/codebase-visualizer/scripts/visualize.py .
+```
+
+This creates `codebase-map.html` in the current directory and opens it in your default browser.
+
+## What the visualization shows
+
+- **Collapsible directories**: Click folders to expand/collapse
+- **File sizes**: Displayed next to each file
+- **Colors**: Different colors for different file types
+- **Directory totals**: Shows aggregate size of each folder
+````
+
+Creează `~/.claude/skills/codebase-visualizer/scripts/visualize.py`. Acest script scanează un arbore de directoare și generează un fișier HTML autonom cu:
+
+* Un **sidebar sumar** arătând numărul de fișiere, numărul de directoare, dimensiunea totală și numărul de tipuri de fișiere
+* Un **grafic cu bare** defalcând codebase-ul pe tipul de fișier (primele 8 după dimensiune)
+* Un **arbore expandabil** unde poți expanda și restrânge directoare, cu indicatori color pe tip de fișier
+
+Script-ul necesită Python dar folosește doar librării built-in, deci nu sunt pachete de instalat:
+
+```python expandable
+#!/usr/bin/env python3
+"""Generate an interactive collapsible tree visualization of a codebase."""
+
+import json
+import sys
+import webbrowser
+from pathlib import Path
+from collections import Counter
+
+IGNORE = {'.git', 'node_modules', '__pycache__', '.venv', 'venv', 'dist', 'build'}
+
+def scan(path: Path, stats: dict) -> dict:
+    result = {"name": path.name, "children": [], "size": 0}
+    try:
+        for item in sorted(path.iterdir()):
+            if item.name in IGNORE or item.name.startswith('.'):
+                continue
+            if item.is_file():
+                size = item.stat().st_size
+                ext = item.suffix.lower() or '(no ext)'
+                result["children"].append({"name": item.name, "size": size, "ext": ext})
+                result["size"] += size
+                stats["files"] += 1
+                stats["extensions"][ext] += 1
+                stats["ext_sizes"][ext] += size
+            elif item.is_dir():
+                stats["dirs"] += 1
+                child = scan(item, stats)
+                if child["children"]:
+                    result["children"].append(child)
+                    result["size"] += child["size"]
+    except PermissionError:
+        pass
+    return result
+
+def generate_html(data: dict, stats: dict, output: Path) -> None:
+    ext_sizes = stats["ext_sizes"]
+    total_size = sum(ext_sizes.values()) or 1
+    sorted_exts = sorted(ext_sizes.items(), key=lambda x: -x[1])[:8]
+    colors = {
+        '.js': '#f7df1e', '.ts': '#3178c6', '.py': '#3776ab', '.go': '#00add8',
+        '.rs': '#dea584', '.rb': '#cc342d', '.css': '#264de4', '.html': '#e34c26',
+        '.json': '#6b7280', '.md': '#083fa1', '.yaml': '#cb171e', '.yml': '#cb171e',
+        '.mdx': '#083fa1', '.tsx': '#3178c6', '.jsx': '#61dafb', '.sh': '#4eaa25',
+    }
+    lang_bars = "".join(
+        f'<div class="bar-row"><span class="bar-label">{ext}</span>'
+        f'<div class="bar" style="width:{(size/total_size)*100}%;background:{colors.get(ext,"#6b7280")}"></div>'
+        f'<span class="bar-pct">{(size/total_size)*100:.1f}%</span></div>'
+        for ext, size in sorted_exts
+    )
+    def fmt(b):
+        if b < 1024: return f"{b} B"
+        if b < 1048576: return f"{b/1024:.1f} KB"
+        return f"{b/1048576:.1f} MB"
+
+    html = f'''<!DOCTYPE html>
+<html><head>
+  <meta charset="utf-8"><title>Codebase Explorer</title>
+  <style>
+    body {{ font: 14px/1.5 system-ui, sans-serif; margin: 0; background: #1a1a2e; color: #eee; }}
+    .container {{ display: flex; height: 100vh; }}
+    .sidebar {{ width: 280px; background: #252542; padding: 20px; border-right: 1px solid #3d3d5c; overflow-y: auto; flex-shrink: 0; }}
+    .main {{ flex: 1; padding: 20px; overflow-y: auto; }}
+    h1 {{ margin: 0 0 10px 0; font-size: 18px; }}
+    h2 {{ margin: 20px 0 10px 0; font-size: 14px; color: #888; text-transform: uppercase; }}
+    .stat {{ display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #3d3d5c; }}
+    .stat-value {{ font-weight: bold; }}
+    .bar-row {{ display: flex; align-items: center; margin: 6px 0; }}
+    .bar-label {{ width: 55px; font-size: 12px; color: #aaa; }}
+    .bar {{ height: 18px; border-radius: 3px; }}
+    .bar-pct {{ margin-left: 8px; font-size: 12px; color: #666; }}
+    .tree {{ list-style: none; padding-left: 20px; }}
+    details {{ cursor: pointer; }}
+    summary {{ padding: 4px 8px; border-radius: 4px; }}
+    summary:hover {{ background: #2d2d44; }}
+    .folder {{ color: #ffd700; }}
+    .file {{ display: flex; align-items: center; padding: 4px 8px; border-radius: 4px; }}
+    .file:hover {{ background: #2d2d44; }}
+    .size {{ color: #888; margin-left: auto; font-size: 12px; }}
+    .dot {{ width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; }}
+  </style>
+</head><body>
+  <div class="container">
+    <div class="sidebar">
+      <h1>📊 Summary</h1>
+      <div class="stat"><span>Files</span><span class="stat-value">{stats["files"]:,}</span></div>
+      <div class="stat"><span>Directories</span><span class="stat-value">{stats["dirs"]:,}</span></div>
+      <div class="stat"><span>Total size</span><span class="stat-value">{fmt(data["size"])}</span></div>
+      <div class="stat"><span>File types</span><span class="stat-value">{len(stats["extensions"])}</span></div>
+      <h2>By file type</h2>
+      {lang_bars}
+    </div>
+    <div class="main">
+      <h1>📁 {data["name"]}</h1>
+      <ul class="tree" id="root"></ul>
+    </div>
+  </div>
+  <script>
+    const data = {json.dumps(data)};
+    const colors = {json.dumps(colors)};
+    function fmt(b) {{ if (b < 1024) return b + ' B'; if (b < 1048576) return (b/1024).toFixed(1) + ' KB'; return (b/1048576).toFixed(1) + ' MB'; }}
+    function render(node, parent) {{
+      if (node.children) {{
+        const det = document.createElement('details');
+        det.open = parent === document.getElementById('root');
+        det.innerHTML = `<summary><span class="folder">📁 ${{node.name}}</span><span class="size">${{fmt(node.size)}}</span></summary>`;
+        const ul = document.createElement('ul'); ul.className = 'tree';
+        node.children.sort((a,b) => (b.children?1:0)-(a.children?1:0) || a.name.localeCompare(b.name));
+        node.children.forEach(c => render(c, ul));
+        det.appendChild(ul);
+        const li = document.createElement('li'); li.appendChild(det); parent.appendChild(li);
+      }} else {{
+        const li = document.createElement('li'); li.className = 'file';
+        li.innerHTML = `<span class="dot" style="background:${{colors[node.ext]||'#6b7280'}}"></span>${{node.name}}<span class="size">${{fmt(node.size)}}</span>`;
+        parent.appendChild(li);
+      }}
+    }}
+    data.children.forEach(c => render(c, document.getElementById('root')));
+  </script>
+</body></html>'''
+    output.write_text(html)
+
+if __name__ == '__main__':
+    target = Path(sys.argv[1] if len(sys.argv) > 1 else '.').resolve()
+    stats = {"files": 0, "dirs": 0, "extensions": Counter(), "ext_sizes": Counter()}
+    data = scan(target, stats)
+    out = Path('codebase-map.html')
+    generate_html(data, stats, out)
+    print(f'Generated {out.absolute()}')
+    webbrowser.open(f'file://{out.absolute()}')
+```
+
+Pentru a testa, deschide Claude Code în orice proiect și întreabă "Visualize this codebase." Claude rulează script-ul, generează `codebase-map.html` și îl deschide în browser.
+
+Acest pattern funcționează pentru orice output vizual: grafuri de dependențe, rapoarte de acoperire cu teste, documentație API sau vizualizări de structuri de baze de date. Script-ul împachetat face munca grea în timp ce Claude se ocupă de orchestrare.
+
+## Troubleshooting
+
+### Skill-ul nu se declanșează
+
+Dacă Claude nu folosește skill-ul tău când este așteptat:
+
+1. Verifică că descrierea include cuvinte cheie pe care utilizatorii le-ar spune natural
+2. Verifică că skill-ul apare în `What skills are available?`
+3. Încearcă să reformulezi cererea pentru a se potrivi mai bine cu descrierea
+4. Invocă-l direct cu `/skill-name` dacă skill-ul este invocabil de utilizator
+
+### Skill-ul se declanșează prea des
+
+Dacă Claude folosește skill-ul tău când nu vrei:
+
+1. Fă descrierea mai specifică
+2. Adaugă `disable-model-invocation: true` dacă vrei doar invocare manuală
+
+### Claude nu vede toate skill-urile mele
+
+Descrierile skill-urilor sunt încărcate în context ca Claude să știe ce este disponibil. Dacă ai multe skill-uri, pot depăși bugetul de caractere. Bugetul se scalează dinamic la 2% din fereastra de context, cu un fallback de 16.000 caractere. Rulează `/context` pentru a verifica dacă există un avertisment despre skill-uri excluse.
+
+Pentru a suprascrie limita, setează variabila de mediu `SLASH_COMMAND_TOOL_CHAR_BUDGET`.
+
+## Resurse conexe
+
+* **[Subagenți](/docs/sub-agents)**: delegă task-uri la agenți specializați
+* **[Plugin-uri](/docs/plugins)**: împachetează și distribuie skill-uri cu alte extensii
+* **[Hook-uri](/docs/hooks)**: automatizează workflow-uri în jurul evenimentelor tool-urilor
+* **[Memorie](/docs/memory)**: gestionează fișierele CLAUDE.md pentru context persistent
+* **[Modul interactiv](/docs/interactive-mode#built-in-commands)**: comenzi built-in și scurtături
+* **[Permisiuni](/docs/permissions)**: controlează accesul la tool-uri și skill-uri

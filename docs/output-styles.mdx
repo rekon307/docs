@@ -1,0 +1,82 @@
+---
+title: "Stiluri de output"
+description: "Adaptează Claude Code pentru mai mult decât inginerie software"
+---
+
+Stilurile de output îți permit să folosești Claude Code ca orice tip de agent păstrând capabilitățile sale de bază, precum rularea scripturilor locale, citirea/scrierea fișierelor și urmărirea TODO-urilor.
+
+## Stiluri de output integrate
+
+Stilul de output **Default** al Claude Code este prompt-ul de sistem existent, proiectat să te ajute să finalizezi task-uri de inginerie software eficient.
+
+Există două stiluri de output integrate suplimentare focalizate pe a te învăța codebase-ul și cum operează Claude:
+
+* **Explanatory**: Oferă „Insights" educative în timp ce te ajută să finalizezi task-uri de inginerie software. Te ajută să înțelegi alegerile de implementare și pattern-urile din codebase.
+
+* **Learning**: Mod colaborativ de învățare prin practică în care Claude nu doar va împărtăși „Insights" în timp ce programează, dar îți va cere și să contribui cu mici porțiuni strategice de cod. Claude Code va adăuga markeri `TODO(human)` în codul tău pentru ca tu să implementezi.
+
+## Cum funcționează stilurile de output
+
+Stilurile de output modifică direct prompt-ul de sistem al Claude Code.
+
+* Toate stilurile de output exclud instrucțiunile pentru output eficient (precum răspunsul concis).
+* Stilurile de output personalizate exclud instrucțiunile pentru programare (precum verificarea codului cu teste), cu excepția cazului în care `keep-coding-instructions` este true.
+* Toate stilurile de output au propriile instrucțiuni personalizate adăugate la sfârșitul prompt-ului de sistem.
+* Toate stilurile de output declanșează remindere pentru Claude să adere la instrucțiunile stilului de output pe parcursul conversației.
+
+## Schimbă stilul de output
+
+Poți fie:
+
+* Rula `/output-style` pentru a accesa un meniu și a selecta stilul de output (acesta poate fi accesat și din meniul `/config`)
+
+* Rula `/output-style [style]`, precum `/output-style explanatory`, pentru a comuta direct la un stil
+
+Aceste modificări se aplică la [nivelul proiectului local](/docs/settings) și sunt salvate în `.claude/settings.local.json`. Poți edita direct și câmpul `outputStyle` dintr-un fișier de setări la un nivel diferit.
+
+## Creează un stil de output personalizat
+
+Stilurile de output personalizate sunt fișiere Markdown cu frontmatter și textul care va fi adăugat la prompt-ul de sistem:
+
+```markdown 
+---
+name: My Custom Style
+description:
+  A brief description of what this style does, to be displayed to the user
+---
+
+# Custom Style Instructions
+
+You are an interactive CLI tool that helps users with software engineering
+tasks. [Your custom instructions here...]
+
+## Specific Behaviors
+
+[Define how the assistant should behave in this style...]
+```
+
+Poți salva aceste fișiere la nivelul utilizatorului (`~/.claude/output-styles`) sau la nivelul proiectului (`.claude/output-styles`).
+
+### Frontmatter
+
+Fișierele de stiluri de output suportă frontmatter, util pentru specificarea metadatelor despre comandă:
+
+| Frontmatter                | Scop                                                                        | Implicit                |
+| :------------------------- | :-------------------------------------------------------------------------- | :---------------------- |
+| `name`                     | Numele stilului de output, dacă nu este numele fișierului                    | Se moștenește din numele fișierului |
+| `description`              | Descrierea stilului de output. Folosită doar în UI-ul `/output-style`       | Niciunul                |
+| `keep-coding-instructions` | Dacă se păstrează părțile din prompt-ul de sistem al Claude Code legate de programare. | false                   |
+
+## Comparații cu feature-uri conexe
+
+### Output Styles vs. CLAUDE.md vs. --append-system-prompt
+
+Stilurile de output „opresc" complet părțile din prompt-ul de sistem implicit al Claude Code specifice ingineriei software. Nici CLAUDE.md nici `--append-system-prompt` nu editează prompt-ul de sistem implicit al Claude Code. CLAUDE.md adaugă conținutul ca mesaj de utilizator *după* prompt-ul de sistem implicit al Claude Code. `--append-system-prompt` adaugă conținutul la prompt-ul de sistem.
+
+### Output Styles vs. [Agents](/docs/sub-agents)
+
+Stilurile de output afectează direct bucla agentică principală și afectează doar prompt-ul de sistem. Agenții sunt invocați pentru a gestiona task-uri specifice și pot include setări suplimentare precum modelul de folosit, tool-urile pe care le au disponibile și context despre când să se folosească agentul.
+
+### Output Styles vs. [Skills](/docs/skills)
+
+Stilurile de output modifică cum răspunde Claude (formatare, ton, structură) și sunt mereu active odată selectate. Skill-urile sunt prompt-uri specifice task-urilor pe care le invoci cu `/skill-name` sau pe care Claude le încarcă automat când sunt relevante. Folosește stiluri de output pentru preferințe consecvente de formatare; folosește skill-uri pentru workflow-uri și task-uri reutilizabile.

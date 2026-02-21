@@ -1,0 +1,1620 @@
+---
+title: "Referința hook-urilor"
+description: "Referință pentru evenimentele hook ale Claude Code, schema de configurare, formatele JSON de input/output, coduri de ieșire, hook-uri asincrone, hook-uri prompt și hook-uri pentru tool-uri MCP."
+---
+
+<Tip>
+  Pentru un ghid de pornire rapidă cu exemple, vezi [Automatizarea workflow-urilor cu hook-uri](/docs/hooks-guide).
+</Tip>
+
+Hook-urile sunt comenzi shell definite de utilizator sau prompt-uri LLM care se execută automat la puncte specifice din ciclul de viață al Claude Code. Folosește această referință pentru a căuta specificații de evenimente, opțiuni de configurare, formate JSON de input/output și funcționalități avansate precum hook-uri asincrone și hook-uri pentru tool-uri MCP. Dacă configurezi hook-uri pentru prima dată, începe cu [ghidul](/docs/hooks-guide).
+
+## Ciclul de viață al hook-urilor
+
+Hook-urile se declanșează la puncte specifice în timpul unei sesiuni Claude Code. Când un eveniment se declanșează și un matcher se potrivește, Claude Code pasează context JSON despre eveniment la handler-ul tău de hook. Pentru hook-urile de tip comandă, acesta sosește pe stdin. Handler-ul tău poate apoi inspecta input-ul, lua acțiuni și opțional returna o decizie. Unele evenimente se declanșează o singură dată per sesiune, în timp ce altele se declanșează repetat în bucla agentică:
+
+<div style={{maxWidth: "500px", margin: "0 auto"}}>
+  <Frame>
+    <img src="https://mintcdn.com/claude-code/xcAz1d2i2To-I_QJ/images/hooks-lifecycle.svg?fit=max&auto=format&n=xcAz1d2i2To-I_QJ&q=85&s=783a0db47dd59602418763e037056d49" alt="Hook lifecycle diagram showing the sequence of hooks from SessionStart through the agentic loop to SessionEnd" data-og-width="520" width="520" data-og-height="960" height="960" data-path="images/hooks-lifecycle.svg" data-optimize="true" data-opv="3" srcset="https://mintcdn.com/claude-code/xcAz1d2i2To-I_QJ/images/hooks-lifecycle.svg?w=280&fit=max&auto=format&n=xcAz1d2i2To-I_QJ&q=85&s=1fd947ad1c8fc4fcfbe85c8b4b7b528b 280w, https://mintcdn.com/claude-code/xcAz1d2i2To-I_QJ/images/hooks-lifecycle.svg?w=560&fit=max&auto=format&n=xcAz1d2i2To-I_QJ&q=85&s=794ba776ed6126344835c206f587c9dd 560w, https://mintcdn.com/claude-code/xcAz1d2i2To-I_QJ/images/hooks-lifecycle.svg?w=840&fit=max&auto=format&n=xcAz1d2i2To-I_QJ&q=85&s=d137272c869dd6f9315ec35f99338289 840w, https://mintcdn.com/claude-code/xcAz1d2i2To-I_QJ/images/hooks-lifecycle.svg?w=1100&fit=max&auto=format&n=xcAz1d2i2To-I_QJ&q=85&s=531c5f866a6fd56adf94ecfa156ac96a 1100w, https://mintcdn.com/claude-code/xcAz1d2i2To-I_QJ/images/hooks-lifecycle.svg?w=1650&fit=max&auto=format&n=xcAz1d2i2To-I_QJ&q=85&s=dc81c6d273cd26cd7f9a191ddcb92592 1650w, https://mintcdn.com/claude-code/xcAz1d2i2To-I_QJ/images/hooks-lifecycle.svg?w=2500&fit=max&auto=format&n=xcAz1d2i2To-I_QJ&q=85&s=8f29af9b4145e517655a8bdf7a9987c5 2500w" />
+  </Frame>
+</div>
+
+Tabelul de mai jos sumarizează când se declanșează fiecare eveniment. Secțiunea [Evenimente hook](#evenimente-hook) documentează schema completă de input și opțiunile de control al deciziilor pentru fiecare.
+
+| Eveniment            | Când se declanșează                                                              |
+| :------------------- | :------------------------------------------------------------------------------- |
+| `SessionStart`       | Când o sesiune începe sau este reluată                                            |
+| `UserPromptSubmit`   | Când trimiți un prompt, înainte ca Claude să îl proceseze                         |
+| `PreToolUse`         | Înainte ca un apel de tool să se execute. Poate bloca                             |
+| `PermissionRequest`  | Când apare un dialog de permisiune                                                |
+| `PostToolUse`        | După ce un apel de tool reușește                                                  |
+| `PostToolUseFailure` | După ce un apel de tool eșuează                                                   |
+| `Notification`       | Când Claude Code trimite o notificare                                             |
+| `SubagentStart`      | Când un subagent este pornit                                                      |
+| `SubagentStop`       | Când un subagent termină                                                          |
+| `Stop`               | Când Claude termină de răspuns                                                    |
+| `TeammateIdle`       | Când un coechipier din [echipa de agenți](/docs/agent-teams) urmează să devină inactiv |
+| `TaskCompleted`      | Când un task este marcat ca finalizat                                              |
+| `ConfigChange`       | Când un fișier de configurare se schimbă în timpul unei sesiuni                    |
+| `PreCompact`         | Înainte de compactarea contextului                                                |
+| `SessionEnd`         | Când o sesiune se termină                                                         |
+
+### Cum se rezolvă un hook
+
+Pentru a vedea cum se potrivesc aceste piese, ia în considerare acest hook `PreToolUse` care blochează comenzi shell distructive. Hook-ul rulează `block-rm.sh` înainte de fiecare apel Bash:
+
+```json 
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": ".claude/hooks/block-rm.sh"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Script-ul citește input-ul JSON de pe stdin, extrage comanda și returnează un `permissionDecision` de `"deny"` dacă conține `rm -rf`:
+
+```bash 
+#!/bin/bash
+# .claude/hooks/block-rm.sh
+COMMAND=$(jq -r '.tool_input.command')
+
+if echo "$COMMAND" | grep -q 'rm -rf'; then
+  jq -n '{
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse",
+      permissionDecision: "deny",
+      permissionDecisionReason: "Destructive command blocked by hook"
+    }
+  }'
+else
+  exit 0  # allow the command
+fi
+```
+
+Acum presupune că Claude Code decide să ruleze `Bash "rm -rf /tmp/build"`. Iată ce se întâmplă:
+
+<Frame>
+  <img src="https://mintcdn.com/claude-code/TBPmHzr19mDCuhZi/images/hook-resolution.svg?fit=max&auto=format&n=TBPmHzr19mDCuhZi&q=85&s=5bb890134390ecd0581477cf41ef730b" alt="Hook resolution flow: PreToolUse event fires, matcher checks for Bash match, hook handler runs, result returns to Claude Code" data-og-width="780" width="780" data-og-height="290" height="290" data-path="images/hook-resolution.svg" data-optimize="true" data-opv="3" srcset="https://mintcdn.com/claude-code/TBPmHzr19mDCuhZi/images/hook-resolution.svg?w=280&fit=max&auto=format&n=TBPmHzr19mDCuhZi&q=85&s=5dcaecd24c260b8a90365d74e2c1fcda 280w, https://mintcdn.com/claude-code/TBPmHzr19mDCuhZi/images/hook-resolution.svg?w=560&fit=max&auto=format&n=TBPmHzr19mDCuhZi&q=85&s=c03d91c279f01d92e58ddd70fdbe66f2 560w, https://mintcdn.com/claude-code/TBPmHzr19mDCuhZi/images/hook-resolution.svg?w=840&fit=max&auto=format&n=TBPmHzr19mDCuhZi&q=85&s=1be57a4819cbb949a5ea9d08a05c9ecd 840w, https://mintcdn.com/claude-code/TBPmHzr19mDCuhZi/images/hook-resolution.svg?w=1100&fit=max&auto=format&n=TBPmHzr19mDCuhZi&q=85&s=0e9dd1807dc7a5c56011d0889b0d5208 1100w, https://mintcdn.com/claude-code/TBPmHzr19mDCuhZi/images/hook-resolution.svg?w=1650&fit=max&auto=format&n=TBPmHzr19mDCuhZi&q=85&s=69496ac02e70fabfece087ba31a1dcfc 1650w, https://mintcdn.com/claude-code/TBPmHzr19mDCuhZi/images/hook-resolution.svg?w=2500&fit=max&auto=format&n=TBPmHzr19mDCuhZi&q=85&s=a012346cb46a33b86580348802055267 2500w" />
+</Frame>
+
+<Steps>
+  <Step title="Evenimentul se declanșează">
+    Evenimentul `PreToolUse` se declanșează. Claude Code trimite input-ul tool-ului ca JSON pe stdin la hook:
+
+    ```json 
+    { "tool_name": "Bash", "tool_input": { "command": "rm -rf /tmp/build" }, ... }
+    ```
+  </Step>
+
+  <Step title="Matcher-ul verifică">
+    Matcher-ul `"Bash"` se potrivește cu numele tool-ului, deci `block-rm.sh` rulează. Dacă omiți matcher-ul sau folosești `"*"`, hook-ul rulează la fiecare apariție a evenimentului. Hook-urile se omit doar când un matcher este definit și nu se potrivește.
+  </Step>
+
+  <Step title="Handler-ul hook-ului rulează">
+    Script-ul extrage `"rm -rf /tmp/build"` din input și găsește `rm -rf`, deci printează o decizie în stdout:
+
+    ```json 
+    {
+      "hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "deny",
+        "permissionDecisionReason": "Destructive command blocked by hook"
+      }
+    }
+    ```
+
+    Dacă comanda ar fi fost sigură (precum `npm test`), script-ul ar fi ajuns la `exit 0`, ceea ce îi spune lui Claude Code să permită apelul de tool fără altă acțiune.
+  </Step>
+
+  <Step title="Claude Code acționează pe rezultat">
+    Claude Code citește decizia JSON, blochează apelul de tool și arată motivul lui Claude.
+  </Step>
+</Steps>
+
+Secțiunea [Configurare](#configurare) de mai jos documentează schema completă, iar fiecare secțiune de [eveniment hook](#evenimente-hook) documentează ce input primește comanda ta și ce output poate returna.
+
+## Configurare
+
+Hook-urile sunt definite în fișiere JSON de setări. Configurarea are trei niveluri de imbricare:
+
+1. Alege un [eveniment hook](#evenimente-hook) la care să răspunzi, precum `PreToolUse` sau `Stop`
+2. Adaugă un [grup de matcher](#pattern-uri-matcher) pentru a filtra când se declanșează, precum "doar pentru tool-ul Bash"
+3. Definește unul sau mai mulți [handler-i de hook](#câmpuri-handler-hook) de rulat când se potrivește
+
+Vezi [Cum se rezolvă un hook](#cum-se-rezolvă-un-hook) de mai sus pentru un tutorial complet cu un exemplu adnotat.
+
+<Note>
+  Această pagină folosește termeni specifici pentru fiecare nivel: **eveniment hook** pentru punctul din ciclul de viață, **grup matcher** pentru filtru, și **handler hook** pentru comanda shell, prompt-ul sau agentul care rulează. "Hook" singur se referă la funcționalitatea generală.
+</Note>
+
+### Locații hook
+
+Unde definești un hook determină domeniul său:
+
+| Locație                                                    | Domeniu                       | Partajabil                          |
+| :--------------------------------------------------------- | :---------------------------- | :---------------------------------- |
+| `~/.claude/settings.json`                                  | Toate proiectele tale         | Nu, local pe mașina ta              |
+| `.claude/settings.json`                                    | Un singur proiect             | Da, poate fi comis în repo          |
+| `.claude/settings.local.json`                              | Un singur proiect             | Nu, gitignored                      |
+| Setări de politică gestionată                               | La nivel de organizație       | Da, controlat de admin              |
+| [Plugin](/docs/plugins) `hooks/hooks.json`                   | Când plugin-ul este activat   | Da, împachetat cu plugin-ul         |
+| Frontmatter [Skill](/docs/skills) sau [agent](/docs/sub-agents) | Cât timp componenta este activă | Da, definit în fișierul componentei |
+
+Pentru detalii despre rezolvarea fișierelor de setări, vezi [setări](/docs/settings). Administratorii enterprise pot folosi `allowManagedHooksOnly` pentru a bloca hook-urile de utilizator, proiect și plugin. Vezi [Configurarea hook-urilor](/docs/settings#hook-configuration).
+
+### Pattern-uri matcher
+
+Câmpul `matcher` este un șir regex care filtrează când se declanșează hook-urile. Folosește `"*"`, `""`, sau omite `matcher` complet pentru a potrivi toate aparițiile. Fiecare tip de eveniment se potrivește pe un câmp diferit:
+
+| Eveniment                                                                      | Ce filtrează matcher-ul     | Exemple de valori matcher                                                          |
+| :----------------------------------------------------------------------------- | :-------------------------- | :--------------------------------------------------------------------------------- |
+| `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `PermissionRequest`         | numele tool-ului            | `Bash`, `Edit\|Write`, `mcp__.*`                                                   |
+| `SessionStart`                                                                 | cum a pornit sesiunea       | `startup`, `resume`, `clear`, `compact`                                            |
+| `SessionEnd`                                                                   | de ce s-a terminat sesiunea | `clear`, `logout`, `prompt_input_exit`, `bypass_permissions_disabled`, `other`      |
+| `Notification`                                                                 | tipul notificării           | `permission_prompt`, `idle_prompt`, `auth_success`, `elicitation_dialog`            |
+| `SubagentStart`                                                                | tipul agentului             | `Bash`, `Explore`, `Plan` sau nume de agenți personalizați                         |
+| `PreCompact`                                                                   | ce a declanșat compactarea  | `manual`, `auto`                                                                   |
+| `SubagentStop`                                                                 | tipul agentului             | aceleași valori ca `SubagentStart`                                                  |
+| `ConfigChange`                                                                 | sursa configurării          | `user_settings`, `project_settings`, `local_settings`, `policy_settings`, `skills`  |
+| `UserPromptSubmit`, `Stop`, `TeammateIdle`, `TaskCompleted`                    | fără suport matcher         | se declanșează mereu la fiecare apariție                                            |
+
+Matcher-ul este un regex, deci `Edit|Write` potrivește oricare tool și `Notebook.*` potrivește orice tool care începe cu Notebook. Matcher-ul rulează pe un câmp din [input-ul JSON](#input-ul-și-output-ul-hook-urilor) pe care Claude Code îl trimite hook-ului tău pe stdin. Pentru evenimente de tool, acel câmp este `tool_name`. Fiecare secțiune de [eveniment hook](#evenimente-hook) listează setul complet de valori matcher și schema de input pentru acel eveniment.
+
+Acest exemplu rulează un script de linting doar când Claude scrie sau editează un fișier:
+
+```json 
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/path/to/lint-check.sh"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+`UserPromptSubmit` și `Stop` nu suportă matcher-e și se declanșează mereu la fiecare apariție. Dacă adaugi un câmp `matcher` la aceste evenimente, este ignorat silențios.
+
+#### Potrivirea tool-urilor MCP
+
+Tool-urile [MCP](/docs/mcp) apar ca tool-uri obișnuite în evenimentele de tool (`PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `PermissionRequest`), deci le poți potrivi la fel cum potrivești orice alt nume de tool.
+
+Tool-urile MCP urmează pattern-ul de denumire `mcp__<server>__<tool>`, de exemplu:
+
+* `mcp__memory__create_entities`: tool-ul create entities al serverului Memory
+* `mcp__filesystem__read_file`: tool-ul read file al serverului Filesystem
+* `mcp__github__search_repositories`: tool-ul search al serverului GitHub
+
+Folosește pattern-uri regex pentru a ținti tool-uri MCP specifice sau grupuri de tool-uri:
+
+* `mcp__memory__.*` potrivește toate tool-urile de la serverul `memory`
+* `mcp__.*__write.*` potrivește orice tool conținând "write" de la orice server
+
+Acest exemplu loghează toate operațiunile serverului memory și validează operațiunile de scriere de la orice server MCP:
+
+```json 
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "mcp__memory__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo 'Memory operation initiated' >> ~/mcp-operations.log"
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__.*__write.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/home/user/scripts/validate-mcp-write.py"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+### Câmpuri handler hook
+
+Fiecare obiect din array-ul intern `hooks` este un handler de hook: comanda shell, prompt-ul LLM sau agentul care rulează când matcher-ul se potrivește. Sunt trei tipuri:
+
+* **[Hook-uri comandă](#câmpuri-hook-comandă)** (`type: "command"`): rulează o comandă shell. Script-ul tău primește [input-ul JSON](#input-ul-și-output-ul-hook-urilor) al evenimentului pe stdin și comunică rezultatele înapoi prin coduri de ieșire și stdout.
+* **[Hook-uri prompt](#câmpuri-hook-prompt-și-agent)** (`type: "prompt"`): trimite un prompt la un model Claude pentru evaluare single-turn. Modelul returnează o decizie da/nu ca JSON. Vezi [Hook-uri bazate pe prompt](#hook-uri-bazate-pe-prompt).
+* **[Hook-uri agent](#câmpuri-hook-prompt-și-agent)** (`type: "agent"`): pornesc un subagent care poate folosi tool-uri precum Read, Grep și Glob pentru a verifica condiții înainte de a returna o decizie. Vezi [Hook-uri bazate pe agent](#hook-uri-bazate-pe-agent).
+
+#### Câmpuri comune
+
+Aceste câmpuri se aplică tuturor tipurilor de hook:
+
+| Câmp            | Obligatoriu | Descriere                                                                                                                                         |
+| :-------------- | :---------- | :------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `type`          | da          | `"command"`, `"prompt"` sau `"agent"`                                                                                                             |
+| `timeout`       | nu          | Secunde înainte de anulare. Implicituri: 600 pentru command, 30 pentru prompt, 60 pentru agent                                                     |
+| `statusMessage` | nu          | Mesaj personalizat de spinner afișat cât hook-ul rulează                                                                                           |
+| `once`          | nu          | Dacă `true`, rulează doar o dată per sesiune apoi este eliminat. Doar skill-uri, nu agenți. Vezi [Hook-uri în skill-uri și agenți](#hook-uri-în-skill-uri-și-agenți) |
+
+#### Câmpuri hook comandă
+
+Pe lângă [câmpurile comune](#câmpuri-comune), hook-urile comandă acceptă aceste câmpuri:
+
+| Câmp      | Obligatoriu | Descriere                                                                                                       |
+| :-------- | :---------- | :-------------------------------------------------------------------------------------------------------------- |
+| `command` | da          | Comanda shell de executat                                                                                        |
+| `async`   | nu          | Dacă `true`, rulează în fundal fără blocare. Vezi [Rularea hook-urilor în fundal](#rularea-hook-urilor-în-fundal) |
+
+#### Câmpuri hook prompt și agent
+
+Pe lângă [câmpurile comune](#câmpuri-comune), hook-urile prompt și agent acceptă aceste câmpuri:
+
+| Câmp     | Obligatoriu | Descriere                                                                                    |
+| :------- | :---------- | :------------------------------------------------------------------------------------------- |
+| `prompt` | da          | Textul prompt-ului de trimis la model. Folosește `$ARGUMENTS` ca placeholder pentru input-ul JSON al hook-ului |
+| `model`  | nu          | Modelul de folosit pentru evaluare. Implicit un model rapid                                    |
+
+Toate hook-urile care se potrivesc rulează în paralel, iar handler-ii identici sunt deduplicați automat. Handler-ii rulează în directorul curent cu mediul Claude Code. Variabila de mediu `$CLAUDE_CODE_REMOTE` este setată la `"true"` în medii web remote și nu este setată în CLI-ul local.
+
+### Referirea script-urilor prin cale
+
+Folosește variabile de mediu pentru a referi script-uri hook relativ la rădăcina proiectului sau a plugin-ului, indiferent de directorul de lucru când hook-ul rulează:
+
+* `$CLAUDE_PROJECT_DIR`: rădăcina proiectului. Pune între ghilimele pentru a gestiona căi cu spații.
+* `${CLAUDE_PLUGIN_ROOT}`: directorul rădăcină al plugin-ului, pentru script-uri împachetate cu un [plugin](/docs/plugins).
+
+<Tabs>
+  <Tab title="Script-uri de proiect">
+    Acest exemplu folosește `$CLAUDE_PROJECT_DIR` pentru a rula un verificator de stil din directorul `.claude/hooks/` al proiectului după orice apel `Write` sau `Edit`:
+
+    ```json 
+    {
+      "hooks": {
+        "PostToolUse": [
+          {
+            "matcher": "Write|Edit",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/check-style.sh"
+              }
+            ]
+          }
+        ]
+      }
+    }
+    ```
+  </Tab>
+
+  <Tab title="Script-uri de plugin">
+    Definește hook-urile plugin în `hooks/hooks.json` cu un câmp opțional `description` la nivel superior. Când un plugin este activat, hook-urile sale se îmbină cu hook-urile tale de utilizator și proiect.
+
+    Acest exemplu rulează un script de formatare împachetat cu plugin-ul:
+
+    ```json 
+    {
+      "description": "Automatic code formatting",
+      "hooks": {
+        "PostToolUse": [
+          {
+            "matcher": "Write|Edit",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "${CLAUDE_PLUGIN_ROOT}/scripts/format.sh",
+                "timeout": 30
+              }
+            ]
+          }
+        ]
+      }
+    }
+    ```
+
+    Vezi [referința componentelor plugin](/docs/plugins-reference#hooks) pentru detalii despre crearea hook-urilor de plugin.
+  </Tab>
+</Tabs>
+
+### Hook-uri în skill-uri și agenți
+
+Pe lângă fișierele de setări și plugin-uri, hook-urile pot fi definite direct în [skill-uri](/docs/skills) și [subagenți](/docs/sub-agents) folosind frontmatter. Aceste hook-uri sunt limitate la ciclul de viață al componentei și rulează doar când acea componentă este activă.
+
+Toate evenimentele hook sunt suportate. Pentru subagenți, hook-urile `Stop` sunt automat convertite în `SubagentStop` deoarece acesta este evenimentul care se declanșează când un subagent se finalizează.
+
+Hook-urile folosesc același format de configurare ca hook-urile bazate pe setări dar sunt limitate la durata de viață a componentei și curățate când aceasta termină.
+
+Acest skill definește un hook `PreToolUse` care rulează un script de validare de securitate înainte de fiecare comandă `Bash`:
+
+```yaml 
+---
+name: secure-operations
+description: Perform operations with security checks
+hooks:
+  PreToolUse:
+    - matcher: "Bash"
+      hooks:
+        - type: command
+          command: "./scripts/security-check.sh"
+---
+```
+
+Agenții folosesc același format în frontmatter-ul lor YAML.
+
+### Meniul `/hooks`
+
+Tastează `/hooks` în Claude Code pentru a deschide managerul interactiv de hook-uri, unde poți vizualiza, adăuga și șterge hook-uri fără a edita fișierele de setări direct. Pentru un tutorial pas cu pas, vezi [Configurează primul tău hook](/docs/hooks-guide#set-up-your-first-hook) în ghid.
+
+Fiecare hook din meniu este etichetat cu un prefix între paranteze indicând sursa sa:
+
+* `[User]`: din `~/.claude/settings.json`
+* `[Project]`: din `.claude/settings.json`
+* `[Local]`: din `.claude/settings.local.json`
+* `[Plugin]`: din `hooks/hooks.json` al unui plugin, read-only
+
+### Dezactivarea sau ștergerea hook-urilor
+
+Pentru a elimina un hook, șterge intrarea sa din fișierul JSON de setări, sau folosește meniul `/hooks` și selectează hook-ul pentru a-l șterge.
+
+Pentru a dezactiva temporar toate hook-urile fără a le elimina, setează `"disableAllHooks": true` în fișierul tău de setări sau folosește comutatorul din meniul `/hooks`. Nu există o modalitate de a dezactiva un hook individual păstrându-l în configurare.
+
+Setarea `disableAllHooks` respectă ierarhia setărilor gestionate. Dacă un administrator a configurat hook-uri prin setări de politică gestionată, `disableAllHooks` setat în setările de utilizator, proiect sau locale nu poate dezactiva acele hook-uri gestionate. Doar `disableAllHooks` setat la nivelul setărilor gestionate poate dezactiva hook-urile gestionate.
+
+Editările directe ale hook-urilor din fișierele de setări nu au efect imediat. Claude Code capturează un snapshot al hook-urilor la pornire și îl folosește pe parcursul sesiunii. Aceasta previne ca modificările malițioase sau accidentale ale hook-urilor să aibă efect la mijlocul sesiunii fără revizuirea ta. Dacă hook-urile sunt modificate extern, Claude Code te avertizează și necesită revizuire în meniul `/hooks` înainte ca schimbările să se aplice.
+
+## Input-ul și output-ul hook-urilor
+
+Hook-urile primesc date JSON prin stdin și comunică rezultatele prin coduri de ieșire, stdout și stderr. Această secțiune acoperă câmpurile și comportamentul comune tuturor evenimentelor. Secțiunea fiecărui eveniment sub [Evenimente hook](#evenimente-hook) include schema specifică de input și opțiunile de control al deciziilor.
+
+### Câmpuri comune de input
+
+Toate evenimentele hook primesc aceste câmpuri prin stdin ca JSON, pe lângă câmpurile specifice evenimentului documentate în fiecare secțiune de [eveniment hook](#evenimente-hook):
+
+| Câmp              | Descriere                                                                                                                                  |
+| :---------------- | :----------------------------------------------------------------------------------------------------------------------------------------- |
+| `session_id`      | Identificatorul sesiunii curente                                                                                                           |
+| `transcript_path` | Calea către JSON-ul conversației                                                                                                           |
+| `cwd`             | Directorul de lucru curent când hook-ul este invocat                                                                                       |
+| `permission_mode` | [Modul de permisiune](/docs/permissions#permission-modes) curent: `"default"`, `"plan"`, `"acceptEdits"`, `"dontAsk"` sau `"bypassPermissions"` |
+| `hook_event_name` | Numele evenimentului care s-a declanșat                                                                                                    |
+
+De exemplu, un hook `PreToolUse` pentru o comandă Bash primește aceasta pe stdin:
+
+```json 
+{
+  "session_id": "abc123",
+  "transcript_path": "/home/user/.claude/projects/.../transcript.jsonl",
+  "cwd": "/home/user/my-project",
+  "permission_mode": "default",
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "npm test"
+  }
+}
+```
+
+Câmpurile `tool_name` și `tool_input` sunt specifice evenimentului. Fiecare secțiune de [eveniment hook](#evenimente-hook) documentează câmpurile suplimentare pentru acel eveniment.
+
+### Output cod de ieșire
+
+Codul de ieșire din comanda hook-ului tău îi spune lui Claude Code dacă acțiunea trebuie să continue, să fie blocată sau ignorată.
+
+**Exit 0** înseamnă succes. Claude Code parsează stdout pentru [câmpuri de output JSON](#output-json). Output-ul JSON este procesat doar la exit 0. Pentru majoritatea evenimentelor, stdout este arătat doar în modul verbose (`Ctrl+O`). Excepțiile sunt `UserPromptSubmit` și `SessionStart`, unde stdout este adăugat ca context pe care Claude îl poate vedea și pe care poate acționa.
+
+**Exit 2** înseamnă o eroare blocantă. Claude Code ignoră stdout și orice JSON din el. În schimb, textul stderr este oferit lui Claude ca mesaj de eroare. Efectul depinde de eveniment: `PreToolUse` blochează apelul de tool, `UserPromptSubmit` respinge prompt-ul și așa mai departe. Vezi [comportamentul exit code 2](#comportamentul-exit-code-2-per-eveniment) pentru lista completă.
+
+**Orice alt cod de ieșire** este o eroare non-blocantă. stderr este arătat în modul verbose (`Ctrl+O`) și execuția continuă.
+
+De exemplu, un script de comandă hook care blochează comenzi Bash periculoase:
+
+```bash 
+#!/bin/bash
+# Reads JSON input from stdin, checks the command
+command=$(jq -r '.tool_input.command' < /dev/stdin)
+
+if [[ "$command" == rm* ]]; then
+  echo "Blocked: rm commands are not allowed" >&2
+  exit 2  # Blocking error: tool call is prevented
+fi
+
+exit 0  # Success: tool call proceeds
+```
+
+#### Comportamentul exit code 2 per eveniment
+
+Exit code 2 este modul în care un hook semnalează "oprește, nu face asta." Efectul depinde de eveniment, deoarece unele evenimente reprezintă acțiuni care pot fi blocate (precum un apel de tool care nu s-a întâmplat încă) și altele reprezintă lucruri care s-au întâmplat deja sau nu pot fi prevenite.
+
+| Eveniment hook       | Poate bloca? | Ce se întâmplă la exit 2                                                         |
+| :------------------- | :----------- | :------------------------------------------------------------------------------- |
+| `PreToolUse`         | Da           | Blochează apelul de tool                                                          |
+| `PermissionRequest`  | Da           | Refuză permisiunea                                                                |
+| `UserPromptSubmit`   | Da           | Blochează procesarea prompt-ului și șterge prompt-ul                               |
+| `Stop`               | Da           | Previne oprirea lui Claude, continuă conversația                                   |
+| `SubagentStop`       | Da           | Previne oprirea subagentului                                                       |
+| `TeammateIdle`       | Da           | Previne coechipierul să devină inactiv (coechipierul continuă să lucreze)          |
+| `TaskCompleted`      | Da           | Previne marcarea task-ului ca finalizat                                             |
+| `ConfigChange`       | Da           | Blochează schimbarea de configurare să aibă efect (excepție `policy_settings`)      |
+| `PostToolUse`        | Nu           | Arată stderr lui Claude (tool-ul a rulat deja)                                     |
+| `PostToolUseFailure` | Nu           | Arată stderr lui Claude (tool-ul a eșuat deja)                                     |
+| `Notification`       | Nu           | Arată stderr doar utilizatorului                                                   |
+| `SubagentStart`      | Nu           | Arată stderr doar utilizatorului                                                   |
+| `SessionStart`       | Nu           | Arată stderr doar utilizatorului                                                   |
+| `SessionEnd`         | Nu           | Arată stderr doar utilizatorului                                                   |
+| `PreCompact`         | Nu           | Arată stderr doar utilizatorului                                                   |
+
+### Output JSON
+
+Codurile de ieșire îți permit să permiți sau blochezi, dar output-ul JSON îți dă control mai fin. În loc să ieși cu codul 2 pentru a bloca, ieși cu 0 și printează un obiect JSON în stdout. Claude Code citește câmpuri specifice din acel JSON pentru a controla comportamentul, inclusiv [controlul deciziilor](#controlul-deciziilor) pentru blocare, permitere sau escaladare la utilizator.
+
+<Note>
+  Trebuie să alegi o abordare per hook, nu ambele: fie folosești coduri de ieșire singure pentru semnalizare, fie ieși cu 0 și printezi JSON pentru control structurat. Claude Code procesează JSON doar la exit 0. Dacă ieși cu 2, orice JSON este ignorat.
+</Note>
+
+Stdout-ul hook-ului tău trebuie să conțină doar obiectul JSON. Dacă profilul tău shell printează text la pornire, poate interfera cu parsarea JSON. Vezi [Validarea JSON a eșuat](/docs/hooks-guide#json-validation-failed) în ghidul de troubleshooting.
+
+Obiectul JSON suportă trei tipuri de câmpuri:
+
+* **Câmpuri universale** precum `continue` funcționează pe toate evenimentele. Acestea sunt listate în tabelul de mai jos.
+* **`decision` și `reason` la nivel superior** sunt folosite de unele evenimente pentru a bloca sau oferi feedback.
+* **`hookSpecificOutput`** este un obiect imbricat pentru evenimentele care au nevoie de control mai bogat. Necesită un câmp `hookEventName` setat la numele evenimentului.
+
+| Câmp             | Implicit | Descriere                                                                                                                     |
+| :--------------- | :------- | :---------------------------------------------------------------------------------------------------------------------------- |
+| `continue`       | `true`   | Dacă `false`, Claude oprește procesarea complet după ce hook-ul rulează. Are prioritate față de orice câmpuri de decizie specifice evenimentului |
+| `stopReason`     | niciuna  | Mesaj arătat utilizatorului când `continue` este `false`. Nu este arătat lui Claude                                            |
+| `suppressOutput` | `false`  | Dacă `true`, ascunde stdout din output-ul modului verbose                                                                     |
+| `systemMessage`  | niciuna  | Mesaj de avertizare arătat utilizatorului                                                                                      |
+
+Pentru a opri Claude complet indiferent de tipul evenimentului:
+
+```json 
+{ "continue": false, "stopReason": "Build failed, fix errors before continuing" }
+```
+
+#### Controlul deciziilor
+
+Nu fiecare eveniment suportă blocarea sau controlul comportamentului prin JSON. Evenimentele care o fac folosesc fiecare un set diferit de câmpuri pentru a exprima acea decizie. Folosește acest tabel ca referință rapidă înainte de a scrie un hook:
+
+| Evenimente                                                                              | Pattern de decizie     | Câmpuri cheie                                                     |
+| :---------------------------------------------------------------------------------- | :------------------- | :---------------------------------------------------------------- |
+| UserPromptSubmit, PostToolUse, PostToolUseFailure, Stop, SubagentStop, ConfigChange | `decision` la nivel superior | `decision: "block"`, `reason`                               |
+| TeammateIdle, TaskCompleted                                                         | Doar cod de ieșire   | Exit code 2 blochează acțiunea, stderr este oferit ca feedback    |
+| PreToolUse                                                                          | `hookSpecificOutput` | `permissionDecision` (allow/deny/ask), `permissionDecisionReason` |
+| PermissionRequest                                                                   | `hookSpecificOutput` | `decision.behavior` (allow/deny)                                  |
+
+Iată exemple ale fiecărui pattern în acțiune:
+
+<Tabs>
+  <Tab title="Decizie la nivel superior">
+    Folosit de `UserPromptSubmit`, `PostToolUse`, `PostToolUseFailure`, `Stop` și `SubagentStop`. Singura valoare este `"block"`. Pentru a permite acțiunii să continue, omite `decision` din JSON, sau ieși cu 0 fără niciun JSON:
+
+    ```json 
+    {
+      "decision": "block",
+      "reason": "Test suite must pass before proceeding"
+    }
+    ```
+  </Tab>
+
+  <Tab title="PreToolUse">
+    Folosește `hookSpecificOutput` pentru control mai bogat: permite, refuză sau escaladează la utilizator. Poți și modifica input-ul tool-ului înainte de execuție sau injecta context suplimentar pentru Claude. Vezi [Controlul deciziilor PreToolUse](#controlul-deciziilor-pretooluse) pentru setul complet de opțiuni.
+
+    ```json 
+    {
+      "hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "deny",
+        "permissionDecisionReason": "Database writes are not allowed"
+      }
+    }
+    ```
+  </Tab>
+
+  <Tab title="PermissionRequest">
+    Folosește `hookSpecificOutput` pentru a permite sau refuza o cerere de permisiune în numele utilizatorului. La permitere, poți și modifica input-ul tool-ului sau aplica reguli de permisiuni ca utilizatorul să nu mai fie solicitat din nou. Vezi [Controlul deciziilor PermissionRequest](#controlul-deciziilor-permissionrequest) pentru setul complet de opțiuni.
+
+    ```json 
+    {
+      "hookSpecificOutput": {
+        "hookEventName": "PermissionRequest",
+        "decision": {
+          "behavior": "allow",
+          "updatedInput": {
+            "command": "npm run lint"
+          }
+        }
+      }
+    }
+    ```
+  </Tab>
+</Tabs>
+
+Pentru exemple extinse inclusiv validare de comenzi Bash, filtrare de prompt-uri și script-uri de auto-aprobare, vezi [Ce poți automatiza](/docs/hooks-guide#what-you-can-automate) în ghid și [implementarea de referință a validatorului de comenzi Bash](https://github.com/anthropics/claude-code/blob/main/examples/hooks/bash_command_validator_example.py).
+
+## Evenimente hook
+
+Fiecare eveniment corespunde unui punct din ciclul de viață al Claude Code unde hook-urile pot rula. Secțiunile de mai jos sunt ordonate pentru a se potrivi cu ciclul de viață: de la configurarea sesiunii prin bucla agentică la sfârșitul sesiunii. Fiecare secțiune descrie când se declanșează evenimentul, ce matcher-e suportă, input-ul JSON pe care îl primește și cum să controlezi comportamentul prin output.
+
+### SessionStart
+
+Rulează când Claude Code pornește o sesiune nouă sau reia o sesiune existentă. Util pentru încărcarea contextului de development precum issue-uri existente sau schimbări recente în codebase-ul tău, sau configurarea variabilelor de mediu. Pentru context static care nu necesită un script, folosește [CLAUDE.md](/docs/memory).
+
+SessionStart rulează la fiecare sesiune, deci menține aceste hook-uri rapide.
+
+Valoarea matcher-ului corespunde modului în care sesiunea a fost inițiată:
+
+| Matcher   | Când se declanșează                    |
+| :-------- | :------------------------------------- |
+| `startup` | Sesiune nouă                           |
+| `resume`  | `--resume`, `--continue` sau `/resume` |
+| `clear`   | `/clear`                               |
+| `compact` | Compactare automată sau manuală        |
+
+#### Input SessionStart
+
+Pe lângă [câmpurile comune de input](#câmpuri-comune-de-input), hook-urile SessionStart primesc `source`, `model` și opțional `agent_type`. Câmpul `source` indică cum a pornit sesiunea: `"startup"` pentru sesiuni noi, `"resume"` pentru sesiuni reluate, `"clear"` după `/clear` sau `"compact"` după compactare. Câmpul `model` conține identificatorul modelului. Dacă pornești Claude Code cu `claude --agent <name>`, un câmp `agent_type` conține numele agentului.
+
+```json 
+{
+  "session_id": "abc123",
+  "transcript_path": "/Users/.../.claude/projects/.../00893aaf-19fa-41d2-8238-13269b9b3ca0.jsonl",
+  "cwd": "/Users/...",
+  "permission_mode": "default",
+  "hook_event_name": "SessionStart",
+  "source": "startup",
+  "model": "claude-sonnet-4-6"
+}
+```
+
+#### Controlul deciziilor SessionStart
+
+Orice text pe care script-ul tău de hook îl printează în stdout este adăugat ca context pentru Claude. Pe lângă [câmpurile de output JSON](#output-json) disponibile tuturor hook-urilor, poți returna aceste câmpuri specifice evenimentului:
+
+| Câmp                | Descriere                                                                  |
+| :------------------ | :------------------------------------------------------------------------- |
+| `additionalContext` | Șir adăugat în contextul lui Claude. Valorile mai multor hook-uri sunt concatenate |
+
+```json 
+{
+  "hookSpecificOutput": {
+    "hookEventName": "SessionStart",
+    "additionalContext": "My additional context here"
+  }
+}
+```
+
+#### Persistența variabilelor de mediu
+
+Hook-urile SessionStart au acces la variabila de mediu `CLAUDE_ENV_FILE`, care oferă o cale de fișier unde poți persista variabile de mediu pentru comenzile Bash ulterioare.
+
+Pentru a seta variabile de mediu individuale, scrie instrucțiuni `export` în `CLAUDE_ENV_FILE`. Folosește append (`>>`) pentru a prezerva variabilele setate de alte hook-uri:
+
+```bash 
+#!/bin/bash
+
+if [ -n "$CLAUDE_ENV_FILE" ]; then
+  echo 'export NODE_ENV=production' >> "$CLAUDE_ENV_FILE"
+  echo 'export DEBUG_LOG=true' >> "$CLAUDE_ENV_FILE"
+  echo 'export PATH="$PATH:./node_modules/.bin"' >> "$CLAUDE_ENV_FILE"
+fi
+
+exit 0
+```
+
+Pentru a captura toate schimbările de mediu din comenzile de setup, compară variabilele exportate înainte și după:
+
+```bash 
+#!/bin/bash
+
+ENV_BEFORE=$(export -p | sort)
+
+# Run your setup commands that modify the environment
+source ~/.nvm/nvm.sh
+nvm use 20
+
+if [ -n "$CLAUDE_ENV_FILE" ]; then
+  ENV_AFTER=$(export -p | sort)
+  comm -13 <(echo "$ENV_BEFORE") <(echo "$ENV_AFTER") >> "$CLAUDE_ENV_FILE"
+fi
+
+exit 0
+```
+
+Orice variabile scrise în acest fișier vor fi disponibile în toate comenzile Bash ulterioare pe care Claude Code le execută în timpul sesiunii.
+
+<Note>
+  `CLAUDE_ENV_FILE` este disponibil pentru hook-urile SessionStart. Alte tipuri de hook nu au acces la această variabilă.
+</Note>
+
+### UserPromptSubmit
+
+Rulează când utilizatorul trimite un prompt, înainte ca Claude să îl proceseze. Aceasta îți permite să adaugi context suplimentar bazat pe prompt/conversație, să validezi prompt-uri sau să blochezi anumite tipuri de prompt-uri.
+
+#### Input UserPromptSubmit
+
+Pe lângă [câmpurile comune de input](#câmpuri-comune-de-input), hook-urile UserPromptSubmit primesc câmpul `prompt` conținând textul pe care utilizatorul l-a trimis.
+
+```json 
+{
+  "session_id": "abc123",
+  "transcript_path": "/Users/.../.claude/projects/.../00893aaf-19fa-41d2-8238-13269b9b3ca0.jsonl",
+  "cwd": "/Users/...",
+  "permission_mode": "default",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "Write a function to calculate the factorial of a number"
+}
+```
+
+#### Controlul deciziilor UserPromptSubmit
+
+Hook-urile `UserPromptSubmit` pot controla dacă un prompt al utilizatorului este procesat și adăuga context. Toate [câmpurile de output JSON](#output-json) sunt disponibile.
+
+Sunt două moduri de a adăuga context la conversație la exit code 0:
+
+* **Text simplu stdout**: orice text non-JSON scris în stdout este adăugat ca context
+* **JSON cu `additionalContext`**: folosește formatul JSON de mai jos pentru mai mult control. Câmpul `additionalContext` este adăugat ca context
+
+Stdout-ul simplu este arătat ca output de hook în transcriere. Câmpul `additionalContext` este adăugat mai discret.
+
+Pentru a bloca un prompt, returnează un obiect JSON cu `decision` setat la `"block"`:
+
+| Câmp                | Descriere                                                                                                         |
+| :------------------ | :---------------------------------------------------------------------------------------------------------------- |
+| `decision`          | `"block"` previne procesarea prompt-ului și îl șterge din context. Omite pentru a permite prompt-ului să continue  |
+| `reason`            | Arătat utilizatorului când `decision` este `"block"`. Nu este adăugat în context                                   |
+| `additionalContext` | Șir adăugat în contextul lui Claude                                                                                |
+
+```json 
+{
+  "decision": "block",
+  "reason": "Explanation for decision",
+  "hookSpecificOutput": {
+    "hookEventName": "UserPromptSubmit",
+    "additionalContext": "My additional context here"
+  }
+}
+```
+
+<Note>
+  Formatul JSON nu este necesar pentru cazuri simple de utilizare. Pentru a adăuga context, poți printa text simplu în stdout cu exit code 0. Folosește JSON când trebuie să blochezi prompt-uri sau vrei control mai structurat.
+</Note>
+
+### PreToolUse
+
+Rulează după ce Claude creează parametrii tool-ului și înainte de procesarea apelului de tool. Se potrivește pe numele tool-ului: `Bash`, `Edit`, `Write`, `Read`, `Glob`, `Grep`, `Task`, `WebFetch`, `WebSearch` și orice [nume de tool-uri MCP](#potrivirea-tool-urilor-mcp).
+
+Folosește [controlul deciziilor PreToolUse](#controlul-deciziilor-pretooluse) pentru a permite, refuza sau cere permisiunea de a folosi tool-ul.
+
+#### Input PreToolUse
+
+Pe lângă [câmpurile comune de input](#câmpuri-comune-de-input), hook-urile PreToolUse primesc `tool_name`, `tool_input` și `tool_use_id`. Câmpurile `tool_input` depind de tool:
+
+##### Bash
+
+Execută comenzi shell.
+
+| Câmp                | Tip     | Exemplu            | Descriere                                    |
+| :------------------ | :------ | :----------------- | :------------------------------------------- |
+| `command`           | string  | `"npm test"`       | Comanda shell de executat                     |
+| `description`       | string  | `"Run test suite"` | Descriere opțională a ce face comanda         |
+| `timeout`           | number  | `120000`           | Timeout opțional în milisecunde               |
+| `run_in_background` | boolean | `false`            | Dacă să ruleze comanda în fundal              |
+
+##### Write
+
+Creează sau suprascrie un fișier.
+
+| Câmp        | Tip    | Exemplu               | Descriere                        |
+| :---------- | :----- | :-------------------- | :------------------------------- |
+| `file_path` | string | `"/path/to/file.txt"` | Calea absolută a fișierului      |
+| `content`   | string | `"file content"`      | Conținutul de scris în fișier    |
+
+##### Edit
+
+Înlocuiește un șir într-un fișier existent.
+
+| Câmp          | Tip     | Exemplu               | Descriere                          |
+| :------------ | :------ | :-------------------- | :--------------------------------- |
+| `file_path`   | string  | `"/path/to/file.txt"` | Calea absolută a fișierului        |
+| `old_string`  | string  | `"original text"`     | Textul de găsit și înlocuit        |
+| `new_string`  | string  | `"replacement text"`  | Textul de înlocuire                |
+| `replace_all` | boolean | `false`               | Dacă să înlocuiască toate aparițiile |
+
+##### Read
+
+Citește conținutul fișierului.
+
+| Câmp        | Tip    | Exemplu               | Descriere                                     |
+| :---------- | :----- | :-------------------- | :-------------------------------------------- |
+| `file_path` | string | `"/path/to/file.txt"` | Calea absolută a fișierului de citit           |
+| `offset`    | number | `10`                  | Numărul opțional al liniei de la care să înceapă citirea |
+| `limit`     | number | `50`                  | Numărul opțional de linii de citit             |
+
+##### Glob
+
+Găsește fișiere care se potrivesc unui pattern glob.
+
+| Câmp      | Tip    | Exemplu          | Descriere                                                                       |
+| :-------- | :----- | :--------------- | :------------------------------------------------------------------------------ |
+| `pattern` | string | `"**/*.ts"`      | Pattern glob pentru potrivirea fișierelor                                        |
+| `path`    | string | `"/path/to/dir"` | Director opțional în care să caute. Implicit directorul curent de lucru          |
+
+##### Grep
+
+Caută în conținutul fișierelor cu expresii regulate.
+
+| Câmp          | Tip     | Exemplu          | Descriere                                                                              |
+| :------------ | :------ | :--------------- | :------------------------------------------------------------------------------------- |
+| `pattern`     | string  | `"TODO.*fix"`    | Pattern de expresie regulată de căutat                                                  |
+| `path`        | string  | `"/path/to/dir"` | Fișier sau director opțional în care să caute                                           |
+| `glob`        | string  | `"*.ts"`         | Pattern glob opțional pentru filtrarea fișierelor                                       |
+| `output_mode` | string  | `"content"`      | `"content"`, `"files_with_matches"` sau `"count"`. Implicit `"files_with_matches"`      |
+| `-i`          | boolean | `true`           | Căutare case insensitive                                                                |
+| `multiline`   | boolean | `false`          | Activare potrivire multiline                                                            |
+
+##### WebFetch
+
+Obține și procesează conținut web.
+
+| Câmp     | Tip    | Exemplu                       | Descriere                                |
+| :------- | :----- | :---------------------------- | :--------------------------------------- |
+| `url`    | string | `"https://example.com/api"`   | URL-ul de la care să obțină conținut     |
+| `prompt` | string | `"Extract the API endpoints"` | Prompt-ul de rulat pe conținutul obținut  |
+
+##### WebSearch
+
+Caută pe web.
+
+| Câmp              | Tip    | Exemplu                        | Descriere                                             |
+| :---------------- | :----- | :----------------------------- | :---------------------------------------------------- |
+| `query`           | string | `"react hooks best practices"` | Query-ul de căutare                                 |
+| `allowed_domains` | array  | `["docs.example.com"]`         | Opțional: include doar rezultate de la aceste domenii  |
+| `blocked_domains` | array  | `["spam.example.com"]`         | Opțional: exclude rezultate de la aceste domenii       |
+
+##### Task
+
+Pornește un [subagent](/docs/sub-agents).
+
+| Câmp            | Tip    | Exemplu                    | Descriere                                      |
+| :-------------- | :----- | :------------------------- | :--------------------------------------------- |
+| `prompt`        | string | `"Find all API endpoints"` | Task-ul pe care agentul trebuie să îl execute   |
+| `description`   | string | `"Find API endpoints"`     | Descriere scurtă a task-ului                    |
+| `subagent_type` | string | `"Explore"`                | Tipul de agent specializat de folosit           |
+| `model`         | string | `"sonnet"`                 | Alias opțional de model pentru a suprascrie implicit-ul |
+
+#### Controlul deciziilor PreToolUse
+
+Hook-urile `PreToolUse` pot controla dacă un apel de tool continuă. Spre deosebire de alte hook-uri care folosesc un câmp `decision` la nivel superior, PreToolUse returnează decizia sa în interiorul unui obiect `hookSpecificOutput`. Aceasta îi dă un control mai bogat: trei rezultate (allow, deny sau ask) plus abilitatea de a modifica input-ul tool-ului înainte de execuție.
+
+| Câmp                         | Descriere                                                                                                                                         |
+| :--------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `permissionDecision`         | `"allow"` ocolește sistemul de permisiuni, `"deny"` previne apelul de tool, `"ask"` cere confirmarea utilizatorului                            |
+| `permissionDecisionReason`   | Pentru `"allow"` și `"ask"`, arătat utilizatorului dar nu lui Claude. Pentru `"deny"`, arătat lui Claude                                           |
+| `updatedInput`               | Modifică parametrii de input ai tool-ului înainte de execuție. Combină cu `"allow"` pentru auto-aprobare, sau `"ask"` pentru a arăta input-ul modificat utilizatorului |
+| `additionalContext`          | Șir adăugat în contextul lui Claude înainte de execuția tool-ului                                                                                  |
+
+```json 
+{
+  "hookSpecificOutput": {
+    "hookEventName": "PreToolUse",
+    "permissionDecision": "allow",
+    "permissionDecisionReason": "My reason here",
+    "updatedInput": {
+      "field_to_modify": "new value"
+    },
+    "additionalContext": "Current environment: production. Proceed with caution."
+  }
+}
+```
+
+<Note>
+  PreToolUse folosea anterior câmpuri `decision` și `reason` la nivel superior, dar acestea sunt depreciate pentru acest eveniment. Folosește `hookSpecificOutput.permissionDecision` și `hookSpecificOutput.permissionDecisionReason` în schimb. Valorile depreciate `"approve"` și `"block"` se mapează la `"allow"` și respectiv `"deny"`. Alte evenimente precum PostToolUse și Stop continuă să folosească `decision` și `reason` la nivel superior ca format curent.
+</Note>
+
+### PermissionRequest
+
+Rulează când utilizatorului i se arată un dialog de permisiune. Folosește [controlul deciziilor PermissionRequest](#controlul-deciziilor-permissionrequest) pentru a permite sau refuza în numele utilizatorului.
+
+Se potrivește pe numele tool-ului, aceleași valori ca PreToolUse.
+
+#### Input PermissionRequest
+
+Hook-urile PermissionRequest primesc câmpurile `tool_name` și `tool_input` precum hook-urile PreToolUse, dar fără `tool_use_id`. Un array opțional `permission_suggestions` conține opțiunile "always allow" pe care utilizatorul le-ar vedea normal în dialogul de permisiune. Diferența este când hook-ul se declanșează: hook-urile PermissionRequest rulează când un dialog de permisiune urmează să fie arătat utilizatorului, în timp ce hook-urile PreToolUse rulează înainte de execuția tool-ului indiferent de statusul permisiunii.
+
+```json 
+{
+  "session_id": "abc123",
+  "transcript_path": "/Users/.../.claude/projects/.../00893aaf-19fa-41d2-8238-13269b9b3ca0.jsonl",
+  "cwd": "/Users/...",
+  "permission_mode": "default",
+  "hook_event_name": "PermissionRequest",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "rm -rf node_modules",
+    "description": "Remove node_modules directory"
+  },
+  "permission_suggestions": [
+    { "type": "toolAlwaysAllow", "tool": "Bash" }
+  ]
+}
+```
+
+#### Controlul deciziilor PermissionRequest
+
+Hook-urile `PermissionRequest` pot permite sau refuza cereri de permisiune. Pe lângă [câmpurile de output JSON](#output-json) disponibile tuturor hook-urilor, script-ul tău de hook poate returna un obiect `decision` cu aceste câmpuri specifice evenimentului:
+
+| Câmp                 | Descriere                                                                                                          |
+| :------------------- | :----------------------------------------------------------------------------------------------------------------- |
+| `behavior`           | `"allow"` acordă permisiunea, `"deny"` o refuză                                                                    |
+| `updatedInput`       | Doar pentru `"allow"`: modifică parametrii de input ai tool-ului înainte de execuție                                 |
+| `updatedPermissions` | Doar pentru `"allow"`: aplică actualizări de reguli de permisiuni, echivalent cu selectarea unei opțiuni "always allow" |
+| `message`            | Doar pentru `"deny"`: îi spune lui Claude de ce permisiunea a fost refuzată                                          |
+| `interrupt`          | Doar pentru `"deny"`: dacă `true`, oprește Claude                                                                    |
+
+```json 
+{
+  "hookSpecificOutput": {
+    "hookEventName": "PermissionRequest",
+    "decision": {
+      "behavior": "allow",
+      "updatedInput": {
+        "command": "npm run lint"
+      }
+    }
+  }
+}
+```
+
+### PostToolUse
+
+Rulează imediat după ce un tool se finalizează cu succes.
+
+Se potrivește pe numele tool-ului, aceleași valori ca PreToolUse.
+
+#### Input PostToolUse
+
+Hook-urile `PostToolUse` se declanșează după ce un tool s-a executat deja cu succes. Input-ul include atât `tool_input`, argumentele trimise tool-ului, cât și `tool_response`, rezultatul pe care l-a returnat. Schema exactă pentru ambele depinde de tool.
+
+```json 
+{
+  "session_id": "abc123",
+  "transcript_path": "/Users/.../.claude/projects/.../00893aaf-19fa-41d2-8238-13269b9b3ca0.jsonl",
+  "cwd": "/Users/...",
+  "permission_mode": "default",
+  "hook_event_name": "PostToolUse",
+  "tool_name": "Write",
+  "tool_input": {
+    "file_path": "/path/to/file.txt",
+    "content": "file content"
+  },
+  "tool_response": {
+    "filePath": "/path/to/file.txt",
+    "success": true
+  },
+  "tool_use_id": "toolu_01ABC123..."
+}
+```
+
+#### Controlul deciziilor PostToolUse
+
+Hook-urile `PostToolUse` pot oferi feedback lui Claude după execuția tool-ului. Pe lângă [câmpurile de output JSON](#output-json) disponibile tuturor hook-urilor, script-ul tău de hook poate returna aceste câmpuri specifice evenimentului:
+
+| Câmp                   | Descriere                                                                                 |
+| :--------------------- | :---------------------------------------------------------------------------------------- |
+| `decision`             | `"block"` îi cere lui Claude cu `reason`. Omite pentru a permite acțiunii să continue  |
+| `reason`               | Explicație arătată lui Claude când `decision` este `"block"`                               |
+| `additionalContext`    | Context suplimentar pe care Claude să îl considere                                         |
+| `updatedMCPToolOutput` | Doar pentru [tool-uri MCP](#potrivirea-tool-urilor-mcp): înlocuiește output-ul tool-ului cu valoarea furnizată |
+
+```json 
+{
+  "decision": "block",
+  "reason": "Explanation for decision",
+  "hookSpecificOutput": {
+    "hookEventName": "PostToolUse",
+    "additionalContext": "Additional information for Claude"
+  }
+}
+```
+
+### PostToolUseFailure
+
+Rulează când execuția unui tool eșuează. Acest eveniment se declanșează pentru apeluri de tool care aruncă erori sau returnează rezultate de eșec. Folosește-l pentru a loga eșecuri, trimite alerte sau oferi feedback corectiv lui Claude.
+
+Se potrivește pe numele tool-ului, aceleași valori ca PreToolUse.
+
+#### Input PostToolUseFailure
+
+Hook-urile PostToolUseFailure primesc aceleași câmpuri `tool_name` și `tool_input` ca PostToolUse, împreună cu informații de eroare ca câmpuri la nivel superior:
+
+```json 
+{
+  "session_id": "abc123",
+  "transcript_path": "/Users/.../.claude/projects/.../00893aaf-19fa-41d2-8238-13269b9b3ca0.jsonl",
+  "cwd": "/Users/...",
+  "permission_mode": "default",
+  "hook_event_name": "PostToolUseFailure",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "npm test",
+    "description": "Run test suite"
+  },
+  "tool_use_id": "toolu_01ABC123...",
+  "error": "Command exited with non-zero status code 1",
+  "is_interrupt": false
+}
+```
+
+| Câmp           | Descriere                                                                        |
+| :------------- | :------------------------------------------------------------------------------- |
+| `error`        | Șir care descrie ce a mers prost                                                  |
+| `is_interrupt` | Boolean opțional indicând dacă eșecul a fost cauzat de întreruperea utilizatorului |
+
+#### Controlul deciziilor PostToolUseFailure
+
+Hook-urile `PostToolUseFailure` pot oferi context lui Claude după eșecul unui tool. Pe lângă [câmpurile de output JSON](#output-json) disponibile tuturor hook-urilor, script-ul tău de hook poate returna aceste câmpuri specifice evenimentului:
+
+| Câmp                | Descriere                                                    |
+| :------------------ | :----------------------------------------------------------- |
+| `additionalContext` | Context suplimentar pe care Claude să îl considere alături de eroare |
+
+```json 
+{
+  "hookSpecificOutput": {
+    "hookEventName": "PostToolUseFailure",
+    "additionalContext": "Additional information about the failure for Claude"
+  }
+}
+```
+
+### Notification
+
+Rulează când Claude Code trimite notificări. Se potrivește pe tipul notificării: `permission_prompt`, `idle_prompt`, `auth_success`, `elicitation_dialog`. Omite matcher-ul pentru a rula hook-uri pentru toate tipurile de notificări.
+
+Folosește matcher-e separate pentru a rula handler-e diferite în funcție de tipul notificării. Această configurare declanșează un script de alertă specific permisiunilor când Claude are nevoie de aprobare de permisiune și o notificare diferită când Claude a fost inactiv:
+
+```json 
+{
+  "hooks": {
+    "Notification": [
+      {
+        "matcher": "permission_prompt",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/path/to/permission-alert.sh"
+          }
+        ]
+      },
+      {
+        "matcher": "idle_prompt",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/path/to/idle-notification.sh"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+#### Input Notification
+
+Pe lângă [câmpurile comune de input](#câmpuri-comune-de-input), hook-urile Notification primesc `message` cu textul notificării, un `title` opțional și `notification_type` indicând ce tip s-a declanșat.
+
+```json 
+{
+  "session_id": "abc123",
+  "transcript_path": "/Users/.../.claude/projects/.../00893aaf-19fa-41d2-8238-13269b9b3ca0.jsonl",
+  "cwd": "/Users/...",
+  "permission_mode": "default",
+  "hook_event_name": "Notification",
+  "message": "Claude needs your permission to use Bash",
+  "title": "Permission needed",
+  "notification_type": "permission_prompt"
+}
+```
+
+Hook-urile Notification nu pot bloca sau modifica notificări. Pe lângă [câmpurile de output JSON](#output-json) disponibile tuturor hook-urilor, poți returna `additionalContext` pentru a adăuga context la conversație:
+
+| Câmp                | Descriere                         |
+| :------------------ | :-------------------------------- |
+| `additionalContext` | Șir adăugat în contextul lui Claude |
+
+### SubagentStart
+
+Rulează când un subagent Claude Code este pornit prin tool-ul Task. Suportă matcher-e pentru filtrare după numele tipului de agent (agenți built-in precum `Bash`, `Explore`, `Plan` sau nume de agenți personalizați din `.claude/agents/`).
+
+#### Input SubagentStart
+
+Pe lângă [câmpurile comune de input](#câmpuri-comune-de-input), hook-urile SubagentStart primesc `agent_id` cu identificatorul unic al subagentului și `agent_type` cu numele agentului (agenți built-in precum `"Bash"`, `"Explore"`, `"Plan"` sau nume de agenți personalizați).
+
+```json 
+{
+  "session_id": "abc123",
+  "transcript_path": "/Users/.../.claude/projects/.../00893aaf-19fa-41d2-8238-13269b9b3ca0.jsonl",
+  "cwd": "/Users/...",
+  "permission_mode": "default",
+  "hook_event_name": "SubagentStart",
+  "agent_id": "agent-abc123",
+  "agent_type": "Explore"
+}
+```
+
+Hook-urile SubagentStart nu pot bloca crearea subagentului, dar pot injecta context în subagent. Pe lângă [câmpurile de output JSON](#output-json) disponibile tuturor hook-urilor, poți returna:
+
+| Câmp                | Descriere                                   |
+| :------------------ | :------------------------------------------ |
+| `additionalContext` | Șir adăugat în contextul subagentului        |
+
+```json 
+{
+  "hookSpecificOutput": {
+    "hookEventName": "SubagentStart",
+    "additionalContext": "Follow security guidelines for this task"
+  }
+}
+```
+
+### SubagentStop
+
+Rulează când un subagent Claude Code a terminat de răspuns. Se potrivește pe tipul agentului, aceleași valori ca SubagentStart.
+
+#### Input SubagentStop
+
+Pe lângă [câmpurile comune de input](#câmpuri-comune-de-input), hook-urile SubagentStop primesc `stop_hook_active`, `agent_id`, `agent_type`, `agent_transcript_path` și `last_assistant_message`. Câmpul `agent_type` este valoarea folosită pentru filtrarea matcher-ului. `transcript_path` este transcrierea sesiunii principale, în timp ce `agent_transcript_path` este propria transcriere a subagentului stocată într-un folder `subagents/` imbricat. Câmpul `last_assistant_message` conține conținutul text al răspunsului final al subagentului, ca hook-urile să îl poată accesa fără a parsa fișierul de transcriere.
+
+```json 
+{
+  "session_id": "abc123",
+  "transcript_path": "~/.claude/projects/.../abc123.jsonl",
+  "cwd": "/Users/...",
+  "permission_mode": "default",
+  "hook_event_name": "SubagentStop",
+  "stop_hook_active": false,
+  "agent_id": "def456",
+  "agent_type": "Explore",
+  "agent_transcript_path": "~/.claude/projects/.../abc123/subagents/agent-def456.jsonl",
+  "last_assistant_message": "Analysis complete. Found 3 potential issues..."
+}
+```
+
+Hook-urile SubagentStop folosesc același format de control al deciziilor ca [hook-urile Stop](#controlul-deciziilor-stop).
+
+### Stop
+
+Rulează când agentul principal Claude Code a terminat de răspuns. Nu rulează dacă oprirea a fost cauzată de o întrerupere a utilizatorului.
+
+#### Input Stop
+
+Pe lângă [câmpurile comune de input](#câmpuri-comune-de-input), hook-urile Stop primesc `stop_hook_active` și `last_assistant_message`. Câmpul `stop_hook_active` este `true` când Claude Code continuă deja ca rezultat al unui hook stop. Verifică această valoare sau procesează transcrierea pentru a preveni rularea infinită a Claude Code. Câmpul `last_assistant_message` conține conținutul text al răspunsului final al lui Claude, ca hook-urile să îl poată accesa fără a parsa fișierul de transcriere.
+
+```json 
+{
+  "session_id": "abc123",
+  "transcript_path": "~/.claude/projects/.../00893aaf-19fa-41d2-8238-13269b9b3ca0.jsonl",
+  "cwd": "/Users/...",
+  "permission_mode": "default",
+  "hook_event_name": "Stop",
+  "stop_hook_active": true,
+  "last_assistant_message": "I've completed the refactoring. Here's a summary..."
+}
+```
+
+#### Controlul deciziilor Stop
+
+Hook-urile `Stop` și `SubagentStop` pot controla dacă Claude continuă. Pe lângă [câmpurile de output JSON](#output-json) disponibile tuturor hook-urilor, script-ul tău de hook poate returna aceste câmpuri specifice evenimentului:
+
+| Câmp       | Descriere                                                                            |
+| :--------- | :----------------------------------------------------------------------------------- |
+| `decision` | `"block"` previne oprirea lui Claude. Omite pentru a permite lui Claude să se oprească |
+| `reason`   | Obligatoriu când `decision` este `"block"`. Îi spune lui Claude de ce ar trebui să continue |
+
+```json 
+{
+  "decision": "block",
+  "reason": "Must be provided when Claude is blocked from stopping"
+}
+```
+
+### TeammateIdle
+
+Rulează când un coechipier din [echipa de agenți](/docs/agent-teams) urmează să devină inactiv după ce și-a terminat turul. Folosește-l pentru a aplica verificări de calitate înainte ca un coechipier să se oprească din lucru, precum cererea de a trece verificările de lint sau de a confirma că fișierele de output există.
+
+Când un hook `TeammateIdle` iese cu codul 2, coechipierul primește mesajul stderr ca feedback și continuă să lucreze în loc să devină inactiv. Hook-urile TeammateIdle nu suportă matcher-e și se declanșează la fiecare apariție.
+
+#### Input TeammateIdle
+
+Pe lângă [câmpurile comune de input](#câmpuri-comune-de-input), hook-urile TeammateIdle primesc `teammate_name` și `team_name`.
+
+```json 
+{
+  "session_id": "abc123",
+  "transcript_path": "/Users/.../.claude/projects/.../00893aaf-19fa-41d2-8238-13269b9b3ca0.jsonl",
+  "cwd": "/Users/...",
+  "permission_mode": "default",
+  "hook_event_name": "TeammateIdle",
+  "teammate_name": "researcher",
+  "team_name": "my-project"
+}
+```
+
+| Câmp            | Descriere                                           |
+| :-------------- | :-------------------------------------------------- |
+| `teammate_name` | Numele coechipierului care urmează să devină inactiv |
+| `team_name`     | Numele echipei                                       |
+
+#### Controlul deciziilor TeammateIdle
+
+Hook-urile TeammateIdle folosesc doar coduri de ieșire, nu control JSON al deciziilor. Acest exemplu verifică că un artefact de build există înainte de a permite unui coechipier să devină inactiv:
+
+```bash 
+#!/bin/bash
+
+if [ ! -f "./dist/output.js" ]; then
+  echo "Build artifact missing. Run the build before stopping." >&2
+  exit 2
+fi
+
+exit 0
+```
+
+### TaskCompleted
+
+Rulează când un task este marcat ca finalizat. Se declanșează în două situații: când orice agent marchează explicit un task ca finalizat prin tool-ul TaskUpdate, sau când un coechipier din [echipa de agenți](/docs/agent-teams) își termină turul cu task-uri în progres. Folosește-l pentru a aplica criterii de finalizare precum trecerea testelor sau verificărilor de lint înainte ca un task să fie închis.
+
+Când un hook `TaskCompleted` iese cu codul 2, task-ul nu este marcat ca finalizat și mesajul stderr este oferit modelului ca feedback. Hook-urile TaskCompleted nu suportă matcher-e și se declanșează la fiecare apariție.
+
+#### Input TaskCompleted
+
+Pe lângă [câmpurile comune de input](#câmpuri-comune-de-input), hook-urile TaskCompleted primesc `task_id`, `task_subject` și opțional `task_description`, `teammate_name` și `team_name`.
+
+```json 
+{
+  "session_id": "abc123",
+  "transcript_path": "/Users/.../.claude/projects/.../00893aaf-19fa-41d2-8238-13269b9b3ca0.jsonl",
+  "cwd": "/Users/...",
+  "permission_mode": "default",
+  "hook_event_name": "TaskCompleted",
+  "task_id": "task-001",
+  "task_subject": "Implement user authentication",
+  "task_description": "Add login and signup endpoints",
+  "teammate_name": "implementer",
+  "team_name": "my-project"
+}
+```
+
+| Câmp               | Descriere                                              |
+| :----------------- | :----------------------------------------------------- |
+| `task_id`          | Identificatorul task-ului care este finalizat            |
+| `task_subject`     | Titlul task-ului                                        |
+| `task_description` | Descrierea detaliată a task-ului. Poate fi absent        |
+| `teammate_name`    | Numele coechipierului care finalizează task-ul. Poate fi absent |
+| `team_name`        | Numele echipei. Poate fi absent                          |
+
+#### Controlul deciziilor TaskCompleted
+
+Hook-urile TaskCompleted folosesc doar coduri de ieșire, nu control JSON al deciziilor. Acest exemplu rulează teste și blochează finalizarea task-ului dacă eșuează:
+
+```bash 
+#!/bin/bash
+INPUT=$(cat)
+TASK_SUBJECT=$(echo "$INPUT" | jq -r '.task_subject')
+
+# Run the test suite
+if ! npm test 2>&1; then
+  echo "Tests not passing. Fix failing tests before completing: $TASK_SUBJECT" >&2
+  exit 2
+fi
+
+exit 0
+```
+
+### ConfigChange
+
+Rulează când un fișier de configurare se schimbă în timpul unei sesiuni. Folosește-l pentru a audita schimbări de setări, aplica politici de securitate sau bloca modificări neautorizate la fișierele de configurare.
+
+Hook-urile ConfigChange se declanșează pentru schimbări la fișierele de setări, setările de politică gestionate și fișierele skill. Câmpul `source` din input îți spune ce tip de configurare s-a schimbat, iar câmpul opțional `file_path` oferă calea către fișierul schimbat.
+
+Matcher-ul filtrează pe sursa configurării:
+
+| Matcher            | Când se declanșează                       |
+| :----------------- | :---------------------------------------- |
+| `user_settings`    | `~/.claude/settings.json` se schimbă      |
+| `project_settings` | `.claude/settings.json` se schimbă        |
+| `local_settings`   | `.claude/settings.local.json` se schimbă  |
+| `policy_settings`  | Setările de politică gestionată se schimbă |
+| `skills`           | Un fișier skill din `.claude/skills/` se schimbă |
+
+Acest exemplu loghează toate schimbările de configurare pentru auditare de securitate:
+
+```json 
+{
+  "hooks": {
+    "ConfigChange": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/audit-config-change.sh"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+#### Input ConfigChange
+
+Pe lângă [câmpurile comune de input](#câmpuri-comune-de-input), hook-urile ConfigChange primesc `source` și opțional `file_path`. Câmpul `source` indică ce tip de configurare s-a schimbat, iar `file_path` oferă calea către fișierul specific care a fost modificat.
+
+```json 
+{
+  "session_id": "abc123",
+  "transcript_path": "/Users/.../.claude/projects/.../00893aaf-19fa-41d2-8238-13269b9b3ca0.jsonl",
+  "cwd": "/Users/...",
+  "permission_mode": "default",
+  "hook_event_name": "ConfigChange",
+  "source": "project_settings",
+  "file_path": "/Users/.../my-project/.claude/settings.json"
+}
+```
+
+#### Controlul deciziilor ConfigChange
+
+Hook-urile ConfigChange pot bloca schimbările de configurare să aibă efect. Folosește exit code 2 sau o `decision` JSON pentru a preveni schimbarea. Când este blocată, noile setări nu sunt aplicate sesiunii în curs.
+
+| Câmp       | Descriere                                                                                  |
+| :--------- | :----------------------------------------------------------------------------------------- |
+| `decision` | `"block"` previne aplicarea schimbării de configurare. Omite pentru a permite schimbarea     |
+| `reason`   | Explicație arătată utilizatorului când `decision` este `"block"`                              |
+
+```json 
+{
+  "decision": "block",
+  "reason": "Configuration changes to project settings require admin approval"
+}
+```
+
+Schimbările `policy_settings` nu pot fi blocate. Hook-urile se declanșează în continuare pentru sursele `policy_settings`, deci le poți folosi pentru logging de audit, dar orice decizie de blocare este ignorată. Aceasta asigură că setările gestionate enterprise au mereu efect.
+
+### PreCompact
+
+Rulează înainte ca Claude Code să execute o operațiune de compactare.
+
+Valoarea matcher-ului indică dacă compactarea a fost declanșată manual sau automat:
+
+| Matcher  | Când se declanșează                           |
+| :------- | :-------------------------------------------- |
+| `manual` | `/compact`                                    |
+| `auto`   | Auto-compact când fereastra de context e plină |
+
+#### Input PreCompact
+
+Pe lângă [câmpurile comune de input](#câmpuri-comune-de-input), hook-urile PreCompact primesc `trigger` și `custom_instructions`. Pentru `manual`, `custom_instructions` conține ce pasează utilizatorul în `/compact`. Pentru `auto`, `custom_instructions` este gol.
+
+```json 
+{
+  "session_id": "abc123",
+  "transcript_path": "/Users/.../.claude/projects/.../00893aaf-19fa-41d2-8238-13269b9b3ca0.jsonl",
+  "cwd": "/Users/...",
+  "permission_mode": "default",
+  "hook_event_name": "PreCompact",
+  "trigger": "manual",
+  "custom_instructions": ""
+}
+```
+
+### SessionEnd
+
+Rulează când o sesiune Claude Code se termină. Util pentru task-uri de curățare, logging-ul statisticilor sesiunii sau salvarea stării sesiunii. Suportă matcher-e pentru filtrare după motivul ieșirii.
+
+Câmpul `reason` din input-ul hook-ului indică de ce s-a terminat sesiunea:
+
+| Motiv                         | Descriere                                      |
+| :---------------------------- | :--------------------------------------------- |
+| `clear`                       | Sesiune golită cu comanda `/clear`              |
+| `logout`                      | Utilizatorul s-a delogat                        |
+| `prompt_input_exit`           | Utilizatorul a ieșit în timp ce input-ul de prompt era vizibil |
+| `bypass_permissions_disabled` | Modul bypass permissions a fost dezactivat      |
+| `other`                       | Alte motive de ieșire                           |
+
+#### Input SessionEnd
+
+Pe lângă [câmpurile comune de input](#câmpuri-comune-de-input), hook-urile SessionEnd primesc un câmp `reason` indicând de ce s-a terminat sesiunea. Vezi [tabelul de motive](#sessionend) de mai sus pentru toate valorile.
+
+```json 
+{
+  "session_id": "abc123",
+  "transcript_path": "/Users/.../.claude/projects/.../00893aaf-19fa-41d2-8238-13269b9b3ca0.jsonl",
+  "cwd": "/Users/...",
+  "permission_mode": "default",
+  "hook_event_name": "SessionEnd",
+  "reason": "other"
+}
+```
+
+Hook-urile SessionEnd nu au control al deciziilor. Nu pot bloca terminarea sesiunii dar pot executa task-uri de curățare.
+
+## Hook-uri bazate pe prompt
+
+Pe lângă hook-urile de tip comandă Bash (`type: "command"`), Claude Code suportă hook-uri bazate pe prompt (`type: "prompt"`) care folosesc un LLM pentru a evalua dacă să permită sau să blocheze o acțiune. Hook-urile bazate pe prompt funcționează cu următoarele evenimente: `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `PermissionRequest`, `UserPromptSubmit`, `Stop`, `SubagentStop` și `TaskCompleted`. `TeammateIdle` nu suportă hook-uri bazate pe prompt sau agent.
+
+### Cum funcționează hook-urile bazate pe prompt
+
+În loc să execute o comandă Bash, hook-urile bazate pe prompt:
+
+1. Trimit input-ul hook-ului și prompt-ul tău la un model Claude, Haiku implicit
+2. LLM-ul răspunde cu JSON structurat conținând o decizie
+3. Claude Code procesează decizia automat
+
+### Configurarea hook-urilor prompt
+
+Setează `type` la `"prompt"` și furnizează un șir `prompt` în loc de o `command`. Folosește placeholder-ul `$ARGUMENTS` pentru a injecta datele de input JSON ale hook-ului în textul prompt-ului tău. Claude Code trimite prompt-ul combinat și input-ul la un model Claude rapid, care returnează o decizie JSON.
+
+Acest hook `Stop` îl întreabă pe LLM să evalueze dacă toate task-urile sunt complete înainte de a permite lui Claude să termine:
+
+```json 
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "prompt",
+            "prompt": "Evaluate if Claude should stop: $ARGUMENTS. Check if all tasks are complete."
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+| Câmp      | Obligatoriu | Descriere                                                                                                                                                        |
+| :-------- | :---------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type`    | da          | Trebuie să fie `"prompt"`                                                                                                                                        |
+| `prompt`  | da          | Textul prompt-ului de trimis la LLM. Folosește `$ARGUMENTS` ca placeholder pentru input-ul JSON al hook-ului. Dacă `$ARGUMENTS` nu este prezent, input-ul JSON este adăugat la prompt |
+| `model`   | nu          | Modelul de folosit pentru evaluare. Implicit un model rapid                                                                                                       |
+| `timeout` | nu          | Timeout în secunde. Implicit: 30                                                                                                                                 |
+
+### Schema de răspuns
+
+LLM-ul trebuie să răspundă cu JSON conținând:
+
+```json 
+{
+  "ok": true | false,
+  "reason": "Explanation for the decision"
+}
+```
+
+| Câmp     | Descriere                                                     |
+| :------- | :------------------------------------------------------------ |
+| `ok`     | `true` permite acțiunea, `false` o previne                     |
+| `reason` | Obligatoriu când `ok` este `false`. Explicație arătată lui Claude |
+
+### Exemplu: Hook Stop cu criterii multiple
+
+Acest hook `Stop` folosește un prompt detaliat pentru a verifica trei condiții înainte de a permite lui Claude să se oprească. Dacă `"ok"` este `false`, Claude continuă să lucreze cu motivul furnizat ca instrucțiune următoare. Hook-urile `SubagentStop` folosesc același format pentru a evalua dacă un [subagent](/docs/sub-agents) ar trebui să se oprească:
+
+```json 
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "prompt",
+            "prompt": "You are evaluating whether Claude should stop working. Context: $ARGUMENTS\n\nAnalyze the conversation and determine if:\n1. All user-requested tasks are complete\n2. Any errors need to be addressed\n3. Follow-up work is needed\n\nRespond with JSON: {\"ok\": true} to allow stopping, or {\"ok\": false, \"reason\": \"your explanation\"} to continue working.",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+## Hook-uri bazate pe agent
+
+Hook-urile bazate pe agent (`type: "agent"`) sunt ca hook-urile bazate pe prompt dar cu acces multi-turn la tool-uri. În loc de un singur apel LLM, un hook agent pornește un subagent care poate citi fișiere, căuta cod și inspecta codebase-ul pentru a verifica condiții. Hook-urile agent suportă aceleași evenimente ca hook-urile bazate pe prompt.
+
+### Cum funcționează hook-urile agent
+
+Când un hook agent se declanșează:
+
+1. Claude Code pornește un subagent cu prompt-ul tău și input-ul JSON al hook-ului
+2. Subagentul poate folosi tool-uri precum Read, Grep și Glob pentru a investiga
+3. După până la 50 de tururi, subagentul returnează o decizie structurată `{ "ok": true/false }`
+4. Claude Code procesează decizia la fel ca un hook prompt
+
+Hook-urile agent sunt utile când verificarea necesită inspectarea fișierelor reale sau a output-ului testelor, nu doar evaluarea datelor de input ale hook-ului singure.
+
+### Configurarea hook-urilor agent
+
+Setează `type` la `"agent"` și furnizează un șir `prompt`. Câmpurile de configurare sunt aceleași ca pentru [hook-urile prompt](#configurarea-hook-urilor-prompt), cu un timeout implicit mai lung:
+
+| Câmp      | Obligatoriu | Descriere                                                                                    |
+| :-------- | :---------- | :------------------------------------------------------------------------------------------- |
+| `type`    | da          | Trebuie să fie `"agent"`                                                                     |
+| `prompt`  | da          | Prompt care descrie ce să verifice. Folosește `$ARGUMENTS` ca placeholder pentru input-ul JSON al hook-ului |
+| `model`   | nu          | Modelul de folosit. Implicit un model rapid                                                   |
+| `timeout` | nu          | Timeout în secunde. Implicit: 60                                                              |
+
+Schema de răspuns este aceeași ca hook-urile prompt: `{ "ok": true }` pentru a permite sau `{ "ok": false, "reason": "..." }` pentru a bloca.
+
+Acest hook `Stop` verifică că toate testele unitare trec înainte de a permite lui Claude să termine:
+
+```json 
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "agent",
+            "prompt": "Verify that all unit tests pass. Run the test suite and check the results. $ARGUMENTS",
+            "timeout": 120
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+## Rularea hook-urilor în fundal
+
+Implicit, hook-urile blochează execuția lui Claude până se completează. Pentru task-uri de lungă durată precum deployment-uri, suite de teste sau apeluri API externe, setează `"async": true` pentru a rula hook-ul în fundal în timp ce Claude continuă să lucreze. Hook-urile asincrone nu pot bloca sau controla comportamentul lui Claude: câmpurile de răspuns precum `decision`, `permissionDecision` și `continue` nu au efect, deoarece acțiunea pe care ar fi controlat-o s-a finalizat deja.
+
+### Configurarea unui hook asincron
+
+Adaugă `"async": true` la configurația unui hook de tip comandă pentru a-l rula în fundal fără blocare. Acest câmp este disponibil doar pe hook-urile `type: "command"`.
+
+Acest hook rulează un script de teste după fiecare apel `Write`. Claude continuă să lucreze imediat în timp ce `run-tests.sh` se execută timp de până la 120 secunde. Când script-ul termină, output-ul său este livrat la următorul turn de conversație:
+
+```json 
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/path/to/run-tests.sh",
+            "async": true,
+            "timeout": 120
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Câmpul `timeout` setează timpul maxim în secunde pentru procesul din fundal. Dacă nu este specificat, hook-urile asincrone folosesc același implicit de 10 minute ca hook-urile sincrone.
+
+### Cum se execută hook-urile asincrone
+
+Când un hook asincron se declanșează, Claude Code pornește procesul hook și continuă imediat fără a-l aștepta să termine. Hook-ul primește același input JSON prin stdin ca un hook sincron.
+
+După ce procesul din fundal iese, dacă hook-ul a produs un răspuns JSON cu un câmp `systemMessage` sau `additionalContext`, acel conținut este livrat lui Claude ca context la următorul turn de conversație.
+
+### Exemplu: rulare teste după schimbări de fișiere
+
+Acest hook pornește o suită de teste în fundal de fiecare dată când Claude scrie un fișier, apoi raportează rezultatele lui Claude când testele termină. Salvează acest script în `.claude/hooks/run-tests-async.sh` în proiectul tău și fă-l executabil cu `chmod +x`:
+
+```bash 
+#!/bin/bash
+# run-tests-async.sh
+
+# Read hook input from stdin
+INPUT=$(cat)
+FILE_PATH=$(echo "$INPUT" | jq -r '.tool_input.file_path // empty')
+
+# Only run tests for source files
+if [[ "$FILE_PATH" != *.ts && "$FILE_PATH" != *.js ]]; then
+  exit 0
+fi
+
+# Run tests and report results via systemMessage
+RESULT=$(npm test 2>&1)
+EXIT_CODE=$?
+
+if [ $EXIT_CODE -eq 0 ]; then
+  echo "{\"systemMessage\": \"Tests passed after editing $FILE_PATH\"}"
+else
+  echo "{\"systemMessage\": \"Tests failed after editing $FILE_PATH: $RESULT\"}"
+fi
+```
+
+Apoi adaugă această configurare în `.claude/settings.json` în rădăcina proiectului. Flag-ul `async: true` permite lui Claude să continue să lucreze în timp ce testele rulează:
+
+```json 
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/run-tests-async.sh",
+            "async": true,
+            "timeout": 300
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+### Limitări
+
+Hook-urile asincrone au mai multe constrângeri comparativ cu hook-urile sincrone:
+
+* Doar hook-urile `type: "command"` suportă `async`. Hook-urile bazate pe prompt nu pot rula asincron.
+* Hook-urile asincrone nu pot bloca apeluri de tool sau returna decizii. Până când hook-ul se completează, acțiunea declanșatoare a continuat deja.
+* Output-ul hook-ului este livrat la următorul turn de conversație. Dacă sesiunea este inactivă, răspunsul așteaptă până la următoarea interacțiune a utilizatorului.
+* Fiecare execuție creează un proces separat în fundal. Nu există deduplicare între mai multe declanșări ale aceluiași hook asincron.
+
+## Considerații de securitate
+
+### Disclaimer
+
+Hook-urile rulează cu permisiunile complete ale utilizatorului tău de sistem.
+
+<Warning>
+  Hook-urile execută comenzi shell cu permisiunile tale complete de utilizator. Pot modifica, șterge sau accesa orice fișiere la care contul tău de utilizator are acces. Revizuiește și testează toate comenzile hook înainte de a le adăuga în configurație.
+</Warning>
+
+### Bune practici de securitate
+
+Ține cont de aceste practici când scrii hook-uri:
+
+* **Validează input-urile**: nu te încrede orbește în datele de input
+* **Pune mereu ghilimele la variabilele shell**: folosește `"$VAR"` nu `$VAR`
+* **Blochează traversarea căilor**: verifică `..` în căile fișierelor
+* **Folosește căi absolute**: specifică căi complete pentru script-uri, folosind `"$CLAUDE_PROJECT_DIR"` pentru rădăcina proiectului
+* **Omite fișierele sensibile**: evită `.env`, `.git/`, chei, etc.
+
+## Debugging hook-uri
+
+Rulează `claude --debug` pentru a vedea detaliile execuției hook-urilor, inclusiv ce hook-uri s-au potrivit, codurile lor de ieșire și output-ul. Comută modul verbose cu `Ctrl+O` pentru a vedea progresul hook-urilor în transcriere.
+
+```
+[DEBUG] Executing hooks for PostToolUse:Write
+[DEBUG] Getting matching hook commands for PostToolUse with query: Write
+[DEBUG] Found 1 hook matchers in settings
+[DEBUG] Matched 1 hooks for query "Write"
+[DEBUG] Found 1 hook commands to execute
+[DEBUG] Executing hook command: <Your command> with timeout 600000ms
+[DEBUG] Hook command completed with status 0: <Your stdout>
+```
+
+Pentru troubleshooting-ul problemelor comune precum hook-urile care nu se declanșează, buclele infinite ale hook-ului Stop sau erorile de configurare, vezi [Limitări și troubleshooting](/docs/hooks-guide#limitations-and-troubleshooting) în ghid.

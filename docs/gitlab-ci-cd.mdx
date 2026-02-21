@@ -1,0 +1,463 @@
+---
+title: "Claude Code GitLab CI/CD"
+description: "Află cum să integrezi Claude Code în workflow-ul tău de development cu GitLab CI/CD"
+---
+
+<Info>
+  Claude Code pentru GitLab CI/CD este momentan în beta. Feature-urile și funcționalitatea pot evolua pe măsură ce îmbunătățim experiența.
+
+  Această integrare este menținută de GitLab. Pentru suport, consultă următorul [issue GitLab](https://gitlab.com/gitlab-org/gitlab/-/issues/573776).
+</Info>
+
+<Note>
+  Această integrare este construită pe baza [Claude Code CLI și Agent SDK](https://platform.claude.com/docs/en/agent-sdk/overview), permițând utilizarea programatică a lui Claude în joburile tale CI/CD și workflow-urile de automatizare personalizate.
+</Note>
+
+## De ce să folosești Claude Code cu GitLab?
+
+* **Creare instantanee de MR-uri**: Descrie ce ai nevoie și Claude propune un MR complet cu modificări și explicații
+* **Implementare automată**: Transformă issue-urile în cod funcțional cu o singură comandă sau mențiune
+* **Cunoaște proiectul**: Claude urmează ghidurile din `CLAUDE.md` și pattern-urile existente de cod
+* **Configurare simplă**: Adaugă un job în `.gitlab-ci.yml` și o variabilă CI/CD mascată
+* **Pregătit pentru enterprise**: Alege între API-ul Claude, AWS Bedrock sau Google Vertex AI pentru a îndeplini cerințele de rezidență a datelor și achiziție
+* **Securizat implicit**: Rulează pe runner-ele tale GitLab cu protecția de branch și aprobările tale
+
+## Cum funcționează
+
+Claude Code folosește GitLab CI/CD pentru a rula sarcini AI în joburi izolate și a face commit la rezultate prin MR-uri:
+
+1. **Orchestrare bazată pe evenimente**: GitLab ascultă trigger-ele alese de tine (de exemplu, un comentariu care menționează `@claude` într-un issue, MR sau thread de review). Jobul colectează context din thread și repository, construiește prompt-uri din acel input și rulează Claude Code.
+
+2. **Abstracție de provider**: Folosește providerul care se potrivește mediului tău:
+   * Claude API (SaaS)
+   * AWS Bedrock (acces bazat pe IAM, opțiuni cross-region)
+   * Google Vertex AI (nativ GCP, Workload Identity Federation)
+
+3. **Execuție sandboxed**: Fiecare interacțiune rulează într-un container cu reguli stricte de rețea și sistem de fișiere. Claude Code impune permisiuni delimitate la workspace pentru a restricționa scrierile. Fiecare modificare trece printr-un MR deci reviewerii văd diff-ul și aprobările se aplică în continuare.
+
+Alege endpoint-uri regionale pentru a reduce latența și a îndeplini cerințele de suveranitate a datelor folosind în același timp acordurile cloud existente.
+
+## Ce poate face Claude?
+
+Claude Code permite workflow-uri CI/CD puternice care transformă modul în care lucrezi cu cod:
+
+* Creează și actualizează MR-uri din descrieri de issue-uri sau comentarii
+* Analizează regresii de performanță și propune optimizări
+* Implementează feature-uri direct într-un branch, apoi deschide un MR
+* Repară buguri și regresii identificate de teste sau comentarii
+* Răspunde la comentarii de follow-up pentru a itera pe modificările solicitate
+
+## Configurare
+
+### Configurare rapidă
+
+Cel mai rapid mod de a începe este să adaugi un job minimal în `.gitlab-ci.yml` și să setezi cheia API ca variabilă mascată.
+
+1. **Adaugă o variabilă CI/CD mascată**
+   * Navighează la **Settings** → **CI/CD** → **Variables**
+   * Adaugă `ANTHROPIC_API_KEY` (mascată, protejată după necesitate)
+
+2. **Adaugă un job Claude în `.gitlab-ci.yml`**
+
+```yaml 
+stages:
+  - ai
+
+claude:
+  stage: ai
+  image: node:24-alpine3.21
+  # Ajustează regulile pentru a se potrivi cu modul în care vrei să declanșezi jobul:
+  # - rulări manuale
+  # - evenimente merge request
+  # - trigger-e web/API când un comentariu conține '@claude'
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  variables:
+    GIT_STRATEGY: fetch
+  before_script:
+    - apk update
+    - apk add --no-cache git curl bash
+    - curl -fsSL https://claude.ai/install.sh | bash
+  script:
+    # Opțional: pornește un server MCP GitLab dacă setup-ul tău oferă unul
+    - /bin/gitlab-mcp-server || true
+    # Folosește variabilele AI_FLOW_* când invoci prin trigger-e web/API cu payload-uri de context
+    - echo "$AI_FLOW_INPUT for $AI_FLOW_CONTEXT on $AI_FLOW_EVENT"
+    - >
+      claude
+      -p "${AI_FLOW_INPUT:-'Review this MR and implement the requested changes'}"
+      --permission-mode acceptEdits
+      --allowedTools "Bash Read Edit Write mcp__gitlab"
+      --debug
+```
+
+După adăugarea jobului și a variabilei `ANTHROPIC_API_KEY`, testează rulând jobul manual din **CI/CD** → **Pipelines**, sau declanșează-l dintr-un MR pentru ca Claude să propună actualizări într-un branch și să deschidă un MR dacă e necesar.
+
+<Note>
+  Pentru a rula pe AWS Bedrock sau Google Vertex AI în loc de API-ul Claude, consultă secțiunea [Utilizare cu AWS Bedrock & Google Vertex AI](#using-with-aws-bedrock--google-vertex-ai) de mai jos pentru autentificare și configurarea mediului.
+</Note>
+
+### Configurare manuală (recomandată pentru producție)
+
+Dacă preferi o configurare mai controlată sau ai nevoie de provideri enterprise:
+
+1. **Configurează accesul la provider**:
+   * **API Claude**: Creează și stochează `ANTHROPIC_API_KEY` ca variabilă CI/CD mascată
+   * **AWS Bedrock**: **Configurează GitLab** → **AWS OIDC** și creează un rol IAM pentru Bedrock
+   * **Google Vertex AI**: **Configurează Workload Identity Federation pentru GitLab** → **GCP**
+
+2. **Adaugă credențiale de proiect pentru operațiunile API GitLab**:
+   * Folosește `CI_JOB_TOKEN` implicit, sau creează un Project Access Token cu scop `api`
+   * Stochează ca `GITLAB_ACCESS_TOKEN` (mascat) dacă folosești un PAT
+
+3. **Adaugă jobul Claude în `.gitlab-ci.yml`** (consultă exemplele de mai jos)
+
+4. **(Opțional) Activează trigger-e bazate pe mențiuni**:
+   * Adaugă un webhook de proiect pentru „Comments (notes)" la event listener-ul tău (dacă folosești unul)
+   * Setează listener-ul să apeleze API-ul de trigger pipeline cu variabile precum `AI_FLOW_INPUT` și `AI_FLOW_CONTEXT` când un comentariu conține `@claude`
+
+## Exemple de cazuri de utilizare
+
+### Transformă issue-uri în MR-uri
+
+Într-un comentariu de issue:
+
+```
+@claude implement this feature based on the issue description
+```
+
+Claude analizează issue-ul și codebase-ul, scrie modificări într-un branch și deschide un MR pentru review.
+
+### Obține ajutor la implementare
+
+Într-o discuție de MR:
+
+```
+@claude suggest a concrete approach to cache the results of this API call
+```
+
+Claude propune modificări, adaugă cod cu caching adecvat și actualizează MR-ul.
+
+### Repară buguri rapid
+
+Într-un comentariu de issue sau MR:
+
+```
+@claude fix the TypeError in the user dashboard component
+```
+
+Claude localizează bugul, implementează o reparație și actualizează branch-ul sau deschide un MR nou.
+
+## Utilizare cu AWS Bedrock & Google Vertex AI
+
+Pentru medii enterprise, poți rula Claude Code complet pe infrastructura ta cloud cu aceeași experiență de developer.
+
+<Tabs>
+  <Tab title="AWS Bedrock">
+    ### Cerințe preliminare
+
+    Înainte de a configura Claude Code cu AWS Bedrock, ai nevoie de:
+
+    1. Un cont AWS cu acces Amazon Bedrock la modelele Claude dorite
+    2. GitLab configurat ca OIDC identity provider în AWS IAM
+    3. Un rol IAM cu permisiuni Bedrock și o politică de trust restricționată la proiectul/ref-urile tale GitLab
+    4. Variabile CI/CD GitLab pentru asumarea rolului:
+       * `AWS_ROLE_TO_ASSUME` (ARN-ul rolului)
+       * `AWS_REGION` (regiunea Bedrock)
+
+    ### Instrucțiuni de configurare
+
+    Configurează AWS pentru a permite joburilor CI GitLab să asume un rol IAM prin OIDC (fără chei statice).
+
+    **Configurare necesară:**
+
+    1. Activează Amazon Bedrock și solicită acces la modelele Claude țintă
+    2. Creează un IAM OIDC provider pentru GitLab dacă nu există deja
+    3. Creează un rol IAM cu încredere în OIDC provider-ul GitLab, restricționat la proiectul și ref-urile tale protejate
+    4. Atașează permisiuni de privilegiu minim pentru API-urile de invocare Bedrock
+
+    **Valori necesare de stocat în variabilele CI/CD:**
+
+    * `AWS_ROLE_TO_ASSUME`
+    * `AWS_REGION`
+
+    Adaugă variabilele în Settings → CI/CD → Variables:
+
+    ```yaml 
+    # Pentru AWS Bedrock:
+    - AWS_ROLE_TO_ASSUME
+    - AWS_REGION
+    ```
+
+    Folosește exemplul de job AWS Bedrock de mai sus pentru a schimba token-ul de job GitLab cu credențiale AWS temporare la runtime.
+  </Tab>
+
+  <Tab title="Google Vertex AI">
+    ### Cerințe preliminare
+
+    Înainte de a configura Claude Code cu Google Vertex AI, ai nevoie de:
+
+    1. Un proiect Google Cloud cu:
+       * Vertex AI API activat
+       * Workload Identity Federation configurat să aibă încredere în OIDC GitLab
+    2. Un cont de serviciu dedicat cu doar rolurile Vertex AI necesare
+    3. Variabile CI/CD GitLab pentru WIF:
+       * `GCP_WORKLOAD_IDENTITY_PROVIDER` (numele complet al resursei)
+       * `GCP_SERVICE_ACCOUNT` (email-ul contului de serviciu)
+
+    ### Instrucțiuni de configurare
+
+    Configurează Google Cloud pentru a permite joburilor CI GitLab să impersoneze un cont de serviciu prin Workload Identity Federation.
+
+    **Configurare necesară:**
+
+    1. Activează IAM Credentials API, STS API și Vertex AI API
+    2. Creează un Workload Identity Pool și provider pentru OIDC GitLab
+    3. Creează un cont de serviciu dedicat cu roluri Vertex AI
+    4. Acordă principalului WIF permisiunea de a impersona contul de serviciu
+
+    **Valori necesare de stocat în variabilele CI/CD:**
+
+    * `GCP_WORKLOAD_IDENTITY_PROVIDER`
+    * `GCP_SERVICE_ACCOUNT`
+
+    Adaugă variabilele în Settings → CI/CD → Variables:
+
+    ```yaml 
+    # Pentru Google Vertex AI:
+    - GCP_WORKLOAD_IDENTITY_PROVIDER
+    - GCP_SERVICE_ACCOUNT
+    - CLOUD_ML_REGION (de exemplu, us-east5)
+    ```
+
+    Folosește exemplul de job Google Vertex AI de mai sus pentru a te autentifica fără a stoca chei.
+  </Tab>
+</Tabs>
+
+## Exemple de configurare
+
+Mai jos sunt fragmente gata de folosit pe care le poți adapta la pipeline-ul tău.
+
+### .gitlab-ci.yml de bază (API Claude)
+
+```yaml 
+stages:
+  - ai
+
+claude:
+  stage: ai
+  image: node:24-alpine3.21
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  variables:
+    GIT_STRATEGY: fetch
+  before_script:
+    - apk update
+    - apk add --no-cache git curl bash
+    - curl -fsSL https://claude.ai/install.sh | bash
+  script:
+    - /bin/gitlab-mcp-server || true
+    - >
+      claude
+      -p "${AI_FLOW_INPUT:-'Summarize recent changes and suggest improvements'}"
+      --permission-mode acceptEdits
+      --allowedTools "Bash Read Edit Write mcp__gitlab"
+      --debug
+  # Claude Code va folosi ANTHROPIC_API_KEY din variabilele CI/CD
+```
+
+### Exemplu job AWS Bedrock (OIDC)
+
+**Cerințe preliminare:**
+
+* Amazon Bedrock activat cu acces la modelul(ele) Claude ales(e)
+* GitLab OIDC configurat în AWS cu un rol care are încredere în proiectul și ref-urile tale GitLab
+* Rol IAM cu permisiuni Bedrock (privilegiu minim recomandat)
+
+**Variabile CI/CD necesare:**
+
+* `AWS_ROLE_TO_ASSUME`: ARN-ul rolului IAM pentru acces Bedrock
+* `AWS_REGION`: Regiunea Bedrock (de exemplu, `us-west-2`)
+
+```yaml 
+claude-bedrock:
+  stage: ai
+  image: node:24-alpine3.21
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+  before_script:
+    - apk add --no-cache bash curl jq git python3 py3-pip
+    - pip install --no-cache-dir awscli
+    - curl -fsSL https://claude.ai/install.sh | bash
+    # Schimbă token-ul OIDC GitLab cu credențiale AWS
+    - export AWS_WEB_IDENTITY_TOKEN_FILE="${CI_JOB_JWT_FILE:-/tmp/oidc_token}"
+    - if [ -n "${CI_JOB_JWT_V2}" ]; then printf "%s" "$CI_JOB_JWT_V2" > "$AWS_WEB_IDENTITY_TOKEN_FILE"; fi
+    - >
+      aws sts assume-role-with-web-identity
+      --role-arn "$AWS_ROLE_TO_ASSUME"
+      --role-session-name "gitlab-claude-$(date +%s)"
+      --web-identity-token "file://$AWS_WEB_IDENTITY_TOKEN_FILE"
+      --duration-seconds 3600 > /tmp/aws_creds.json
+    - export AWS_ACCESS_KEY_ID="$(jq -r .Credentials.AccessKeyId /tmp/aws_creds.json)"
+    - export AWS_SECRET_ACCESS_KEY="$(jq -r .Credentials.SecretAccessKey /tmp/aws_creds.json)"
+    - export AWS_SESSION_TOKEN="$(jq -r .Credentials.SessionToken /tmp/aws_creds.json)"
+  script:
+    - /bin/gitlab-mcp-server || true
+    - >
+      claude
+      -p "${AI_FLOW_INPUT:-'Implement the requested changes and open an MR'}"
+      --permission-mode acceptEdits
+      --allowedTools "Bash Read Edit Write mcp__gitlab"
+      --debug
+  variables:
+    AWS_REGION: "us-west-2"
+```
+
+<Note>
+  ID-urile de model pentru Bedrock includ prefixe specifice regiunii (de exemplu, `us.anthropic.claude-sonnet-4-6`). Transmite modelul dorit prin configurarea jobului sau prompt dacă workflow-ul tău o suportă.
+</Note>
+
+### Exemplu job Google Vertex AI (Workload Identity Federation)
+
+**Cerințe preliminare:**
+
+* Vertex AI API activat în proiectul tău GCP
+* Workload Identity Federation configurat să aibă încredere în OIDC GitLab
+* Un cont de serviciu cu permisiuni Vertex AI
+
+**Variabile CI/CD necesare:**
+
+* `GCP_WORKLOAD_IDENTITY_PROVIDER`: Numele complet al resursei provider
+* `GCP_SERVICE_ACCOUNT`: Email-ul contului de serviciu
+* `CLOUD_ML_REGION`: Regiunea Vertex (de exemplu, `us-east5`)
+
+```yaml 
+claude-vertex:
+  stage: ai
+  image: gcr.io/google.com/cloudsdktool/google-cloud-cli:slim
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+  before_script:
+    - apt-get update && apt-get install -y git && apt-get clean
+    - curl -fsSL https://claude.ai/install.sh | bash
+    # Autentifică-te la Google Cloud prin WIF (fără chei descărcate)
+    - >
+      gcloud auth login --cred-file=<(cat <<EOF
+      {
+        "type": "external_account",
+        "audience": "${GCP_WORKLOAD_IDENTITY_PROVIDER}",
+        "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+        "service_account_impersonation_url": "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${GCP_SERVICE_ACCOUNT}:generateAccessToken",
+        "token_url": "https://sts.googleapis.com/v1/token"
+      }
+      EOF
+      )
+    - gcloud config set project "$(gcloud projects list --format='value(projectId)' --filter="name:${CI_PROJECT_NAMESPACE}" | head -n1)" || true
+  script:
+    - /bin/gitlab-mcp-server || true
+    - >
+      CLOUD_ML_REGION="${CLOUD_ML_REGION:-us-east5}"
+      claude
+      -p "${AI_FLOW_INPUT:-'Review and update code as requested'}"
+      --permission-mode acceptEdits
+      --allowedTools "Bash Read Edit Write mcp__gitlab"
+      --debug
+  variables:
+    CLOUD_ML_REGION: "us-east5"
+```
+
+<Note>
+  Cu Workload Identity Federation, nu trebuie să stochezi chei de cont de serviciu. Folosește condiții de trust specifice per repository și conturi de serviciu cu privilegiu minim.
+</Note>
+
+## Practici recomandate
+
+### Configurare CLAUDE.md
+
+Creează un fișier `CLAUDE.md` la rădăcina repository-ului pentru a defini standarde de cod, criterii de revizuire și reguli specifice proiectului. Claude citește acest fișier în timpul rulărilor și urmează convențiile tale când propune modificări.
+
+### Considerații de securitate
+
+**Nu face niciodată commit la chei API sau credențiale cloud în repository-ul tău**. Folosește întotdeauna variabilele CI/CD GitLab:
+
+* Adaugă `ANTHROPIC_API_KEY` ca variabilă mascată (și protejeaz-o dacă e necesar)
+* Folosește OIDC specific providerului unde e posibil (fără chei de lungă durată)
+* Limitează permisiunile jobului și egress-ul de rețea
+* Revizuiește MR-urile lui Claude ca pe cele ale oricărui alt contribuitor
+
+### Optimizarea performanței
+
+* Ține `CLAUDE.md` focusat și concis
+* Oferă descrieri clare de issue/MR pentru a reduce iterațiile
+* Configurează timeout-uri sensibile pentru joburi pentru a evita rulări care scapă de sub control
+* Cacheează instalările npm și de pachete pe runnere unde e posibil
+
+### Costuri CI
+
+Când folosești Claude Code cu GitLab CI/CD, fii conștient de costurile asociate:
+
+* **Timp runner GitLab**:
+  * Claude rulează pe runner-ele tale GitLab și consumă minute de calcul
+  * Consultă facturarea planului tău GitLab pentru detalii
+
+* **Costuri API**:
+  * Fiecare interacțiune Claude consumă token-uri bazat pe dimensiunea prompt-ului și răspunsului
+  * Consumul de token-uri variază în funcție de complexitatea sarcinii și dimensiunea codebase-ului
+  * Consultă [prețurile Anthropic](https://platform.claude.com/docs/en/about-claude/pricing) pentru detalii
+
+* **Sfaturi de optimizare a costurilor**:
+  * Folosește comenzi specifice `@claude` pentru a reduce rundele inutile
+  * Setează valori adecvate pentru `max_turns` și timeout-ul jobului
+  * Limitează concurența pentru a controla rulările paralele
+
+## Securitate și guvernanță
+
+* Fiecare job rulează într-un container izolat cu acces restricționat la rețea
+* Modificările lui Claude trec prin MR-uri deci reviewerii văd fiecare diff
+* Protecția de branch și regulile de aprobare se aplică codului generat de AI
+* Claude Code folosește permisiuni delimitate la workspace pentru a restricționa scrierile
+* Costurile rămân sub controlul tău deoarece aduci propriile credențiale de provider
+
+## Troubleshooting
+
+### Claude nu răspunde la comenzile @claude
+
+* Verifică dacă pipeline-ul tău se declanșează (manual, eveniment MR sau prin note event listener/webhook)
+* Asigură-te că variabilele CI/CD (`ANTHROPIC_API_KEY` sau setările providerului cloud) sunt prezente și nemascate
+* Verifică dacă comentariul conține `@claude` (nu `/claude`) și dacă trigger-ul de mențiune este configurat
+
+### Jobul nu poate scrie comentarii sau deschide MR-uri
+
+* Asigură-te că `CI_JOB_TOKEN` are permisiuni suficiente pentru proiect, sau folosește un Project Access Token cu scop `api`
+* Verifică dacă tool-ul `mcp__gitlab` este activat în `--allowedTools`
+* Confirmă că jobul rulează în contextul MR-ului sau are suficient context prin variabilele `AI_FLOW_*`
+
+### Erori de autentificare
+
+* **Pentru API-ul Claude**: Confirmă că `ANTHROPIC_API_KEY` este validă și neexpirată
+* **Pentru Bedrock/Vertex**: Verifică configurarea OIDC/WIF, impersonarea rolului și numele secretelor; confirmă disponibilitatea regiunii și modelului
+
+## Configurare avansată
+
+### Parametri și variabile frecvente
+
+Claude Code suportă aceste input-uri frecvent folosite:
+
+* `prompt` / `prompt_file`: Oferă instrucțiuni inline (`-p`) sau printr-un fișier
+* `max_turns`: Limitează numărul de iterații back-and-forth
+* `timeout_minutes`: Limitează timpul total de execuție
+* `ANTHROPIC_API_KEY`: Necesar pentru API-ul Claude (nefolosit pentru Bedrock/Vertex)
+* Mediu specific providerului: `AWS_REGION`, variabile project/region pentru Vertex
+
+<Note>
+  Flag-urile și parametrii exacti pot varia în funcție de versiunea `@anthropic-ai/claude-code`. Rulează `claude --help` în jobul tău pentru a vedea opțiunile suportate.
+</Note>
+
+### Personalizarea comportamentului lui Claude
+
+Poți ghida Claude în două moduri principale:
+
+1. **CLAUDE.md**: Definește standarde de cod, cerințe de securitate și convenții de proiect. Claude citește acest fișier în timpul rulărilor și urmează regulile tale.
+2. **Prompt-uri personalizate**: Transmite instrucțiuni specifice sarcinii prin `prompt`/`prompt_file` în job. Folosește prompt-uri diferite pentru joburi diferite (de exemplu, review, implementare, refactorizare).

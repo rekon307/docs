@@ -1,0 +1,259 @@
+---
+title: "Prezentare deployment enterprise"
+description: "Află cum Claude Code se poate integra cu diverse servicii terțe și infrastructură pentru a îndeplini cerințele de deployment enterprise."
+---
+
+Organizațiile pot face deployment Claude Code direct prin Anthropic sau printr-un furnizor cloud. Această pagină te ajută să alegi configurarea potrivită.
+
+## Compararea opțiunilor de deployment
+
+Pentru majoritatea organizațiilor, Claude for Teams sau Claude for Enterprise oferă cea mai bună experiență. Membrii echipei primesc acces atât la Claude Code, cât și la Claude pe web cu un singur abonament, facturare centralizată și fără setup de infrastructură necesar.
+
+**Claude for Teams** este self-service și include feature-uri de colaborare, tool-uri de administrare și gestionarea facturării. Cel mai bun pentru echipe mici care trebuie să pornească rapid.
+
+**Claude for Enterprise** adaugă SSO și capturare de domeniu, permisiuni bazate pe roluri, acces la API-ul de conformitate și setări managed policy pentru deployment-ul configurațiilor Claude Code la nivel de organizație. Cel mai bun pentru organizații mari cu cerințe de securitate și conformitate.
+
+Află mai multe despre [planurile Team](https://support.claude.com/en/articles/9266767-what-is-the-team-plan) și [planurile Enterprise](https://support.claude.com/en/articles/9797531-what-is-the-enterprise-plan).
+
+Dacă organizația ta are cerințe specifice de infrastructură, compară opțiunile de mai jos:
+
+<table>
+  <thead>
+    <tr>
+      <th>Feature</th>
+      <th>Claude for Teams/Enterprise</th>
+      <th>Anthropic Console</th>
+      <th>Amazon Bedrock</th>
+      <th>Google Vertex AI</th>
+      <th>Microsoft Foundry</th>
+    </tr>
+  </thead>
+
+  <tbody>
+    <tr>
+      <td>Cel mai bun pentru</td>
+      <td>Majoritatea organizațiilor (recomandat)</td>
+      <td>Developeri individuali</td>
+      <td>Deployment-uri native AWS</td>
+      <td>Deployment-uri native GCP</td>
+      <td>Deployment-uri native Azure</td>
+    </tr>
+
+    <tr>
+      <td>Facturare</td>
+      <td><strong>Teams:</strong> \$150/loc (Premium) cu PAYG disponibil<br /><strong>Enterprise:</strong> <a href="https://claude.com/contact-sales">Contactează vânzările</a></td>
+      <td>PAYG</td>
+      <td>PAYG prin AWS</td>
+      <td>PAYG prin GCP</td>
+      <td>PAYG prin Azure</td>
+    </tr>
+
+    <tr>
+      <td>Regiuni</td>
+      <td>[Țări](https://www.anthropic.com/supported-countries) suportate</td>
+      <td>[Țări](https://www.anthropic.com/supported-countries) suportate</td>
+      <td>Multiple [regiuni](https://docs.aws.amazon.com/bedrock/latest/userguide/models-regions.html) AWS</td>
+      <td>Multiple [regiuni](https://cloud.google.com/vertex-ai/generative-ai/docs/learn/locations) GCP</td>
+      <td>Multiple [regiuni](https://azure.microsoft.com/en-us/explore/global-infrastructure/products-by-region/) Azure</td>
+    </tr>
+
+    <tr>
+      <td>Prompt caching</td>
+      <td>Activat implicit</td>
+      <td>Activat implicit</td>
+      <td>Activat implicit</td>
+      <td>Activat implicit</td>
+      <td>Activat implicit</td>
+    </tr>
+
+    <tr>
+      <td>Autentificare</td>
+      <td>SSO Claude.ai sau email</td>
+      <td>Cheie API</td>
+      <td>Cheie API sau credențiale AWS</td>
+      <td>Credențiale GCP</td>
+      <td>Cheie API sau Microsoft Entra ID</td>
+    </tr>
+
+    <tr>
+      <td>Urmărirea costurilor</td>
+      <td>Dashboard utilizare</td>
+      <td>Dashboard utilizare</td>
+      <td>AWS Cost Explorer</td>
+      <td>GCP Billing</td>
+      <td>Azure Cost Management</td>
+    </tr>
+
+    <tr>
+      <td>Include Claude pe web</td>
+      <td>Da</td>
+      <td>Nu</td>
+      <td>Nu</td>
+      <td>Nu</td>
+      <td>Nu</td>
+    </tr>
+
+    <tr>
+      <td>Feature-uri enterprise</td>
+      <td>Gestionare echipă, SSO, monitorizare utilizare</td>
+      <td>Niciuna</td>
+      <td>Politici IAM, CloudTrail</td>
+      <td>Roluri IAM, Cloud Audit Logs</td>
+      <td>Politici RBAC, Azure Monitor</td>
+    </tr>
+  </tbody>
+</table>
+
+Selectează o opțiune de deployment pentru a vedea instrucțiunile de setup:
+
+* [Claude for Teams sau Enterprise](/docs/authentication#claude-for-teams-or-enterprise)
+* [Anthropic Console](/docs/authentication#claude-console-authentication)
+* [Amazon Bedrock](/docs/amazon-bedrock)
+* [Google Vertex AI](/docs/google-vertex-ai)
+* [Microsoft Foundry](/docs/microsoft-foundry)
+
+## Configurarea proxy-urilor și gateway-urilor
+
+Majoritatea organizațiilor pot folosi un furnizor cloud direct fără configurare suplimentară. Totuși, poate fi necesar să configurezi un proxy corporativ sau un LLM gateway dacă organizația ta are cerințe specifice de rețea sau de management. Acestea sunt configurări diferite care pot fi folosite împreună:
+
+* **Proxy corporativ**: Direcționează traficul printr-un proxy HTTP/HTTPS. Folosește-l dacă organizația ta cere ca tot traficul outbound să treacă printr-un server proxy pentru monitorizarea securității, conformitate sau aplicarea politicilor de rețea. Configurează cu variabilele de mediu `HTTPS_PROXY` sau `HTTP_PROXY`. Află mai multe în [Configurarea rețelei enterprise](/docs/network-config).
+* **LLM Gateway**: Un serviciu care stă între Claude Code și furnizorul cloud pentru a gestiona autentificarea și rutarea. Folosește-l dacă ai nevoie de urmărire centralizată a utilizării pe echipe, limitare personalizată a ratei sau bugete, sau gestionare centralizată a autentificării. Configurează cu variabilele de mediu `ANTHROPIC_BASE_URL`, `ANTHROPIC_BEDROCK_BASE_URL` sau `ANTHROPIC_VERTEX_BASE_URL`. Află mai multe în [Configurarea LLM gateway](/docs/llm-gateway).
+
+Următoarele exemple arată variabilele de mediu de setat în shell-ul tău sau profilul shell-ului (`.bashrc`, `.zshrc`). Vezi [Setări](/docs/settings) pentru alte metode de configurare.
+
+### Amazon Bedrock
+
+<Tabs>
+  <Tab title="Proxy corporativ">
+    Direcționează traficul Bedrock prin proxy-ul corporativ setând următoarele [variabile de mediu](/docs/settings#environment-variables):
+
+    ```bash 
+    # Enable Bedrock
+    export CLAUDE_CODE_USE_BEDROCK=1
+    export AWS_REGION=us-east-1
+
+    # Configure corporate proxy
+    export HTTPS_PROXY='https://proxy.example.com:8080'
+    ```
+  </Tab>
+
+  <Tab title="LLM Gateway">
+    Direcționează traficul Bedrock prin LLM gateway-ul tău setând următoarele [variabile de mediu](/docs/settings#environment-variables):
+
+    ```bash 
+    # Enable Bedrock
+    export CLAUDE_CODE_USE_BEDROCK=1
+
+    # Configure LLM gateway
+    export ANTHROPIC_BEDROCK_BASE_URL='https://your-llm-gateway.com/bedrock'
+    export CLAUDE_CODE_SKIP_BEDROCK_AUTH=1  # If gateway handles AWS auth
+    ```
+  </Tab>
+</Tabs>
+
+### Microsoft Foundry
+
+<Tabs>
+  <Tab title="Proxy corporativ">
+    Direcționează traficul Foundry prin proxy-ul corporativ setând următoarele [variabile de mediu](/docs/settings#environment-variables):
+
+    ```bash 
+    # Enable Microsoft Foundry
+    export CLAUDE_CODE_USE_FOUNDRY=1
+    export ANTHROPIC_FOUNDRY_RESOURCE=your-resource
+    export ANTHROPIC_FOUNDRY_API_KEY=your-api-key  # Or omit for Entra ID auth
+
+    # Configure corporate proxy
+    export HTTPS_PROXY='https://proxy.example.com:8080'
+    ```
+  </Tab>
+
+  <Tab title="LLM Gateway">
+    Direcționează traficul Foundry prin LLM gateway-ul tău setând următoarele [variabile de mediu](/docs/settings#environment-variables):
+
+    ```bash 
+    # Enable Microsoft Foundry
+    export CLAUDE_CODE_USE_FOUNDRY=1
+
+    # Configure LLM gateway
+    export ANTHROPIC_FOUNDRY_BASE_URL='https://your-llm-gateway.com'
+    export CLAUDE_CODE_SKIP_FOUNDRY_AUTH=1  # If gateway handles Azure auth
+    ```
+  </Tab>
+</Tabs>
+
+### Google Vertex AI
+
+<Tabs>
+  <Tab title="Proxy corporativ">
+    Direcționează traficul Vertex AI prin proxy-ul corporativ setând următoarele [variabile de mediu](/docs/settings#environment-variables):
+
+    ```bash 
+    # Enable Vertex
+    export CLAUDE_CODE_USE_VERTEX=1
+    export CLOUD_ML_REGION=us-east5
+    export ANTHROPIC_VERTEX_PROJECT_ID=your-project-id
+
+    # Configure corporate proxy
+    export HTTPS_PROXY='https://proxy.example.com:8080'
+    ```
+  </Tab>
+
+  <Tab title="LLM Gateway">
+    Direcționează traficul Vertex AI prin LLM gateway-ul tău setând următoarele [variabile de mediu](/docs/settings#environment-variables):
+
+    ```bash 
+    # Enable Vertex
+    export CLAUDE_CODE_USE_VERTEX=1
+
+    # Configure LLM gateway
+    export ANTHROPIC_VERTEX_BASE_URL='https://your-llm-gateway.com/vertex'
+    export CLAUDE_CODE_SKIP_VERTEX_AUTH=1  # If gateway handles GCP auth
+    ```
+  </Tab>
+</Tabs>
+
+<Tip>
+  Folosește `/status` în Claude Code pentru a verifica dacă configurația proxy-ului și gateway-ului este aplicată corect.
+</Tip>
+
+## Bune practici pentru organizații
+
+### Investește în documentație și memorie
+
+Recomandăm cu tărie să documentezi bine codebase-ul pentru ca Claude Code să-l înțeleagă. Organizațiile pot face deployment la fișiere CLAUDE.md pe mai multe niveluri:
+
+* **La nivel de organizație**: Deployment în directoare de sistem precum `/Library/Application Support/ClaudeCode/CLAUDE.md` (macOS) pentru standarde la nivel de companie
+* **La nivel de repository**: Creează fișiere `CLAUDE.md` în rădăcinile repository-urilor conținând arhitectura proiectului, comenzile de build și ghidurile de contribuție. Pune-le în source control pentru ca toți utilizatorii să beneficieze
+
+Află mai multe în [Memorie și fișiere CLAUDE.md](/docs/memory).
+
+### Simplifică deployment-ul
+
+Dacă ai un mediu de development personalizat, am observat că un mod de instalare Claude Code "cu un singur click" crește semnificativ adopția într-o organizație.
+
+### Începe cu utilizare ghidată
+
+Încurajează utilizatorii noi să încerce Claude Code pentru Q&A despre codebase, sau pe buguri mici sau solicitări de feature-uri. Cere-i lui Claude Code să facă un plan. Verifică sugestiile lui Claude și dă feedback dacă deviază. Cu timpul, pe măsură ce utilizatorii înțeleg mai bine această nouă paradigmă, vor fi mai eficienți în a lăsa Claude Code să ruleze mai agentic.
+
+### Fixează versiunile modelelor pentru furnizorii cloud
+
+Dacă faci deployment prin [Bedrock](/docs/amazon-bedrock), [Vertex AI](/docs/google-vertex-ai) sau [Foundry](/docs/microsoft-foundry), fixează versiuni specifice de model folosind `ANTHROPIC_DEFAULT_OPUS_MODEL`, `ANTHROPIC_DEFAULT_SONNET_MODEL` și `ANTHROPIC_DEFAULT_HAIKU_MODEL`. Fără fixare, aliasurile Claude Code se rezolvă la ultima versiune, ceea ce poate afecta utilizatorii când Anthropic lansează un model nou care nu este încă activat în contul tău. Vezi [Configurarea modelelor](/docs/model-config#pin-models-for-third-party-deployments) pentru detalii.
+
+### Configurează politici de securitate
+
+Echipele de securitate pot configura permisiuni managed pentru ce are și ce nu are voie să facă Claude Code, care nu pot fi suprascrise de configurarea locală. [Află mai multe](/docs/security).
+
+### Folosește MCP pentru integrări
+
+MCP este o modalitate excelentă de a oferi lui Claude Code mai multe informații, cum ar fi conectarea la sisteme de gestionare a ticket-urilor sau log-uri de erori. Recomandăm ca o echipă centrală să configureze serverele MCP și să pună o configurație `.mcp.json` în codebase pentru ca toți utilizatorii să beneficieze. [Află mai multe](/docs/mcp).
+
+La Anthropic, ne bazăm pe Claude Code pentru development în fiecare codebase Anthropic. Sperăm că îți place să folosești Claude Code la fel de mult ca și noi.
+
+## Pași următori
+
+Odată ce ai ales o opțiune de deployment și ai configurat accesul pentru echipa ta:
+
+1. **Lansează pentru echipă**: Distribuie instrucțiunile de instalare și cere membrilor echipei să [instaleze Claude Code](/docs/setup) și să se autentifice cu credențialele lor.
+2. **Setează configurația partajată**: Creează un [fișier CLAUDE.md](/docs/memory) în repository-urile tale pentru a ajuta Claude Code să înțeleagă codebase-ul și convențiile de cod.
+3. **Configurează permisiunile**: Revizuiește [setările de securitate](/docs/security) pentru a defini ce poate și ce nu poate face Claude Code în mediul tău.

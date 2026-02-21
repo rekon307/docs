@@ -1,0 +1,596 @@
+---
+title: "Bune practici pentru Claude Code"
+description: "Sfaturi și pattern-uri pentru a obține maximum din Claude Code, de la configurarea mediului până la scalarea pe sesiuni paralele."
+---
+
+Claude Code este un mediu agentic de programare. Spre deosebire de un chatbot care răspunde la întrebări și așteaptă, Claude Code poate citi fișierele tale, rula comenzi, face modificări și rezolva probleme autonom în timp ce tu privești, redirecționezi sau pleci complet.
+
+Acest lucru schimbă modul în care lucrezi. În loc să scrii codul tu și să îi ceri lui Claude să îl revizuiască, descrii ce vrei și Claude își dă seama cum să îl construiască. Claude explorează, planifică și implementează.
+
+Dar această autonomie vine totuși cu o curbă de învățare. Claude lucrează cu anumite constrângeri pe care trebuie să le înțelegi.
+
+Acest ghid acoperă pattern-uri care s-au dovedit eficiente în echipele interne ale Anthropic și pentru ingineri care folosesc Claude Code în diverse codebase-uri, limbaje și medii. Pentru cum funcționează bucla agentică în fundal, vezi [Cum funcționează Claude Code](/docs/how-claude-code-works).
+
+***
+
+Cele mai multe bune practici se bazează pe o constrângere: fereastra de context a lui Claude se umple repede, iar performanța se degradează pe măsură ce se umple.
+
+Fereastra de context a lui Claude conține întreaga conversație, inclusiv fiecare mesaj, fiecare fișier pe care Claude îl citește și fiecare output de comandă. Totuși, aceasta se poate umple repede. O singură sesiune de debugging sau explorare a codebase-ului poate genera și consuma zeci de mii de tokeni.
+
+Acest lucru contează deoarece performanța LLM-urilor se degradează pe măsură ce contextul se umple. Când fereastra de context se umple, Claude poate începe să „uite" instrucțiunile anterioare sau să facă mai multe greșeli. Fereastra de context este cea mai importantă resursă de gestionat. Urmărește utilizarea contextului continuu cu un [status line personalizat](/docs/statusline) și vezi [Reducerea utilizării de tokeni](/docs/costs#reduce-token-usage) pentru strategii de reducere a utilizării de tokeni.
+
+***
+
+## Oferă-i lui Claude o modalitate de a-și verifica munca
+
+<Tip>
+  Include teste, capturi de ecran sau output-uri așteptate ca Claude să se poată verifica singur. E cel mai important lucru pe care îl poți face.
+</Tip>
+
+Claude performează dramatic mai bine când își poate verifica propria muncă, de exemplu rulând teste, comparând capturi de ecran și validând output-uri.
+
+Fără criterii clare de succes, ar putea produce ceva care arată corect dar de fapt nu funcționează. Tu devii singura buclă de feedback, și fiecare greșeală necesită atenția ta.
+
+| Strategie                             | Înainte                                                 | După                                                                                                                                                                                                     |
+| ------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Oferă criterii de verificare**      | *„implement a function that validates email addresses"* | *„write a validateEmail function. example test cases: [user@example.com](mailto:user@example.com) is true, invalid is false, [user@.com](mailto:user@.com) is false. run the tests after implementing"* |
+| **Verifică modificările UI vizual**   | *„make the dashboard look better"*                      | *„\[paste screenshot] implement this design. take a screenshot of the result and compare it to the original. list differences and fix them"*                                                            |
+| **Adresează cauzele de bază, nu simptomele** | *„the build is failing"*                          | *„the build fails with this error: \[paste error]. fix it and verify the build succeeds. address the root cause, don't suppress the error"*                                                             |
+
+Modificările UI pot fi verificate folosind [extensia Claude in Chrome](/docs/chrome). Deschide tab-uri noi în browser, testează UI-ul și iterează până când codul funcționează.
+
+Verificarea ta poate fi și o suită de teste, un linter sau o comandă Bash care verifică output-ul. Investește în a face verificarea ta solidă.
+
+***
+
+## Explorează mai întâi, apoi planifică, apoi programează
+
+<Tip>
+  Separă cercetarea și planificarea de implementare pentru a evita rezolvarea problemei greșite.
+</Tip>
+
+Lăsându-l pe Claude să sară direct la programare poate produce cod care rezolvă problema greșită. Folosește [Plan Mode](/docs/common-workflows#use-plan-mode-for-safe-code-analysis) pentru a separa explorarea de execuție.
+
+Workflow-ul recomandat are patru faze:
+
+<Steps>
+  <Step title="Explorează">
+    Intră în Plan Mode. Claude citește fișiere și răspunde la întrebări fără a face modificări.
+
+    ```txt claude (Plan Mode)
+    read /src/auth and understand how we handle sessions and login.
+    also look at how we manage environment variables for secrets.
+    ```
+  </Step>
+
+  <Step title="Planifică">
+    Cere-i lui Claude să creeze un plan detaliat de implementare.
+
+    ```txt claude (Plan Mode)
+    I want to add Google OAuth. What files need to change?
+    What's the session flow? Create a plan.
+    ```
+
+    Apasă `Ctrl+G` pentru a deschide planul în editorul tău de text și a-l edita direct înainte ca Claude să continue.
+  </Step>
+
+  <Step title="Implementează">
+    Comută înapoi la Normal Mode și lasă-l pe Claude să programeze, verificând față de planul său.
+
+    ```txt claude (Normal Mode)
+    implement the OAuth flow from your plan. write tests for the
+    callback handler, run the test suite and fix any failures.
+    ```
+  </Step>
+
+  <Step title="Commit">
+    Cere-i lui Claude să facă commit cu un mesaj descriptiv și să creeze un PR.
+
+    ```txt claude (Normal Mode)
+    commit with a descriptive message and open a PR
+    ```
+  </Step>
+</Steps>
+
+<Callout>
+  Plan Mode este util, dar adaugă și overhead.
+
+  Pentru task-uri unde scopul este clar și fix-ul este mic (precum corectarea unei greșeli de tipar, adăugarea unei linii de log sau redenumirea unei variabile) cere-i lui Claude să o facă direct.
+
+  Planificarea este cea mai utilă când nu ești sigur de abordare, când modificarea afectează mai multe fișiere sau când nu ești familiarizat cu codul care se modifică. Dacă ai putea descrie diff-ul într-o singură propoziție, sari peste plan.
+</Callout>
+
+***
+
+## Oferă context specific în prompt-urile tale
+
+<Tip>
+  Cu cât instrucțiunile sunt mai precise, cu atât mai puține corecții vei avea nevoie.
+</Tip>
+
+Claude poate deduce intenția, dar nu îți poate citi gândurile. Referențiază fișiere specifice, menționează constrângeri și indică pattern-uri exemplu.
+
+| Strategie                                                                                        | Înainte                                              | După                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------------------------------------------------------------------------------------ | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Delimitează task-ul.** Specifică ce fișier, ce scenariu și preferințele de testare.            | *„add tests for foo.py"*                             | *„write a test for foo.py covering the edge case where the user is logged out. avoid mocks."*                                                                                                                                                                                                                                                                    |
+| **Indică sursele.** Direcționează Claude către sursa care poate răspunde la o întrebare.          | *„why does ExecutionFactory have such a weird api?"* | *„look through ExecutionFactory's git history and summarize how its api came to be"*                                                                                                                                                                                                                                                                             |
+| **Referențiază pattern-uri existente.** Indică-i lui Claude pattern-uri din codebase-ul tău.     | *„add a calendar widget"*                            | *„look at how existing widgets are implemented on the home page to understand the patterns. HotDogWidget.php is a good example. follow the pattern to implement a new calendar widget that lets the user select a month and paginate forwards/backwards to pick a year. build from scratch without libraries other than the ones already used in the codebase."* |
+| **Descrie simptomul.** Oferă simptomul, locația probabilă și ce înseamnă „rezolvat".             | *„fix the login bug"*                                | *„users report that login fails after session timeout. check the auth flow in src/auth/, especially token refresh. write a failing test that reproduces the issue, then fix it"*                                                                                                                                                                                 |
+
+Prompt-urile vagi pot fi utile când explorezi și îți permiți să corectezi cursul. Un prompt precum `"what would you improve in this file?"` poate scoate la iveală lucruri la care nu te-ai fi gândit să întrebi.
+
+### Oferă conținut bogat
+
+<Tip>
+  Folosește `@` pentru a referenția fișiere, lipește capturi de ecran/imagini sau transmite date prin pipe direct.
+</Tip>
+
+Poți oferi date bogate lui Claude în mai multe moduri:
+
+* **Referențiază fișiere cu `@`** în loc să descrii unde se află codul. Claude citește fișierul înainte de a răspunde.
+* **Lipește imagini direct**. Copy/paste sau drag and drop imagini în prompt.
+* **Oferă URL-uri** pentru documentație și referințe API. Folosește `/permissions` pentru a permite domeniile frecvent folosite.
+* **Transmite date prin pipe** rulând `cat error.log | claude` pentru a trimite conținutul fișierului direct.
+* **Lasă-l pe Claude să obțină ce are nevoie**. Spune-i lui Claude să-și ia contextul singur folosind comenzi Bash, tool-uri MCP sau citind fișiere.
+
+***
+
+## Configurează-ți mediul
+
+Câțiva pași de configurare fac Claude Code semnificativ mai eficient în toate sesiunile tale. Pentru o prezentare completă a feature-urilor de extensie și când să le folosești pe fiecare, vezi [Extinde Claude Code](/docs/features-overview).
+
+### Scrie un CLAUDE.md eficient
+
+<Tip>
+  Rulează `/init` pentru a genera un fișier CLAUDE.md de start bazat pe structura proiectului curent, apoi îmbunătățește în timp.
+</Tip>
+
+CLAUDE.md este un fișier special pe care Claude îl citește la începutul fiecărei conversații. Include comenzi Bash, stilul de cod și reguli de workflow. Acest lucru îi dă lui Claude context persistent **pe care nu îl poate deduce doar din cod**.
+
+Comanda `/init` analizează codebase-ul tău pentru a detecta sisteme de build, framework-uri de testare și pattern-uri de cod, oferindu-ți o bază solidă de îmbunătățit.
+
+Nu există un format obligatoriu pentru fișierele CLAUDE.md, dar menține-le scurte și lizibile. De exemplu:
+
+```markdown CLAUDE.md
+# Code style
+- Use ES modules (import/export) syntax, not CommonJS (require)
+- Destructure imports when possible (eg. import { foo } from 'bar')
+
+# Workflow
+- Be sure to typecheck when you're done making a series of code changes
+- Prefer running single tests, and not the whole test suite, for performance
+```
+
+CLAUDE.md se încarcă la fiecare sesiune, așa că include doar lucruri care se aplică în general. Pentru cunoștințe de domeniu sau workflow-uri relevante doar uneori, folosește [skill-uri](/docs/skills) în schimb. Claude le încarcă la cerere fără a umfla fiecare conversație.
+
+Menține-l concis. Pentru fiecare linie, întreabă-te: *„Eliminarea acesteia ar face Claude să facă greșeli?"* Dacă nu, elimin-o. Fișierele CLAUDE.md prea mari fac ca Claude să ignore instrucțiunile tale reale!
+
+| Include                                                | Exclude                                            |
+| ------------------------------------------------------ | -------------------------------------------------- |
+| Comenzi Bash pe care Claude nu le poate ghici           | Orice poate afla Claude citind codul               |
+| Reguli de stil de cod diferite de cele implicite        | Convenții standard de limbaj pe care Claude le știe deja |
+| Instrucțiuni de testare și test runner-e preferate      | Documentație API detaliată (pune link în schimb)   |
+| Eticheta repository-ului (denumirea branch-urilor, convenții PR) | Informații care se schimbă frecvent         |
+| Decizii arhitecturale specifice proiectului tău         | Explicații sau tutoriale lungi                      |
+| Particularități ale mediului de development (variabile de mediu necesare) | Descrieri fișier cu fișier ale codebase-ului |
+| Gotcha-uri comune sau comportamente neevidente          | Practici evidente precum „scrie cod curat"         |
+
+Dacă Claude continuă să facă ceva ce nu vrei în ciuda unei reguli împotriva acelui lucru, fișierul este probabil prea lung și regula se pierde. Dacă Claude îți pune întrebări la care se răspunde în CLAUDE.md, formularea ar putea fi ambiguă. Tratează CLAUDE.md ca pe cod: revizuiește-l când lucrurile merg prost, curăță-l regulat și testează modificările observând dacă comportamentul lui Claude se schimbă efectiv.
+
+Poți ajusta instrucțiunile adăugând accent (de ex. „IMPORTANT" sau „YOU MUST") pentru a îmbunătăți aderența. Pune CLAUDE.md în git ca echipa ta să poată contribui. Fișierul se acumulează în valoare în timp.
+
+Fișierele CLAUDE.md pot importa fișiere suplimentare folosind sintaxa `@path/to/import`:
+
+```markdown CLAUDE.md
+See @README.md for project overview and @package.json for available npm commands.
+
+# Additional Instructions
+- Git workflow: @docs/git-instructions.md
+- Personal overrides: @~/.claude/my-project-instructions.md
+```
+
+Poți plasa fișiere CLAUDE.md în mai multe locuri:
+
+* **Folderul home (`~/.claude/CLAUDE.md`)**: Se aplică la toate sesiunile Claude
+* **Rădăcina proiectului (`./CLAUDE.md`)**: Pune în git pentru a partaja cu echipa, sau numește-l `CLAUDE.local.md` și adaugă-l în `.gitignore`
+* **Directoare părinte**: Util pentru monorepo-uri unde atât `root/CLAUDE.md` cât și `root/foo/CLAUDE.md` sunt incluse automat
+* **Directoare copil**: Claude include fișierele CLAUDE.md copil la cerere când lucrează cu fișiere din acele directoare
+
+### Configurează permisiunile
+
+<Tip>
+  Folosește `/permissions` pentru a permite comenzile sigure sau `/sandbox` pentru izolare la nivel de SO. Acest lucru reduce întreruperile păstrându-te în control.
+</Tip>
+
+Implicit, Claude Code cere permisiune pentru acțiuni care ar putea modifica sistemul tău: scrieri de fișiere, comenzi Bash, tool-uri MCP etc. Acest lucru este sigur dar obositor. După a zecea aprobare nu mai revizuiezi cu adevărat, doar dai click. Există două modalități de a reduce aceste întreruperi:
+
+* **Liste de permisiuni**: Permite tool-uri specifice pe care știi că sunt sigure (precum `npm run lint` sau `git commit`)
+* **Sandboxing**: Activează izolarea la nivel de SO care restricționează accesul la sistemul de fișiere și rețea, permițând lui Claude să lucreze mai liber în limite definite
+
+Alternativ, folosește `--dangerously-skip-permissions` pentru a ocoli toate verificările de permisiuni pentru workflow-uri conținute precum repararea erorilor de lint sau generarea de boilerplate.
+
+<Warning>
+  Lăsarea lui Claude să ruleze comenzi arbitrare poate duce la pierdere de date, coruperea sistemului sau exfiltrarea datelor prin injecție de prompt. Folosește `--dangerously-skip-permissions` doar într-un sandbox fără acces la internet.
+</Warning>
+
+Citește mai multe despre [configurarea permisiunilor](/docs/settings) și [activarea sandboxing-ului](/docs/sandboxing#sandboxing).
+
+### Folosește tool-uri CLI
+
+<Tip>
+  Spune-i lui Claude Code să folosească tool-uri CLI precum `gh`, `aws`, `gcloud` și `sentry-cli` când interacționează cu servicii externe.
+</Tip>
+
+Tool-urile CLI sunt cel mai eficient mod de a interacționa cu servicii externe din punct de vedere al contextului. Dacă folosești GitHub, instalează CLI-ul `gh`. Claude știe cum să îl folosească pentru crearea de issue-uri, deschiderea de pull request-uri și citirea comentariilor. Fără `gh`, Claude poate folosi în continuare API-ul GitHub, dar cererile neautentificate ating adesea rate limits.
+
+Claude este eficient și la învățarea tool-urilor CLI pe care nu le cunoaște deja. Încearcă prompt-uri precum `Use 'foo-cli-tool --help' to learn about foo tool, then use it to solve A, B, C.`
+
+### Conectează servere MCP
+
+<Tip>
+  Rulează `claude mcp add` pentru a conecta tool-uri externe precum Notion, Figma sau baza ta de date.
+</Tip>
+
+Cu [servere MCP](/docs/mcp), poți cere lui Claude să implementeze feature-uri din issue trackere, să facă query-uri la baze de date, să analizeze date de monitorizare, să integreze design-uri din Figma și să automatizeze workflow-uri.
+
+### Configurează hooks
+
+<Tip>
+  Folosește hooks pentru acțiuni care trebuie să se întâmple de fiecare dată cu zero excepții.
+</Tip>
+
+[Hooks](/docs/hooks-guide) rulează scripturi automat în puncte specifice ale workflow-ului lui Claude. Spre deosebire de instrucțiunile din CLAUDE.md care sunt consultative, hooks sunt deterministe și garantează că acțiunea se întâmplă.
+
+Claude poate scrie hooks pentru tine. Încearcă prompt-uri precum *„Write a hook that runs eslint after every file edit"* sau *„Write a hook that blocks writes to the migrations folder."* Rulează `/hooks` pentru configurare interactivă, sau editează `.claude/settings.json` direct.
+
+### Creează skill-uri
+
+<Tip>
+  Creează fișiere `SKILL.md` în `.claude/skills/` pentru a-i da lui Claude cunoștințe de domeniu și workflow-uri reutilizabile.
+</Tip>
+
+[Skill-urile](/docs/skills) extind cunoștințele lui Claude cu informații specifice proiectului, echipei sau domeniului tău. Claude le aplică automat când sunt relevante, sau le poți invoca direct cu `/skill-name`.
+
+Creează un skill adăugând un director cu un `SKILL.md` în `.claude/skills/`:
+
+```markdown .claude/skills/api-conventions/SKILL.md
+---
+name: api-conventions
+description: REST API design conventions for our services
+---
+# API Conventions
+- Use kebab-case for URL paths
+- Use camelCase for JSON properties
+- Always include pagination for list endpoints
+- Version APIs in the URL path (/v1/, /v2/)
+```
+
+Skill-urile pot defini și workflow-uri repetabile pe care le invoci direct:
+
+```markdown .claude/skills/fix-issue/SKILL.md
+---
+name: fix-issue
+description: Fix a GitHub issue
+disable-model-invocation: true
+---
+Analyze and fix the GitHub issue: $ARGUMENTS.
+
+1. Use `gh issue view` to get the issue details
+2. Understand the problem described in the issue
+3. Search the codebase for relevant files
+4. Implement the necessary changes to fix the issue
+5. Write and run tests to verify the fix
+6. Ensure code passes linting and type checking
+7. Create a descriptive commit message
+8. Push and create a PR
+```
+
+Rulează `/fix-issue 1234` pentru a-l invoca. Folosește `disable-model-invocation: true` pentru workflow-uri cu efecte secundare pe care vrei să le declanșezi manual.
+
+### Creează subagents personalizați
+
+<Tip>
+  Definește asistenți specializați în `.claude/agents/` cărora Claude le poate delega task-uri izolate.
+</Tip>
+
+[Subagents](/docs/sub-agents) rulează în propriul context cu propriul set de tool-uri permise. Sunt utili pentru task-uri care citesc multe fișiere sau necesită focus specializat fără a aglomera conversația ta principală.
+
+```markdown .claude/agents/security-reviewer.md
+---
+name: security-reviewer
+description: Reviews code for security vulnerabilities
+tools: Read, Grep, Glob, Bash
+model: opus
+---
+You are a senior security engineer. Review code for:
+- Injection vulnerabilities (SQL, XSS, command injection)
+- Authentication and authorization flaws
+- Secrets or credentials in code
+- Insecure data handling
+
+Provide specific line references and suggested fixes.
+```
+
+Spune-i lui Claude să folosească subagents explicit: *„Use a subagent to review this code for security issues."*
+
+### Instalează plugins
+
+<Tip>
+  Rulează `/plugin` pentru a naviga marketplace-ul. Plugins adaugă skill-uri, tool-uri și integrări fără configurare.
+</Tip>
+
+[Plugins](/docs/plugins) grupează skill-uri, hooks, subagents și servere MCP într-o singură unitate instalabilă din comunitate și Anthropic. Dacă lucrezi cu un limbaj tipizat, instalează un [plugin de inteligență de cod](/docs/discover-plugins#code-intelligence) pentru a-i da lui Claude navigare precisă pe simboluri și detecție automată a erorilor după editări.
+
+Pentru îndrumări în alegerea între skill-uri, subagents, hooks și MCP, vezi [Extinde Claude Code](/docs/features-overview#match-features-to-your-goal).
+
+***
+
+## Comunică eficient
+
+Modul în care comunici cu Claude Code influențează semnificativ calitatea rezultatelor.
+
+### Pune întrebări despre codebase
+
+<Tip>
+  Pune-i lui Claude întrebări pe care le-ai pune unui inginer senior.
+</Tip>
+
+Când faci onboarding pe un codebase nou, folosește Claude Code pentru învățare și explorare. Poți pune lui Claude același tip de întrebări pe care le-ai pune altui inginer:
+
+* Cum funcționează logging-ul?
+* Cum fac un endpoint API nou?
+* Ce face `async move { ... }` pe linia 134 din `foo.rs`?
+* Ce cazuri limită gestionează `CustomerOnboardingFlowImpl`?
+* De ce apelează acest cod `foo()` în loc de `bar()` pe linia 333?
+
+Folosirea Claude Code în acest mod este un workflow eficient de onboarding, reducând timpul de integrare și sarcina pe ceilalți ingineri. Nu este necesară o formulare specială: pune întrebări direct.
+
+### Lasă-l pe Claude să te intervieveze
+
+<Tip>
+  Pentru feature-uri mai mari, lasă-l pe Claude să te intervieveze mai întâi. Începe cu un prompt minimal și cere-i lui Claude să te intervieveze folosind tool-ul `AskUserQuestion`.
+</Tip>
+
+Claude întreabă despre lucruri la care s-ar putea să nu te fi gândit încă, inclusiv implementare tehnică, UI/UX, cazuri limită și compromisuri.
+
+```
+I want to build [brief description]. Interview me in detail using the AskUserQuestion tool.
+
+Ask about technical implementation, UI/UX, edge cases, concerns, and tradeoffs. Don't ask obvious questions, dig into the hard parts I might not have considered.
+
+Keep interviewing until we've covered everything, then write a complete spec to SPEC.md.
+```
+
+Odată ce specificația este completă, pornește o sesiune proaspătă pentru a o executa. Sesiunea nouă are context curat focalizat complet pe implementare, iar tu ai o specificație scrisă pe care o poți consulta oricând.
+
+***
+
+## Gestionează-ți sesiunea
+
+Conversațiile sunt persistente și reversibile. Profită de asta!
+
+### Corectează cursul devreme și des
+
+<Tip>
+  Corectează Claude de îndată ce observi că se abate de la traseu.
+</Tip>
+
+Cele mai bune rezultate vin din bucle de feedback strânse. Deși Claude rezolvă ocazional probleme perfect din prima încercare, corectarea rapidă produce în general soluții mai bune mai repede.
+
+* **`Esc`**: Oprește Claude la mijlocul acțiunii cu tasta `Esc`. Contextul se păstrează, așa că poți redirecționa.
+* **`Esc + Esc` sau `/rewind`**: Apasă `Esc` de două ori sau rulează `/rewind` pentru a deschide meniul de revenire și a restaura starea anterioară a conversației și codului, sau a sumariza de la un mesaj selectat.
+* **`"Undo that"`**: Claude își anulează propriile modificări.
+* **`/clear`**: Resetează contextul între task-uri fără legătură. Sesiunile lungi cu context irelevant pot reduce performanța.
+
+Dacă ai corectat Claude de mai mult de două ori pentru aceeași problemă într-o sesiune, contextul este aglomerat cu abordări eșuate. Rulează `/clear` și începe din nou cu un prompt mai specific care încorporează ce ai învățat. O sesiune curată cu un prompt mai bun depășește aproape întotdeauna o sesiune lungă cu corecții acumulate.
+
+### Gestionează contextul agresiv
+
+<Tip>
+  Rulează `/clear` între task-uri fără legătură pentru a reseta contextul.
+</Tip>
+
+Claude Code compactează automat istoricul conversației când te apropii de limitele de context, ceea ce păstrează codul important și deciziile în timp ce eliberează spațiu.
+
+În timpul sesiunilor lungi, fereastra de context a lui Claude se poate umple cu conversații irelevante, conținut de fișiere și comenzi. Acest lucru poate reduce performanța și uneori distrage Claude.
+
+* Folosește `/clear` frecvent între task-uri pentru a reseta complet fereastra de context
+* Când se declanșează compactarea automată, Claude sumarizează ce contează cel mai mult, inclusiv pattern-uri de cod, stări ale fișierelor și decizii cheie
+* Pentru mai mult control, rulează `/compact <instructions>`, precum `/compact Focus on the API changes`
+* Pentru a compacta doar o parte a conversației, folosește `Esc + Esc` sau `/rewind`, selectează un checkpoint de mesaj și alege **Summarize from here**. Aceasta condensează mesajele de la acel punct mai departe păstrând contextul anterior intact.
+* Personalizează comportamentul de compactare în CLAUDE.md cu instrucțiuni precum `"When compacting, always preserve the full list of modified files and any test commands"` pentru a te asigura că contextul critic supraviețuiește sumarizării
+
+### Folosește subagents pentru investigare
+
+<Tip>
+  Delegă cercetarea cu `"use subagents to investigate X"`. Explorează într-un context separat, menținând conversația principală curată pentru implementare.
+</Tip>
+
+Deoarece contextul este constrângerea ta fundamentală, subagents sunt unele dintre cele mai puternice tool-uri disponibile. Când Claude cercetează un codebase citește multe fișiere, toate consumând din contextul tău. Subagents rulează în ferestre de context separate și raportează sumare:
+
+```
+Use subagents to investigate how our authentication system handles token
+refresh, and whether we have any existing OAuth utilities I should reuse.
+```
+
+Subagentul explorează codebase-ul, citește fișierele relevante și raportează cu descoperiri, totul fără a aglomera conversația ta principală.
+
+Poți folosi subagents și pentru verificare după ce Claude implementează ceva:
+
+```
+use a subagent to review this code for edge cases
+```
+
+### Revenire cu checkpoints
+
+<Tip>
+  Fiecare acțiune pe care Claude o face creează un checkpoint. Poți restaura conversația, codul sau ambele la orice checkpoint anterior.
+</Tip>
+
+Claude face automat checkpoint înainte de modificări. Apasă dublu pe `Escape` sau rulează `/rewind` pentru a deschide meniul de revenire. Poți restaura doar conversația, doar codul, ambele sau sumariza de la un mesaj selectat. Vezi [Checkpointing](/docs/checkpointing) pentru detalii.
+
+În loc să planifici cu grijă fiecare mișcare, poți cere-i lui Claude să încerce ceva riscant. Dacă nu funcționează, revino și încearcă o altă abordare. Checkpoint-urile persistă între sesiuni, așa că poți închide terminalul și tot să revii mai târziu.
+
+<Warning>
+  Checkpoint-urile urmăresc doar modificările făcute *de Claude*, nu de procesele externe. Aceasta nu este un înlocuitor pentru git.
+</Warning>
+
+### Reia conversații
+
+<Tip>
+  Rulează `claude --continue` pentru a continua de unde ai rămas, sau `--resume` pentru a alege din sesiunile recente.
+</Tip>
+
+Claude Code salvează conversațiile local. Când un task se întinde pe mai multe sesiuni (începi un feature, ești întrerupt, revii a doua zi) nu trebuie să reexplici contextul:
+
+```bash 
+claude --continue    # Reia cea mai recentă conversație
+claude --resume      # Selectează din conversațiile recente
+```
+
+Folosește `/rename` pentru a da sesiunilor nume descriptive (`"oauth-migration"`, `"debugging-memory-leak"`) ca să le poți găsi mai târziu. Tratează sesiunile ca pe branch-uri. Workstream-uri diferite pot avea contexte separate, persistente.
+
+***
+
+## Automatizează și scalează
+
+Odată ce ești eficient cu un singur Claude, multiplică-ți output-ul cu sesiuni paralele, modul headless și pattern-uri de fan-out.
+
+Tot ce a fost acoperit până acum presupune un om, o instanță Claude și o conversație. Dar Claude Code scalează orizontal. Tehnicile din această secțiune arată cum poți face mai mult.
+
+### Rulează modul headless
+
+<Tip>
+  Folosește `claude -p "prompt"` în CI, hooks pre-commit sau scripturi. Adaugă `--output-format stream-json` pentru output JSON streaming.
+</Tip>
+
+Cu `claude -p "your prompt"`, poți rula Claude headless, fără o sesiune interactivă. Modul headless este cum integrezi Claude în pipeline-uri CI, hooks pre-commit sau orice workflow automatizat. Formatele de output (text simplu, JSON, JSON streaming) îți permit să parsezi rezultatele programatic.
+
+```bash 
+# Query-uri unice
+claude -p "Explain what this project does"
+
+# Output structurat pentru scripturi
+claude -p "List all API endpoints" --output-format json
+
+# Streaming pentru procesare în timp real
+claude -p "Analyze this log file" --output-format stream-json
+```
+
+### Rulează mai multe sesiuni Claude
+
+<Tip>
+  Rulează mai multe sesiuni Claude în paralel pentru a accelera development-ul, rula experimente izolate sau porni workflow-uri complexe.
+</Tip>
+
+Există trei modalități principale de a rula sesiuni paralele:
+
+* [Aplicația desktop Claude Code](/docs/desktop#work-in-parallel-with-sessions): Gestionează vizual mai multe sesiuni locale. Fiecare sesiune primește propriul worktree izolat.
+* [Claude Code pe web](/docs/claude-code-on-the-web): Rulează pe infrastructura cloud securizată a Anthropic în VM-uri izolate.
+* [Agent teams](/docs/agent-teams): Coordonare automată a mai multor sesiuni cu task-uri partajate, mesagerie și un team lead.
+
+Dincolo de paralelizarea muncii, mai multe sesiuni permit workflow-uri focalizate pe calitate. Un context proaspăt îmbunătățește code review-ul deoarece Claude nu va fi influențat de codul pe care tocmai l-a scris.
+
+De exemplu, folosește un pattern Writer/Reviewer:
+
+| Sesiunea A (Writer)                                                     | Sesiunea B (Reviewer)                                                                                                                                                    |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Implement a rate limiter for our API endpoints`                        |                                                                                                                                                                          |
+|                                                                         | `Review the rate limiter implementation in @src/middleware/rateLimiter.ts. Look for edge cases, race conditions, and consistency with our existing middleware patterns.` |
+| `Here's the review feedback: [Session B output]. Address these issues.` |                                                                                                                                                                          |
+
+Poți face ceva similar cu testele: un Claude scrie testele, apoi altul scrie codul pentru a le trece.
+
+### Fan out pe fișiere
+
+<Tip>
+  Iterează prin task-uri apelând `claude -p` pentru fiecare. Folosește `--allowedTools` pentru a delimita permisiunile pentru operațiuni batch.
+</Tip>
+
+Pentru migrări sau analize mari, poți distribui munca pe mai multe invocări paralele Claude:
+
+<Steps>
+  <Step title="Generează o listă de task-uri">
+    Claude listează toate fișierele care trebuie migrate (de ex. `list all 2,000 Python files that need migrating`)
+  </Step>
+
+  <Step title="Scrie un script care iterează prin listă">
+    ```bash 
+    for file in $(cat files.txt); do
+      claude -p "Migrate $file from React to Vue. Return OK or FAIL." \
+        --allowedTools "Edit,Bash(git commit *)"
+    done
+    ```
+  </Step>
+
+  <Step title="Testează pe câteva fișiere, apoi rulează la scară">
+    Ajustează-ți prompt-ul pe baza a ce merge prost cu primele 2-3 fișiere, apoi rulează pe setul complet. Flag-ul `--allowedTools` restricționează ce poate face Claude, ceea ce contează când rulezi nesupravegheat.
+  </Step>
+</Steps>
+
+Poți integra Claude și în pipeline-uri de date/procesare existente:
+
+```bash 
+claude -p "<your prompt>" --output-format json | your_command
+```
+
+Folosește `--verbose` pentru debugging în timpul development-ului și dezactivează-l în producție.
+
+### Mod autonom sigur
+
+Folosește `claude --dangerously-skip-permissions` pentru a ocoli toate verificările de permisiuni și a-l lăsa pe Claude să lucreze neîntrerupt. Funcționează bine pentru workflow-uri precum repararea erorilor de lint sau generarea de cod boilerplate.
+
+<Warning>
+  Lăsarea lui Claude să ruleze comenzi arbitrare este riscantă și poate duce la pierdere de date, coruperea sistemului sau exfiltrarea datelor (de ex. prin atacuri de injecție de prompt). Pentru a minimiza aceste riscuri, folosește `--dangerously-skip-permissions` într-un container fără acces la internet.
+
+  Cu sandboxing-ul activat (`/sandbox`), obții autonomie similară cu securitate mai bună. Sandbox-ul definește limite din start în loc să ocolească toate verificările.
+</Warning>
+
+***
+
+## Evită pattern-urile comune de eșec
+
+Acestea sunt greșeli comune. Recunoașterea lor devreme economisește timp:
+
+* **Sesiunea cu de toate.** Începi cu un task, apoi îl întrebi pe Claude ceva fără legătură, apoi revii la primul task. Contextul este plin de informații irelevante.
+  > **Rezolvare**: `/clear` între task-uri fără legătură.
+* **Corectare după corectare.** Claude face ceva greșit, corectezi, tot e greșit, corectezi din nou. Contextul este poluat cu abordări eșuate.
+  > **Rezolvare**: După două corecții eșuate, `/clear` și scrie un prompt inițial mai bun încorporând ce ai învățat.
+* **CLAUDE.md supraspecificat.** Dacă CLAUDE.md-ul tău este prea lung, Claude ignoră jumătate din el pentru că regulile importante se pierd în zgomot.
+  > **Rezolvare**: Curăță fără milă. Dacă Claude face deja ceva corect fără instrucțiunea respectivă, șterge-o sau convertește-o într-un hook.
+* **Decalajul de încredere-apoi-verificare.** Claude produce o implementare plauzibilă care nu gestionează cazurile limită.
+  > **Rezolvare**: Oferă mereu verificare (teste, scripturi, capturi de ecran). Dacă nu poți verifica, nu livra.
+* **Explorarea infinită.** Îi ceri lui Claude să „investigeze" ceva fără a delimita. Claude citește sute de fișiere, umplând contextul.
+  > **Rezolvare**: Delimitează investigațiile strâns sau folosește subagents ca explorarea să nu consume contextul tău principal.
+
+***
+
+## Dezvoltă-ți intuiția
+
+Pattern-urile din acest ghid nu sunt bătute în cuie. Sunt puncte de plecare care funcționează bine în general, dar s-ar putea să nu fie optime pentru fiecare situație.
+
+Uneori *ar trebui* să lași contextul să se acumuleze pentru că ești adânc într-o problemă complexă și istoricul este valoros. Uneori ar trebui să sari peste planificare și să lași Claude să-și dea seama pentru că task-ul este exploratoriu. Uneori un prompt vag este exact potrivit pentru că vrei să vezi cum interpretează Claude problema înainte de a o constrânge.
+
+Fii atent la ce funcționează. Când Claude produce output excelent, observă ce ai făcut: structura prompt-ului, contextul oferit, modul în care erai. Când Claude se chinuie, întreabă de ce. Contextul era prea zgomotos? Prompt-ul prea vag? Task-ul prea mare pentru o singură trecere?
+
+Cu timpul, vei dezvolta o intuiție pe care niciun ghid nu o poate captura. Vei ști când să fii specific și când să fii deschis, când să planifici și când să explorezi, când să ștergi contextul și când să-l lași să se acumuleze.
+
+## Resurse conexe
+
+<CardGroup cols={2}>
+  <Card title="Cum funcționează Claude Code" icon="gear" href="/en/how-claude-code-works">
+    Înțelege bucla agentică, tool-urile și gestionarea contextului
+  </Card>
+
+  <Card title="Extinde Claude Code" icon="puzzle-piece" href="/en/features-overview">
+    Alege între skill-uri, hooks, MCP, subagents și plugins
+  </Card>
+
+  <Card title="Workflow-uri comune" icon="list-check" href="/en/common-workflows">
+    Rețete pas cu pas pentru debugging, testare, PR-uri și altele
+  </Card>
+
+  <Card title="CLAUDE.md" icon="file-lines" href="/en/memory">
+    Stochează convențiile proiectului și contextul persistent
+  </Card>
+</CardGroup>

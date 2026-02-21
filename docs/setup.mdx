@@ -1,0 +1,358 @@
+---
+title: "Configurarea Claude Code"
+description: "Instalează, autentifică-te și începe să folosești Claude Code pe mașina ta de development."
+---
+
+## Cerințe de sistem
+
+* **Sistem de operare**:
+  * macOS 13.0+
+  * Windows 10 1809+ sau Windows Server 2019+ ([vezi notele de configurare](#platform-specific-setup))
+  * Ubuntu 20.04+
+  * Debian 10+
+  * Alpine Linux 3.19+ ([dependențe suplimentare necesare](#platform-specific-setup))
+* **Hardware**: 4 GB+ RAM
+* **Rețea**: Conexiune la internet necesară (vezi [configurarea rețelei](/docs/network-config#network-access-requirements))
+* **Shell**: Funcționează cel mai bine în Bash sau Zsh
+* **Locație**: [Țări suportate de Anthropic](https://www.anthropic.com/supported-countries)
+
+### Dependențe suplimentare
+
+* **ripgrep**: De obicei inclus cu Claude Code. Dacă căutarea eșuează, vezi [troubleshooting căutare](/docs/troubleshooting#search-and-discovery-issues).
+* **[Node.js 18+](https://nodejs.org/en/download)**: Necesar doar pentru [instalarea npm depreciată](#npm-installation-deprecated)
+
+## Instalare
+
+Pentru a instala Claude Code, folosește una din următoarele metode:
+
+<Tabs>
+  <Tab title="Native Install (Recommended)">
+    **macOS, Linux, WSL:**
+
+    ```bash 
+    curl -fsSL https://claude.ai/install.sh | bash
+    ```
+
+    **Windows PowerShell:**
+
+    ```powershell 
+    irm https://claude.ai/install.ps1 | iex
+    ```
+
+    **Windows CMD:**
+
+    ```batch 
+    curl -fsSL https://claude.ai/install.cmd -o install.cmd && install.cmd && del install.cmd
+    ```
+
+    <Info>
+      Instalările native se actualizează automat în fundal pentru a te menține pe ultima versiune.
+    </Info>
+  </Tab>
+
+  <Tab title="Homebrew">
+    ```sh 
+    brew install --cask claude-code
+    ```
+
+    <Info>
+      Instalările prin Homebrew nu se actualizează automat. Rulează `brew upgrade claude-code` periodic pentru a obține cele mai noi feature-uri și fix-uri de securitate.
+    </Info>
+  </Tab>
+
+  <Tab title="WinGet">
+    ```powershell 
+    winget install Anthropic.ClaudeCode
+    ```
+
+    <Info>
+      Instalările prin WinGet nu se actualizează automat. Rulează `winget upgrade Anthropic.ClaudeCode` periodic pentru a obține cele mai noi feature-uri și fix-uri de securitate.
+    </Info>
+  </Tab>
+</Tabs>
+
+După instalare, navighează la proiectul tău și pornește Claude Code:
+
+```bash 
+cd your-awesome-project
+claude
+```
+
+Dacă întâmpini probleme în timpul instalării, consultă [ghidul de troubleshooting](/docs/troubleshooting).
+
+<Tip>
+  Rulează `claude doctor` după instalare pentru a verifica tipul și versiunea instalării tale.
+</Tip>
+
+### Configurare specifică platformei
+
+**Windows**: Rulează Claude Code nativ (necesită [Git Bash](https://git-scm.com/downloads/win)) sau în WSL. Atât WSL 1 cât și WSL 2 sunt suportate, dar WSL 1 are suport limitat și nu suportă feature-uri precum sandboxing-ul tool-ului Bash.
+
+**Alpine Linux și alte distribuții bazate pe musl/uClibc**:
+
+Installer-ul nativ pe Alpine și alte distribuții bazate pe musl/uClibc necesită `libgcc`, `libstdc++` și `ripgrep`. Instalează-le folosind managerul de pachete al distribuției tale, apoi setează `USE_BUILTIN_RIPGREP=0`.
+
+Pe Alpine:
+
+```bash 
+apk add libgcc libstdc++ ripgrep
+```
+
+### Autentificare
+
+#### Pentru persoane fizice
+
+1. **Planul Claude Pro sau Max** (recomandat): Alege [planul Pro sau Max](https://claude.ai/pricing) al Claude pentru acces unificat care include atât Claude Code cât și Claude pe web. Gestionează-ți contul într-un singur loc și autentifică-te cu contul tău Claude.ai.
+2. **Claude Console**: Conectează-te prin [Claude Console](https://console.anthropic.com) și finalizează procesul OAuth. Necesită facturare activă în Anthropic Console. Un workspace „Claude Code" este creat automat pentru urmărirea utilizării și gestionarea costurilor. Nu poți crea chei API pentru workspace-ul Claude Code; este dedicat exclusiv utilizării Claude Code.
+
+#### Pentru echipe și organizații
+
+1. **Claude for Teams sau Enterprise** (recomandat): Alege [Claude for Teams](https://claude.com/pricing#team-&-enterprise) sau [Claude for Enterprise](https://anthropic.com/contact-sales) pentru facturare centralizată, gestionarea echipei și acces atât la Claude Code cât și la Claude pe web. Membrii echipei se autentifică cu conturile lor Claude.ai.
+2. **Claude Console cu facturare de echipă**: Configurează o organizație [Claude Console](https://console.anthropic.com) partajată cu facturare de echipă. Invită membri ai echipei și atribuie roluri pentru urmărirea utilizării.
+3. **Provideri cloud**: Configurează Claude Code pentru a folosi [Amazon Bedrock, Google Vertex AI sau Microsoft Foundry](/docs/third-party-integrations) pentru deployment-uri cu infrastructura ta cloud existentă.
+
+### Instalarea unei versiuni specifice
+
+Installer-ul nativ acceptă fie un număr specific de versiune, fie un canal de release (`latest` sau `stable`). Canalul pe care îl alegi la instalare devine implicit pentru actualizările automate. Vezi [Configurarea canalului de release](#configure-release-channel) pentru mai multe informații.
+
+Pentru a instala versiunea cea mai recentă (implicit):
+
+<Tabs>
+  <Tab title="macOS, Linux, WSL">
+    ```bash 
+    curl -fsSL https://claude.ai/install.sh | bash
+    ```
+  </Tab>
+
+  <Tab title="Windows PowerShell">
+    ```powershell 
+    irm https://claude.ai/install.ps1 | iex
+    ```
+  </Tab>
+
+  <Tab title="Windows CMD">
+    ```batch 
+    curl -fsSL https://claude.ai/install.cmd -o install.cmd && install.cmd && del install.cmd
+    ```
+  </Tab>
+</Tabs>
+
+Pentru a instala versiunea stabilă:
+
+<Tabs>
+  <Tab title="macOS, Linux, WSL">
+    ```bash 
+    curl -fsSL https://claude.ai/install.sh | bash -s stable
+    ```
+  </Tab>
+
+  <Tab title="Windows PowerShell">
+    ```powershell 
+    & ([scriptblock]::Create((irm https://claude.ai/install.ps1))) stable
+    ```
+  </Tab>
+
+  <Tab title="Windows CMD">
+    ```batch 
+    curl -fsSL https://claude.ai/install.cmd -o install.cmd && install.cmd stable && del install.cmd
+    ```
+  </Tab>
+</Tabs>
+
+Pentru a instala un număr specific de versiune:
+
+<Tabs>
+  <Tab title="macOS, Linux, WSL">
+    ```bash 
+    curl -fsSL https://claude.ai/install.sh | bash -s 1.0.58
+    ```
+  </Tab>
+
+  <Tab title="Windows PowerShell">
+    ```powershell 
+    & ([scriptblock]::Create((irm https://claude.ai/install.ps1))) 1.0.58
+    ```
+  </Tab>
+
+  <Tab title="Windows CMD">
+    ```batch 
+    curl -fsSL https://claude.ai/install.cmd -o install.cmd && install.cmd 1.0.58 && del install.cmd
+    ```
+  </Tab>
+</Tabs>
+
+### Integritatea binarelor și semnarea codului
+
+* Checksum-urile SHA256 pentru toate platformele sunt publicate în manifestele de release, aflate în prezent la `https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/{VERSION}/manifest.json` (exemplu: înlocuiește `{VERSION}` cu `2.0.30`)
+* Binarele semnate sunt distribuite pentru următoarele platforme:
+  * macOS: Semnate de „Anthropic PBC" și notarizate de Apple
+  * Windows: Semnate de „Anthropic, PBC"
+
+## Instalare NPM (depreciată)
+
+Instalarea prin NPM este depreciată. Folosește metoda de [instalare nativă](#installation) când este posibil. Pentru a migra o instalare npm existentă la nativă, rulează `claude install`.
+
+**Instalare npm globală**
+
+```sh 
+npm install -g @anthropic-ai/claude-code
+```
+
+<Warning>
+  NU folosi `sudo npm install -g` deoarece poate duce la probleme de permisiuni și riscuri de securitate.
+  Dacă întâmpini erori de permisiuni, vezi [troubleshooting erori de permisiuni](/docs/troubleshooting#command-not-found-claude-or-permission-errors) pentru soluțiile recomandate.
+</Warning>
+
+## Configurare Windows
+
+**Opțiunea 1: Claude Code în WSL**
+
+* Atât WSL 1 cât și WSL 2 sunt suportate
+* WSL 2 suportă [sandboxing](/docs/sandboxing) pentru securitate îmbunătățită. WSL 1 nu suportă sandboxing.
+
+**Opțiunea 2: Claude Code pe Windows nativ cu Git Bash**
+
+* Necesită [Git for Windows](https://git-scm.com/downloads/win)
+* Pentru instalări Git portabile, specifică calea către `bash.exe`:
+  ```powershell 
+  $env:CLAUDE_CODE_GIT_BASH_PATH="C:\Program Files\Git\bin\bash.exe"
+  ```
+
+## Actualizare Claude Code
+
+### Actualizări automate
+
+Claude Code se menține automat la zi ca să ai mereu cele mai noi feature-uri și fix-uri de securitate.
+
+* **Verificări de actualizare**: Se fac la pornire și periodic în timpul rulării
+* **Proces de actualizare**: Se descarcă și se instalează automat în fundal
+* **Notificări**: Vei vedea o notificare când actualizările sunt instalate
+* **Aplicarea actualizărilor**: Actualizările intră în vigoare la următoarea pornire a Claude Code
+
+<Note>
+  Instalările prin Homebrew și WinGet nu se actualizează automat. Folosește `brew upgrade claude-code` sau `winget upgrade Anthropic.ClaudeCode` pentru a actualiza manual.
+
+  **Problemă cunoscută:** Claude Code te poate notifica despre actualizări înainte ca noua versiune să fie disponibilă în aceste managere de pachete. Dacă actualizarea eșuează, așteaptă și încearcă din nou mai târziu.
+</Note>
+
+### Configurarea canalului de release
+
+Configurează ce canal de release urmează Claude Code pentru actualizări automate și `claude update` cu setarea `autoUpdatesChannel`:
+
+* `"latest"` (implicit): Primești feature-uri noi de îndată ce sunt lansate
+* `"stable"`: Folosești o versiune care este de obicei cu aproximativ o săptămână în urmă, sărind release-urile cu regresii majore
+
+Configurează prin `/config` → **Auto-update channel**, sau adaugă în [fișierul settings.json](/docs/settings):
+
+```json 
+{
+  "autoUpdatesChannel": "stable"
+}
+```
+
+Pentru deployment-uri enterprise, poți impune un canal de release consistent în întreaga organizație folosind [setări gestionate](/docs/permissions#managed-settings).
+
+### Dezactivarea actualizărilor automate
+
+Setează variabila de mediu `DISABLE_AUTOUPDATER` în shell-ul tău sau în [fișierul settings.json](/docs/settings):
+
+```bash 
+export DISABLE_AUTOUPDATER=1
+```
+
+### Actualizare manuală
+
+```bash 
+claude update
+```
+
+## Dezinstalare Claude Code
+
+Dacă trebuie să dezinstalezi Claude Code, urmează instrucțiunile pentru metoda ta de instalare.
+
+### Instalare nativă
+
+Șterge binarul Claude Code și fișierele de versiune:
+
+**macOS, Linux, WSL:**
+
+```bash 
+rm -f ~/.local/bin/claude
+rm -rf ~/.local/share/claude
+```
+
+**Windows PowerShell:**
+
+```powershell 
+Remove-Item -Path "$env:USERPROFILE\.local\bin\claude.exe" -Force
+Remove-Item -Path "$env:USERPROFILE\.local\share\claude" -Recurse -Force
+```
+
+**Windows CMD:**
+
+```batch 
+del "%USERPROFILE%\.local\bin\claude.exe"
+rmdir /s /q "%USERPROFILE%\.local\share\claude"
+```
+
+### Instalare Homebrew
+
+```bash 
+brew uninstall --cask claude-code
+```
+
+### Instalare WinGet
+
+```powershell 
+winget uninstall Anthropic.ClaudeCode
+```
+
+### Instalare NPM
+
+```bash 
+npm uninstall -g @anthropic-ai/claude-code
+```
+
+### Curățarea fișierelor de configurare (opțional)
+
+<Warning>
+  Ștergerea fișierelor de configurare va elimina toate setările, tool-urile permise, configurările serverelor MCP și istoricul sesiunilor.
+</Warning>
+
+Pentru a șterge setările și datele cache ale Claude Code:
+
+**macOS, Linux, WSL:**
+
+```bash 
+# Șterge setările și starea utilizatorului
+rm -rf ~/.claude
+rm ~/.claude.json
+
+# Șterge setările specifice proiectului (rulează din directorul proiectului)
+rm -rf .claude
+rm -f .mcp.json
+```
+
+**Windows PowerShell:**
+
+```powershell 
+# Șterge setările și starea utilizatorului
+Remove-Item -Path "$env:USERPROFILE\.claude" -Recurse -Force
+Remove-Item -Path "$env:USERPROFILE\.claude.json" -Force
+
+# Șterge setările specifice proiectului (rulează din directorul proiectului)
+Remove-Item -Path ".claude" -Recurse -Force
+Remove-Item -Path ".mcp.json" -Force
+```
+
+**Windows CMD:**
+
+```batch 
+REM Șterge setările și starea utilizatorului
+rmdir /s /q "%USERPROFILE%\.claude"
+del "%USERPROFILE%\.claude.json"
+
+REM Șterge setările specifice proiectului (rulează din directorul proiectului)
+rmdir /s /q ".claude"
+del ".mcp.json"
+```

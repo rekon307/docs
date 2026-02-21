@@ -1,0 +1,199 @@
+---
+title: "Gestionarea eficientă a costurilor"
+description: "Urmărește consumul de token-uri, setează limite de cheltuieli pentru echipă și reduce costurile Claude Code prin gestionarea contextului, selecția modelului, setările de extended thinking și hook-uri de preprocesare."
+---
+
+Claude Code consumă token-uri pentru fiecare interacțiune. Costurile variază în funcție de dimensiunea codebase-ului, complexitatea query-ului și lungimea conversației. Costul mediu este de \$6 per developer pe zi, cu costurile zilnice rămânând sub \$12 pentru 90% din utilizatori.
+
+Pentru utilizarea în echipă, Claude Code facturează pe baza consumului de token-uri API. În medie, Claude Code costă ~\$100-200/developer pe lună cu Sonnet 4.6, deși există o variație mare în funcție de câte instanțe rulează utilizatorii și dacă îl folosesc în automatizare.
+
+Această pagină acoperă cum să [urmărești costurile](#track-your-costs), [gestionezi costurile pentru echipe](#managing-costs-for-teams) și [reduci consumul de token-uri](#reduce-token-usage).
+
+## Urmărirea costurilor
+
+### Folosirea comenzii `/cost`
+
+<Note>
+  Comanda `/cost` afișează consumul de token-uri API și este destinată utilizatorilor API. Abonații Claude Max și Pro au utilizarea inclusă în abonament, deci datele `/cost` nu sunt relevante pentru facturare. Abonații pot folosi `/stats` pentru a vedea pattern-uri de utilizare.
+</Note>
+
+Comanda `/cost` oferă statistici detaliate despre consumul de token-uri pentru sesiunea curentă:
+
+```
+Total cost:            $0.55
+Total duration (API):  6m 19.7s
+Total duration (wall): 6h 33m 10.2s
+Total code changes:    0 lines added, 0 lines removed
+```
+
+## Gestionarea costurilor pentru echipe
+
+Când folosești Claude API, poți [seta limite de cheltuieli pentru workspace](https://platform.claude.com/docs/en/build-with-claude/workspaces#workspace-limits) pe totalul cheltuielilor workspace-ului Claude Code. Administratorii pot [vedea raportarea costurilor și utilizării](https://platform.claude.com/docs/en/build-with-claude/workspaces#usage-and-cost-tracking) în Console.
+
+<Note>
+  Când te autentifici prima dată în Claude Code cu contul tău Claude Console, un workspace numit "Claude Code" este creat automat. Acest workspace oferă urmărire centralizată a costurilor și management pentru toată utilizarea Claude Code din organizația ta. Nu poți crea chei API pentru acest workspace; este exclusiv pentru autentificarea și utilizarea Claude Code.
+</Note>
+
+Pe Bedrock, Vertex și Foundry, Claude Code nu trimite metrici din cloud-ul tău. Pentru a obține metrici de cost, mai multe companii mari au raportat utilizarea [LiteLLM](/docs/llm-gateway#litellm-configuration), care este un tool open-source ce ajută companiile să [urmărească cheltuielile per cheie](https://docs.litellm.ai/docs/proxy/virtual_keys#tracking-spend). Acest proiect nu este afiliat cu Anthropic și nu a fost auditat pentru securitate.
+
+### Recomandări pentru limite de rată
+
+Când configurezi Claude Code pentru echipe, ia în considerare aceste recomandări de Token Per Minute (TPM) și Request Per Minute (RPM) per utilizator, bazate pe dimensiunea organizației:
+
+| Dimensiune echipă | TPM per utilizator | RPM per utilizator |
+| ----------------- | ------------------ | ------------------ |
+| 1-5 utilizatori   | 200k-300k          | 5-7                |
+| 5-20 utilizatori  | 100k-150k          | 2.5-3.5            |
+| 20-50 utilizatori | 50k-75k            | 1.25-1.75          |
+| 50-100 utilizatori | 25k-35k           | 0.62-0.87          |
+| 100-500 utilizatori | 15k-20k          | 0.37-0.47          |
+| 500+ utilizatori  | 10k-15k            | 0.25-0.35          |
+
+De exemplu, dacă ai 200 de utilizatori, ai putea solicita 20k TPM pentru fiecare utilizator, sau 4 milioane TPM total (200\*20.000 = 4 milioane).
+
+TPM-ul per utilizator scade pe măsură ce echipa crește, deoarece mai puțini utilizatori tind să folosească Claude Code concomitent în organizațiile mai mari. Aceste limite de rată se aplică la nivel de organizație, nu per utilizator individual, ceea ce înseamnă că utilizatorii individuali pot consuma temporar mai mult decât cota lor calculată când alții nu folosesc activ serviciul.
+
+<Note>
+  Dacă anticipezi scenarii cu utilizare concurentă neobișnuit de mare (cum ar fi sesiuni de training live cu grupuri mari), pot fi necesare alocări TPM mai mari per utilizator.
+</Note>
+
+### Costuri de token-uri pentru echipe de agenți
+
+[Echipele de agenți](/docs/agent-teams) creează mai multe instanțe Claude Code, fiecare cu propria fereastră de context. Consumul de token-uri crește proporțional cu numărul de membri activi ai echipei și durata de rulare a fiecăruia.
+
+Pentru a menține costurile echipelor de agenți sub control:
+
+* Folosește Sonnet pentru membrii echipei. Echilibrează capabilitatea și costul pentru sarcinile de coordonare.
+* Menține echipele mici. Fiecare membru rulează propria fereastră de context, deci consumul de token-uri este aproximativ proporțional cu dimensiunea echipei.
+* Menține prompt-urile de creare concise. Membrii echipei încarcă automat CLAUDE.md, serverele MCP și skill-urile, dar tot ce e în prompt-ul de creare se adaugă la contextul lor de la început.
+* Curăță echipele când munca e terminată. Membrii activi ai echipei continuă să consume token-uri chiar și când sunt inactivi.
+* Echipele de agenți sunt dezactivate implicit. Setează `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` în [settings.json](/docs/settings) sau în mediul tău pentru a le activa. Vezi [activarea echipelor de agenți](/docs/agent-teams#enable-agent-teams).
+
+## Reducerea consumului de token-uri
+
+Costurile de token-uri cresc odată cu dimensiunea contextului: cu cât contextul procesat de Claude este mai mare, cu atât folosești mai multe token-uri. Claude Code optimizează automat costurile prin prompt caching (care reduce costurile pentru conținut repetat precum system prompt-uri) și auto-compaction (care rezumă istoricul conversației când se apropie de limitele contextului).
+
+Următoarele strategii te ajută să menții contextul mic și să reduci costurile per mesaj.
+
+### Gestionează contextul proactiv
+
+Folosește `/cost` pentru a verifica consumul curent de token-uri, sau [configurează linia de status](/docs/statusline#context-window-usage) pentru a-l afișa continuu.
+
+* **Curăță între sarcini**: Folosește `/clear` pentru a începe de la zero când treci la o muncă nelegată. Contextul vechi consumă token-uri inutil la fiecare mesaj ulterior. Folosește `/rename` înainte de a curăța pentru a putea găsi sesiunea ușor mai târziu, apoi `/resume` pentru a reveni la ea.
+* **Adaugă instrucțiuni personalizate de compactare**: `/compact Focus on code samples and API usage` îi spune lui Claude ce să păstreze în timpul rezumării.
+
+Poți personaliza și comportamentul de compactare în CLAUDE.md:
+
+```markdown 
+# Compact instructions
+
+When you are using compact, please focus on test output and code changes
+```
+
+### Alege modelul potrivit
+
+Sonnet gestionează bine cele mai multe sarcini de programare și costă mai puțin decât Opus. Rezervă Opus pentru decizii arhitecturale complexe sau raționament în mai mulți pași. Folosește `/model` pentru a schimba modelul în timpul sesiunii, sau setează un model implicit în `/config`. Pentru sarcini simple de subagent, specifică `model: haiku` în [configurația subagentului](/docs/sub-agents#choose-a-model).
+
+### Reduce overhead-ul serverelor MCP
+
+Fiecare server MCP adaugă definiții de tool-uri la contextul tău, chiar și când este inactiv. Rulează `/context` pentru a vedea ce consumă spațiu.
+
+* **Preferă tool-urile CLI când sunt disponibile**: Tool-uri precum `gh`, `aws`, `gcloud` și `sentry-cli` sunt mai eficiente din punct de vedere al contextului decât serverele MCP deoarece nu adaugă definiții persistente de tool-uri. Claude poate rula comenzi CLI direct fără overhead.
+* **Dezactivează serverele neutilizate**: Rulează `/mcp` pentru a vedea serverele configurate și dezactivează-le pe cele pe care nu le folosești activ.
+* **Căutarea de tool-uri este automată**: Când descrierile tool-urilor MCP depășesc 10% din fereastra de context, Claude Code le amână automat și încarcă tool-urile la cerere prin [căutarea de tool-uri](/docs/mcp#scale-with-mcp-tool-search). Deoarece tool-urile amânate intră în context doar când sunt efectiv folosite, un prag mai mic înseamnă mai puține definiții de tool-uri inactive care consumă spațiu. Setează un prag mai mic cu `ENABLE_TOOL_SEARCH=auto:<N>` (de exemplu, `auto:5` se declanșează când tool-urile depășesc 5% din fereastra de context).
+
+### Instalează plugin-uri de code intelligence pentru limbaje tipizate
+
+[Plugin-urile de code intelligence](/docs/discover-plugins#code-intelligence) oferă lui Claude navigare la nivel de simbol în loc de căutare bazată pe text, reducând citirile inutile de fișiere când explorează cod necunoscut. Un singur apel "go to definition" înlocuiește ce altfel ar fi un grep urmat de citirea mai multor fișiere candidat. Serverele de limbaj instalate raportează automat și erorile de tip după editări, astfel încât Claude prinde greșelile fără a rula un compilator.
+
+### Externalizează procesarea către hook-uri și skill-uri
+
+[Hook-urile](/docs/hooks) personalizate pot preprocesa datele înainte ca Claude să le vadă. În loc ca Claude să citească un fișier de log de 10.000 de linii pentru a găsi erori, un hook poate face grep pentru `ERROR` și returna doar liniile potrivite, reducând contextul de la zeci de mii de token-uri la sute.
+
+Un [skill](/docs/skills) poate oferi lui Claude cunoștințe despre domeniu, astfel încât nu trebuie să exploreze. De exemplu, un skill "codebase-overview" ar putea descrie arhitectura proiectului, directoarele cheie și convențiile de denumire. Când Claude invocă skill-ul, primește acest context imediat în loc să consume token-uri citind mai multe fișiere pentru a înțelege structura.
+
+De exemplu, acest hook PreToolUse filtrează output-ul testelor pentru a arăta doar eșecurile:
+
+<Tabs>
+  <Tab title="settings.json">
+    Adaugă aceasta în [settings.json](/docs/settings#settings-files) pentru a rula hook-ul înainte de fiecare comandă Bash:
+
+    ```json 
+    {
+      "hooks": {
+        "PreToolUse": [
+          {
+            "matcher": "Bash",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "~/.claude/hooks/filter-test-output.sh"
+              }
+            ]
+          }
+        ]
+      }
+    }
+    ```
+  </Tab>
+
+  <Tab title="filter-test-output.sh">
+    Hook-ul apelează acest script, care verifică dacă comanda este un test runner și o modifică pentru a arăta doar eșecurile:
+
+    ```bash 
+    #!/bin/bash
+    input=$(cat)
+    cmd=$(echo "$input" | jq -r '.tool_input.command')
+
+    # If running tests, filter to show only failures
+    if [[ "$cmd" =~ ^(npm test|pytest|go test) ]]; then
+      filtered_cmd="$cmd 2>&1 | grep -A 5 -E '(FAIL|ERROR|error:)' | head -100"
+      echo "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"updatedInput\":{\"command\":\"$filtered_cmd\"}}}"
+    else
+      echo "{}"
+    fi
+    ```
+  </Tab>
+</Tabs>
+
+### Mută instrucțiunile din CLAUDE.md în skill-uri
+
+Fișierul tău [CLAUDE.md](/docs/memory) este încărcat în context la începutul sesiunii. Dacă conține instrucțiuni detaliate pentru fluxuri de lucru specifice (precum review-uri de PR sau migrări de baze de date), acele token-uri sunt prezente chiar și când faci muncă nelegată. [Skill-urile](/docs/skills) se încarcă doar când sunt invocate, așa că mutarea instrucțiunilor specializate în skill-uri menține contextul de bază mai mic. Încearcă să menții CLAUDE.md sub ~500 de linii incluzând doar esențialul.
+
+### Ajustează extended thinking
+
+Extended thinking este activat implicit cu un buget de 31.999 de token-uri deoarece îmbunătățește semnificativ performanța la sarcini complexe de planificare și raționament. Totuși, token-urile de thinking sunt facturate ca token-uri de output, deci pentru sarcini mai simple unde raționamentul profund nu este necesar, poți reduce costurile scăzând [nivelul de efort](/docs/model-config#adjust-effort-level) în `/model` pentru Opus 4.6, dezactivând thinking în `/config`, sau scăzând bugetul (de exemplu, `MAX_THINKING_TOKENS=8000`).
+
+### Delegă operațiunile verbose către subagenți
+
+Rularea testelor, descărcarea documentației sau procesarea fișierelor de log pot consuma context semnificativ. Delegă-le către [subagenți](/docs/sub-agents#isolate-high-volume-operations) astfel încât output-ul verbose rămâne în contextul subagentului, iar doar un rezumat revine în conversația ta principală.
+
+### Gestionează costurile echipelor de agenți
+
+Echipele de agenți folosesc aproximativ de 7 ori mai multe token-uri decât sesiunile standard când membrii echipei rulează în plan mode, deoarece fiecare membru menține propria fereastră de context și rulează ca o instanță Claude separată. Menține sarcinile echipei mici și autonome pentru a limita consumul de token-uri per membru. Vezi [echipele de agenți](/docs/agent-teams) pentru detalii.
+
+### Scrie prompt-uri specifice
+
+Cererile vagi precum "improve this codebase" declanșează scanare amplă. Cererile specifice precum "add input validation to the login function in auth.ts" permit lui Claude să lucreze eficient cu citiri minime de fișiere.
+
+### Lucrează eficient la sarcini complexe
+
+Pentru muncă mai lungă sau mai complexă, aceste obiceiuri ajută la evitarea token-urilor irosite pe direcții greșite:
+
+* **Folosește plan mode pentru sarcini complexe**: Apasă Shift+Tab pentru a intra în [plan mode](/docs/common-workflows#use-plan-mode-for-safe-code-analysis) înainte de implementare. Claude explorează codebase-ul și propune o abordare pentru aprobarea ta, prevenind refacerea costisitoare când direcția inițială e greșită.
+* **Corectează direcția devreme**: Dacă Claude pornește în direcția greșită, apasă Escape pentru a opri imediat. Folosește `/rewind` sau dublu-apăsare Escape pentru a restaura conversația și codul la un checkpoint anterior.
+* **Oferă ținte de verificare**: Include cazuri de test, lipeste capturi de ecran sau definește output-ul așteptat în prompt. Când Claude își poate verifica propria muncă, prinde problemele înainte să fie nevoie să soliciți corectări.
+* **Testează incremental**: Scrie un fișier, testează-l, apoi continuă. Asta prinde problemele devreme când sunt ieftine de rezolvat.
+
+## Consum de token-uri în fundal
+
+Claude Code folosește token-uri pentru unele funcționalități în fundal chiar și când este inactiv:
+
+* **Rezumarea conversației**: Job-uri în fundal care rezumă conversațiile anterioare pentru funcția `claude --resume`
+* **Procesarea comenzilor**: Unele comenzi precum `/cost` pot genera cereri pentru a verifica starea
+
+Aceste procese în fundal consumă o cantitate mică de token-uri (de obicei sub \$0.04 per sesiune) chiar și fără interacțiune activă.
+
+## Înțelegerea schimbărilor în comportamentul Claude Code
+
+Claude Code primește regulat actualizări care pot modifica modul în care funcționează feature-urile, inclusiv raportarea costurilor. Rulează `claude --version` pentru a verifica versiunea curentă. Pentru întrebări specifice de facturare, contactează suportul Anthropic prin [contul tău Console](https://platform.claude.com/login). Pentru deployment-uri de echipă, începe cu un grup pilot mic pentru a stabili pattern-uri de utilizare înainte de extindere.

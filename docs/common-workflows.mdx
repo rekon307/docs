@@ -1,0 +1,914 @@
+---
+title: "Workflow-uri comune"
+description: "Ghiduri pas cu pas pentru explorarea codebase-urilor, repararea bugurilor, refactorizare, testare și alte task-uri de zi cu zi cu Claude Code."
+---
+
+Această pagină acoperă workflow-uri practice pentru development-ul de zi cu zi: explorarea codului necunoscut, debugging, refactorizare, scrierea testelor, crearea PR-urilor și gestionarea sesiunilor. Fiecare secțiune include prompt-uri exemplu pe care le poți adapta la propriile proiecte. Pentru pattern-uri și sfaturi de nivel mai înalt, vezi [Bune practici](/docs/best-practices).
+
+## Înțelege codebase-uri noi
+
+### Obține o prezentare rapidă a codebase-ului
+
+Să presupunem că tocmai ai început pe un proiect nou și trebuie să-i înțelegi structura rapid.
+
+<Steps>
+  <Step title="Navighează la directorul rădăcină al proiectului">
+    ```bash 
+    cd /path/to/project
+    ```
+  </Step>
+
+  <Step title="Pornește Claude Code">
+    ```bash 
+    claude
+    ```
+  </Step>
+
+  <Step title="Cere o prezentare la nivel înalt">
+    ```
+    > give me an overview of this codebase
+    ```
+  </Step>
+
+  <Step title="Aprofundează componentele specifice">
+    ```
+    > explain the main architecture patterns used here
+    ```
+
+    ```
+    > what are the key data models?
+    ```
+
+    ```
+    > how is authentication handled?
+    ```
+  </Step>
+</Steps>
+
+<Tip>
+  Sfaturi:
+
+  * Începe cu întrebări largi, apoi restrânge la domenii specifice
+  * Întreabă despre convențiile de cod și pattern-urile folosite în proiect
+  * Cere un glosar de termeni specifici proiectului
+</Tip>
+
+### Găsește cod relevant
+
+Să presupunem că trebuie să localizezi cod legat de o funcționalitate specifică.
+
+<Steps>
+  <Step title="Cere-i lui Claude să găsească fișierele relevante">
+    ```
+    > find the files that handle user authentication
+    ```
+  </Step>
+
+  <Step title="Obține context despre cum interacționează componentele">
+    ```
+    > how do these authentication files work together?
+    ```
+  </Step>
+
+  <Step title="Înțelege fluxul de execuție">
+    ```
+    > trace the login process from front-end to database
+    ```
+  </Step>
+</Steps>
+
+<Tip>
+  Sfaturi:
+
+  * Fii specific despre ce cauți
+  * Folosește limbajul de domeniu al proiectului
+  * Instalează un [plugin de inteligență de cod](/docs/discover-plugins#code-intelligence) pentru limbajul tău pentru a-i da lui Claude navigare precisă „go to definition" și „find references"
+</Tip>
+
+***
+
+## Repară buguri eficient
+
+Să presupunem că ai întâlnit un mesaj de eroare și trebuie să găsești și să repari sursa.
+
+<Steps>
+  <Step title="Împărtășește eroarea cu Claude">
+    ```
+    > I'm seeing an error when I run npm test
+    ```
+  </Step>
+
+  <Step title="Cere recomandări de fix">
+    ```
+    > suggest a few ways to fix the @ts-ignore in user.ts
+    ```
+  </Step>
+
+  <Step title="Aplică fix-ul">
+    ```
+    > update user.ts to add the null check you suggested
+    ```
+  </Step>
+</Steps>
+
+<Tip>
+  Sfaturi:
+
+  * Spune-i lui Claude comanda pentru a reproduce problema și a obține un stack trace
+  * Menționează pașii de reproducere a erorii
+  * Spune-i lui Claude dacă eroarea este intermitentă sau constantă
+</Tip>
+
+***
+
+## Refactorizează cod
+
+Să presupunem că trebuie să actualizezi cod vechi pentru a folosi pattern-uri și practici moderne.
+
+<Steps>
+  <Step title="Identifică codul legacy pentru refactorizare">
+    ```
+    > find deprecated API usage in our codebase
+    ```
+  </Step>
+
+  <Step title="Obține recomandări de refactorizare">
+    ```
+    > suggest how to refactor utils.js to use modern JavaScript features
+    ```
+  </Step>
+
+  <Step title="Aplică modificările în siguranță">
+    ```
+    > refactor utils.js to use ES2024 features while maintaining the same behavior
+    ```
+  </Step>
+
+  <Step title="Verifică refactorizarea">
+    ```
+    > run tests for the refactored code
+    ```
+  </Step>
+</Steps>
+
+<Tip>
+  Sfaturi:
+
+  * Cere-i lui Claude să explice beneficiile abordării moderne
+  * Solicită ca modificările să mențină backward compatibility când este necesar
+  * Fă refactorizarea în incremente mici, testabile
+</Tip>
+
+***
+
+## Folosește subagents specializați
+
+Să presupunem că vrei să folosești subagents AI specializați pentru a gestiona task-uri specifice mai eficient.
+
+<Steps>
+  <Step title="Vezi subagents disponibili">
+    ```
+    > /agents
+    ```
+
+    Aceasta arată toți subagents disponibili și te lasă să creezi noi.
+  </Step>
+
+  <Step title="Folosește subagents automat">
+    Claude Code delegă automat task-urile potrivite la subagents specializați:
+
+    ```
+    > review my recent code changes for security issues
+    ```
+
+    ```
+    > run all tests and fix any failures
+    ```
+  </Step>
+
+  <Step title="Solicită explicit subagents specifici">
+    ```
+    > use the code-reviewer subagent to check the auth module
+    ```
+
+    ```
+    > have the debugger subagent investigate why users can't log in
+    ```
+  </Step>
+
+  <Step title="Creează subagents personalizați pentru workflow-ul tău">
+    ```
+    > /agents
+    ```
+
+    Apoi selectează „Create New subagent" și urmează instrucțiunile pentru a defini:
+
+    * Un identificator unic care descrie scopul subagentului (de exemplu, `code-reviewer`, `api-designer`).
+    * Când ar trebui Claude să folosească acest agent
+    * Ce tool-uri poate accesa
+    * Un prompt de sistem care descrie rolul și comportamentul agentului
+  </Step>
+</Steps>
+
+<Tip>
+  Sfaturi:
+
+  * Creează subagents specifici proiectului în `.claude/agents/` pentru partajarea în echipă
+  * Folosește câmpuri `description` descriptive pentru a permite delegarea automată
+  * Limitează accesul la tool-uri la ce are nevoie fiecare subagent efectiv
+  * Verifică [documentația subagents](/docs/sub-agents) pentru exemple detaliate
+</Tip>
+
+***
+
+## Folosește Plan Mode pentru analiza sigură a codului
+
+Plan Mode îl instruiește pe Claude să creeze un plan analizând codebase-ul cu operațiuni read-only, perfect pentru explorarea codebase-urilor, planificarea modificărilor complexe sau revizuirea codului în siguranță. În Plan Mode, Claude folosește [`AskUserQuestion`](/docs/settings#tools-available-to-claude) pentru a aduna cerințe și a clarifica scopurile tale înainte de a propune un plan.
+
+### Când să folosești Plan Mode
+
+* **Implementare cu mai mulți pași**: Când feature-ul tău necesită editări în multe fișiere
+* **Explorarea codului**: Când vrei să cercetezi temeinic codebase-ul înainte de a schimba ceva
+* **Development interactiv**: Când vrei să iterezi pe direcție cu Claude
+
+### Cum să folosești Plan Mode
+
+**Activează Plan Mode în timpul unei sesiuni**
+
+Poți comuta în Plan Mode în timpul unei sesiuni folosind **Shift+Tab** pentru a cicla prin modurile de permisiuni.
+
+Dacă ești în Normal Mode, **Shift+Tab** comută mai întâi în Auto-Accept Mode, indicat de `⏵⏵ accept edits on` în partea de jos a terminalului. Un **Shift+Tab** suplimentar va comuta în Plan Mode, indicat de `⏸ plan mode on`.
+
+**Pornește o sesiune nouă în Plan Mode**
+
+Pentru a porni o sesiune nouă în Plan Mode, folosește flag-ul `--permission-mode plan`:
+
+```bash 
+claude --permission-mode plan
+```
+
+**Rulează query-uri „headless" în Plan Mode**
+
+Poți rula și un query în Plan Mode direct cu `-p` (adică în [„modul headless"](/docs/headless)):
+
+```bash 
+claude --permission-mode plan -p "Analyze the authentication system and suggest improvements"
+```
+
+### Exemplu: Planificarea unei refactorizări complexe
+
+```bash 
+claude --permission-mode plan
+```
+
+```
+> I need to refactor our authentication system to use OAuth2. Create a detailed migration plan.
+```
+
+Claude analizează implementarea curentă și creează un plan complet. Îmbunătățește cu follow-up-uri:
+
+```
+> What about backward compatibility?
+> How should we handle database migration?
+```
+
+<Tip>Apasă `Ctrl+G` pentru a deschide planul în editorul de text implicit, unde îl poți edita direct înainte ca Claude să continue.</Tip>
+
+### Configurează Plan Mode ca implicit
+
+```json 
+// .claude/settings.json
+{
+  "permissions": {
+    "defaultMode": "plan"
+  }
+}
+```
+
+Vezi [documentația setărilor](/docs/settings#available-settings) pentru mai multe opțiuni de configurare.
+
+***
+
+## Lucrează cu teste
+
+Să presupunem că trebuie să adaugi teste pentru cod neacoperit.
+
+<Steps>
+  <Step title="Identifică codul netestat">
+    ```
+    > find functions in NotificationsService.swift that are not covered by tests
+    ```
+  </Step>
+
+  <Step title="Generează scheletul testelor">
+    ```
+    > add tests for the notification service
+    ```
+  </Step>
+
+  <Step title="Adaugă cazuri de test semnificative">
+    ```
+    > add test cases for edge conditions in the notification service
+    ```
+  </Step>
+
+  <Step title="Rulează și verifică testele">
+    ```
+    > run the new tests and fix any failures
+    ```
+  </Step>
+</Steps>
+
+Claude poate genera teste care urmează pattern-urile și convențiile existente ale proiectului tău. Când ceri teste, fii specific despre ce comportament vrei să verifici. Claude examinează fișierele de test existente pentru a potrivi stilul, framework-urile și pattern-urile de aserțiuni deja în uz.
+
+Pentru acoperire completă, cere-i lui Claude să identifice cazuri limită pe care le-ai fi putut rata. Claude poate analiza căile de cod și sugera teste pentru condiții de eroare, valori limită și input-uri neașteptate care sunt ușor de trecut cu vederea.
+
+***
+
+## Creează pull request-uri
+
+Poți crea pull request-uri cerându-i lui Claude direct („create a pr for my changes") sau folosind skill-ul `/commit-push-pr`, care face commit, push și deschide un PR într-un singur pas.
+
+```
+> /commit-push-pr
+```
+
+Dacă ai un server MCP Slack configurat și specifici canale în CLAUDE.md (de exemplu, „post PR URLs to #team-prs"), skill-ul postează automat URL-ul PR-ului pe acele canale.
+
+Pentru mai mult control asupra procesului, ghidează-l pe Claude pas cu pas sau [creează propriul skill](/docs/skills):
+
+<Steps>
+  <Step title="Sumarizează modificările tale">
+    ```
+    > summarize the changes I've made to the authentication module
+    ```
+  </Step>
+
+  <Step title="Generează un pull request">
+    ```
+    > create a pr
+    ```
+  </Step>
+
+  <Step title="Revizuiește și ajustează">
+    ```
+    > enhance the PR description with more context about the security improvements
+    ```
+  </Step>
+</Steps>
+
+Când creezi un PR folosind `gh pr create`, sesiunea este automat legată de acel PR. Poți reveni la ea mai târziu cu `claude --from-pr <number>`.
+
+<Tip>
+  Revizuiește PR-ul generat de Claude înainte de a-l trimite și cere-i lui Claude să evidențieze riscurile potențiale sau aspectele importante.
+</Tip>
+
+## Gestionează documentația
+
+Să presupunem că trebuie să adaugi sau să actualizezi documentația pentru cod.
+
+<Steps>
+  <Step title="Identifică codul nedocumentat">
+    ```
+    > find functions without proper JSDoc comments in the auth module
+    ```
+  </Step>
+
+  <Step title="Generează documentația">
+    ```
+    > add JSDoc comments to the undocumented functions in auth.js
+    ```
+  </Step>
+
+  <Step title="Revizuiește și îmbunătățește">
+    ```
+    > improve the generated documentation with more context and examples
+    ```
+  </Step>
+
+  <Step title="Verifică documentația">
+    ```
+    > check if the documentation follows our project standards
+    ```
+  </Step>
+</Steps>
+
+<Tip>
+  Sfaturi:
+
+  * Specifică stilul de documentație dorit (JSDoc, docstrings etc.)
+  * Cere exemple în documentație
+  * Solicită documentație pentru API-uri publice, interfețe și logică complexă
+</Tip>
+
+***
+
+## Lucrează cu imagini
+
+Să presupunem că trebuie să lucrezi cu imagini în codebase-ul tău și vrei ajutorul lui Claude în analizarea conținutului imaginilor.
+
+<Steps>
+  <Step title="Adaugă o imagine în conversație">
+    Poți folosi oricare din aceste metode:
+
+    1. Drag and drop o imagine în fereastra Claude Code
+    2. Copiază o imagine și lipește-o în CLI cu ctrl+v (Nu folosi cmd+v)
+    3. Oferă lui Claude o cale de imagine. De ex. „Analyze this image: /path/to/your/image.png"
+  </Step>
+
+  <Step title="Cere-i lui Claude să analizeze imaginea">
+    ```
+    > What does this image show?
+    ```
+
+    ```
+    > Describe the UI elements in this screenshot
+    ```
+
+    ```
+    > Are there any problematic elements in this diagram?
+    ```
+  </Step>
+
+  <Step title="Folosește imaginile pentru context">
+    ```
+    > Here's a screenshot of the error. What's causing it?
+    ```
+
+    ```
+    > This is our current database schema. How should we modify it for the new feature?
+    ```
+  </Step>
+
+  <Step title="Obține sugestii de cod din conținut vizual">
+    ```
+    > Generate CSS to match this design mockup
+    ```
+
+    ```
+    > What HTML structure would recreate this component?
+    ```
+  </Step>
+</Steps>
+
+<Tip>
+  Sfaturi:
+
+  * Folosește imagini când descrierile text ar fi neclare sau greoaie
+  * Include capturi de ecran ale erorilor, design-urilor UI sau diagramelor pentru context mai bun
+  * Poți lucra cu mai multe imagini într-o conversație
+  * Analiza imaginilor funcționează cu diagrame, capturi de ecran, mockup-uri și altele
+  * Când Claude referențiază imagini (de exemplu, `[Image #1]`), `Cmd+Click` (Mac) sau `Ctrl+Click` (Windows/Linux) pe link pentru a deschide imaginea în viewer-ul implicit
+</Tip>
+
+***
+
+## Referențiază fișiere și directoare
+
+Folosește @ pentru a include rapid fișiere sau directoare fără a aștepta ca Claude să le citească.
+
+<Steps>
+  <Step title="Referențiază un singur fișier">
+    ```
+    > Explain the logic in @src/utils/auth.js
+    ```
+
+    Aceasta include conținutul complet al fișierului în conversație.
+  </Step>
+
+  <Step title="Referențiază un director">
+    ```
+    > What's the structure of @src/components?
+    ```
+
+    Aceasta oferă o listare a directorului cu informații despre fișiere.
+  </Step>
+
+  <Step title="Referențiază resurse MCP">
+    ```
+    > Show me the data from @github:repos/owner/repo/issues
+    ```
+
+    Aceasta preia date de la serverele MCP conectate folosind formatul @server:resource. Vezi [resurse MCP](/docs/mcp#use-mcp-resources) pentru detalii.
+  </Step>
+</Steps>
+
+<Tip>
+  Sfaturi:
+
+  * Căile de fișiere pot fi relative sau absolute
+  * Referințele @ de fișiere adaugă `CLAUDE.md` din directorul fișierului și directoarele părinte la context
+  * Referințele de directoare arată listări de fișiere, nu conținut
+  * Poți referenția mai multe fișiere într-un singur mesaj (de exemplu, „@file1.js and @file2.js")
+</Tip>
+
+***
+
+## Folosește extended thinking (modul thinking)
+
+[Extended thinking](https://platform.claude.com/docs/en/build-with-claude/extended-thinking) este activat implicit, oferindu-i lui Claude spațiu să raționeze prin probleme complexe pas cu pas înainte de a răspunde. Acest raționament este vizibil în modul verbose, pe care îl poți activa cu `Ctrl+O`.
+
+În plus, Opus 4.6 introduce raționament adaptiv: în loc de un buget fix de tokeni de raționament, modelul alocă dinamic raționamentul pe baza setării tale de [nivel de efort](/docs/model-config#adjust-effort-level). Extended thinking și raționamentul adaptiv lucrează împreună pentru a-ți oferi control asupra cât de profund raționează Claude înainte de a răspunde.
+
+Extended thinking este deosebit de valoros pentru decizii arhitecturale complexe, buguri dificile, planificarea implementării cu mai mulți pași și evaluarea compromisurilor între diferite abordări.
+
+<Note>
+  Expresii precum „think", „think hard", „ultrathink" și „think more" sunt interpretate ca instrucțiuni obișnuite de prompt și nu alocă tokeni de raționament.
+</Note>
+
+### Configurează modul thinking
+
+Thinking-ul este activat implicit, dar îl poți ajusta sau dezactiva.
+
+| Domeniu                | Cum se configurează                                                                        | Detalii                                                                                                                                               |
+| ---------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Nivel de efort**     | Ajustează în `/model` sau setează [`CLAUDE_CODE_EFFORT_LEVEL`](/docs/settings#environment-variables) | Controlează profunzimea raționamentului pentru Opus 4.6: low, medium, high (implicit). Vezi [Ajustează nivelul de efort](/docs/model-config#adjust-effort-level) |
+| **Shortcut de comutare** | Apasă `Option+T` (macOS) sau `Alt+T` (Windows/Linux)                                    | Comută thinking-ul on/off pentru sesiunea curentă (toate modelele). Poate necesita [configurarea terminalului](/docs/terminal-config) pentru a activa shortcut-urile tastei Option |
+| **Implicit global**    | Folosește `/config` pentru a comuta modul thinking                                         | Setează implictul tău pentru toate proiectele (toate modelele).<br />Salvat ca `alwaysThinkingEnabled` în `~/.claude/settings.json`                    |
+| **Limitează bugetul de tokeni** | Setează variabila de mediu [`MAX_THINKING_TOKENS`](/docs/settings#environment-variables) | Limitează bugetul de thinking la un număr specific de tokeni (ignorat pe Opus 4.6 cu excepția setării la 0). Exemplu: `export MAX_THINKING_TOKENS=10000` |
+
+Pentru a vizualiza procesul de raționament al lui Claude, apasă `Ctrl+O` pentru a comuta modul verbose și a vedea raționamentul intern afișat ca text gri italic.
+
+### Cum funcționează extended thinking
+
+Extended thinking controlează cât de mult raționament intern face Claude înainte de a răspunde. Mai mult raționament oferă mai mult spațiu pentru a explora soluții, analiza cazuri limită și auto-corecta greșeli.
+
+**Cu Opus 4.6**, thinking-ul folosește raționament adaptiv: modelul alocă dinamic tokeni de raționament pe baza [nivelului de efort](/docs/model-config#adjust-effort-level) pe care îl selectezi (low, medium, high). Acesta este modul recomandat de a ajusta compromisul între viteză și profunzimea raționamentului.
+
+**Cu alte modele**, thinking-ul folosește un buget fix de până la 31.999 de tokeni din bugetul de output. Poți limita acest lucru cu variabila de mediu [`MAX_THINKING_TOKENS`](/docs/settings#environment-variables), sau dezactiva thinking-ul complet prin `/config` sau comutarea `Option+T`/`Alt+T`.
+
+`MAX_THINKING_TOKENS` este ignorat când folosești Opus 4.6, deoarece raționamentul adaptiv controlează profunzimea thinking-ului în schimb. Singura excepție: setarea `MAX_THINKING_TOKENS=0` dezactivează thinking-ul complet pe orice model.
+
+<Warning>
+  Ești taxat pentru toți tokenii de thinking folosiți, chiar dacă modelele Claude 4 arată thinking sumarizat
+</Warning>
+
+***
+
+## Reia conversații anterioare
+
+Când pornești Claude Code, poți relua o sesiune anterioară:
+
+* `claude --continue` continuă cea mai recentă conversație din directorul curent
+* `claude --resume` deschide un selector de conversații sau reia după nume
+* `claude --from-pr 123` reia sesiunile legate de un pull request specific
+
+Din interiorul unei sesiuni active, folosește `/resume` pentru a comuta la o conversație diferită.
+
+Sesiunile sunt stocate per director de proiect. Selectorul `/resume` arată sesiunile din același repository git, inclusiv worktree-uri.
+
+### Numește-ți sesiunile
+
+Dă sesiunilor nume descriptive pentru a le găsi mai târziu. Aceasta este o bună practică când lucrezi pe mai multe task-uri sau feature-uri.
+
+<Steps>
+  <Step title="Numește sesiunea curentă">
+    Folosește `/rename` în timpul unei sesiuni pentru a-i da un nume memorabil:
+
+    ```
+    > /rename auth-refactor
+    ```
+
+    Poți redenumi orice sesiune și din selector: rulează `/resume`, navighează la o sesiune și apasă `R`.
+  </Step>
+
+  <Step title="Reia după nume mai târziu">
+    Din linia de comandă:
+
+    ```bash 
+    claude --resume auth-refactor
+    ```
+
+    Sau din interiorul unei sesiuni active:
+
+    ```
+    > /resume auth-refactor
+    ```
+  </Step>
+</Steps>
+
+### Folosește selectorul de sesiuni
+
+Comanda `/resume` (sau `claude --resume` fără argumente) deschide un selector interactiv de sesiuni cu aceste feature-uri:
+
+**Shortcut-uri de tastatură în selector:**
+
+| Shortcut  | Acțiune                                           |
+| :-------- | :------------------------------------------------ |
+| `↑` / `↓` | Navighează între sesiuni                          |
+| `→` / `←` | Expandează sau colapsează sesiunile grupate       |
+| `Enter`   | Selectează și reia sesiunea evidențiată           |
+| `P`       | Previzualizează conținutul sesiunii               |
+| `R`       | Redenumește sesiunea evidențiată                  |
+| `/`       | Caută pentru a filtra sesiunile                   |
+| `A`       | Comută între directorul curent și toate proiectele |
+| `B`       | Filtrează la sesiunile din branch-ul git curent   |
+| `Esc`     | Ieși din selector sau modul de căutare            |
+
+**Organizarea sesiunilor:**
+
+Selectorul afișează sesiunile cu metadate utile:
+
+* Numele sesiunii sau prompt-ul inițial
+* Timpul trecut de la ultima activitate
+* Numărul de mesaje
+* Branch-ul git (dacă este aplicabil)
+
+Sesiunile bifurcate (create cu `/rewind` sau `--fork-session`) sunt grupate împreună sub sesiunea rădăcină, facilitând găsirea conversațiilor conexe.
+
+<Tip>
+  Sfaturi:
+
+  * **Numește sesiunile devreme**: Folosește `/rename` când începi lucrul pe un task distinct - este mult mai ușor să găsești „payment-integration" decât „explain this function" mai târziu
+  * Folosește `--continue` pentru acces rapid la cea mai recentă conversație din directorul curent
+  * Folosește `--resume session-name` când știi ce sesiune ai nevoie
+  * Folosește `--resume` (fără nume) când trebuie să navighezi și să selectezi
+  * Pentru scripturi, folosește `claude --continue --print "prompt"` pentru a relua în modul non-interactiv
+  * Apasă `P` în selector pentru a previzualiza o sesiune înainte de a o relua
+  * Conversația reluată pornește cu același model și configurație ca originalul
+
+  Cum funcționează:
+
+  1. **Stocarea conversațiilor**: Toate conversațiile sunt salvate automat local cu istoricul complet al mesajelor
+  2. **Deserializarea mesajelor**: La reluare, întregul istoric de mesaje este restaurat pentru a menține contextul
+  3. **Starea tool-urilor**: Utilizarea tool-urilor și rezultatele din conversația anterioară sunt păstrate
+  4. **Restaurarea contextului**: Conversația se reia cu tot contextul anterior intact
+</Tip>
+
+***
+
+## Rulează sesiuni Claude Code paralele cu Git worktrees
+
+Când lucrezi pe mai multe task-uri simultan, ai nevoie ca fiecare sesiune Claude să aibă propria copie a codebase-ului ca modificările să nu se ciocnească. Git worktrees rezolvă asta creând directoare de lucru separate care au fiecare propriile fișiere și branch, partajând același istoric de repository și conexiuni remote. Asta înseamnă că poți avea Claude lucrând pe un feature într-un worktree în timp ce repară un bug în altul, fără ca nicio sesiune să interfereze cu cealaltă.
+
+Folosește flag-ul `--worktree` pentru a crea un worktree izolat și a porni Claude în el. Valoarea pe care o transmiți devine numele directorului worktree și numele branch-ului:
+
+```bash 
+# Pornește Claude într-un worktree numit "feature-auth"
+# Creează .claude/worktrees/feature-auth/ cu un branch nou
+claude -w feature-auth
+
+# Pornește altă sesiune într-un worktree separat
+claude -w bugfix-123
+```
+
+Dacă omiți numele, Claude generează unul aleatoriu automat:
+
+```bash 
+# Auto-generează un nume precum "bright-running-fox"
+claude -w
+```
+
+Worktree-urile sunt create la `<repo>/.claude/worktrees/<name>` și se ramifică din branch-ul remote implicit. Branch-ul worktree se numește `worktree-<name>`.
+
+Poți de asemenea cere-i lui Claude să „work in a worktree" sau „start a worktree" în timpul unei sesiuni, și va crea unul automat.
+
+### Curățarea worktree-urilor
+
+Când ieși dintr-o sesiune worktree, Claude gestionează curățarea în funcție de dacă ai făcut modificări:
+
+* **Fără modificări**: worktree-ul și branch-ul sunt șterse automat
+* **Modificări sau commit-uri existente**: Claude te întreabă dacă vrei să păstrezi sau să ștergi worktree-ul. Dacă păstrezi, directorul și branch-ul rămân intacte ca să poți reveni mai târziu. Ștergerea elimină directorul worktree și branch-ul, eliminând toate modificările necomise și commit-urile
+
+Pentru a curăța worktree-uri în afara unei sesiuni Claude, folosește [gestionarea manuală a worktree-urilor](#manage-worktrees-manually).
+
+<Tip>
+  Adaugă `.claude/worktrees/` în `.gitignore` pentru a preveni ca conținutul worktree-urilor să apară ca fișiere neurmărite în repository-ul principal.
+</Tip>
+
+### Gestionează worktree-uri manual
+
+Pentru mai mult control asupra locației worktree-ului și configurației branch-ului, creează worktree-uri direct cu Git. Acest lucru este util când trebuie să faci checkout la un branch specific existent sau să plasezi worktree-ul în afara repository-ului.
+
+```bash 
+# Creează un worktree cu un branch nou
+git worktree add ../project-feature-a -b feature-a
+
+# Creează un worktree cu un branch existent
+git worktree add ../project-bugfix bugfix-123
+
+# Pornește Claude în worktree
+cd ../project-feature-a && claude
+
+# Curăță când ai terminat
+git worktree list
+git worktree remove ../project-feature-a
+```
+
+Află mai multe în [documentația oficială Git worktree](https://git-scm.com/docs/git-worktree).
+
+<Tip>
+  Reține să inițializezi mediul de development în fiecare worktree nou conform configurării proiectului tău. În funcție de stack, asta ar putea include rularea instalării dependențelor (`npm install`, `yarn`), configurarea mediilor virtuale sau urmarea procesului standard de configurare al proiectului.
+</Tip>
+
+Pentru coordonare automată a sesiunilor paralele cu task-uri partajate și mesagerie, vezi [agent teams](/docs/agent-teams).
+
+***
+
+## Primește notificări când Claude are nevoie de atenția ta
+
+Când pornești un task de lungă durată și comuți la altă fereastră, poți configura notificări desktop ca să știi când Claude termină sau are nevoie de input-ul tău. Aceasta folosește evenimentul `Notification` [hook](/docs/hooks-guide#get-notified-when-claude-needs-input), care se declanșează ori de câte ori Claude așteaptă permisiuni, este inactiv și gata pentru un prompt nou sau finalizează autentificarea.
+
+<Steps>
+  <Step title="Deschide meniul hooks">
+    Scrie `/hooks` și selectează `Notification` din lista de evenimente.
+  </Step>
+
+  <Step title="Configurează matcher-ul">
+    Selectează `+ Match all (no filter)` pentru a se declanșa la toate tipurile de notificări. Pentru a notifica doar pentru evenimente specifice, selectează `+ Add new matcher…` și introdu una din aceste valori:
+
+    | Matcher              | Se declanșează când                                 |
+    | :------------------- | :-------------------------------------------------- |
+    | `permission_prompt`  | Claude are nevoie de aprobarea ta pentru un tool use |
+    | `idle_prompt`        | Claude a terminat și așteaptă prompt-ul tău următor  |
+    | `auth_success`       | Autentificarea s-a finalizat                        |
+    | `elicitation_dialog` | Claude îți pune o întrebare                         |
+  </Step>
+
+  <Step title="Adaugă comanda de notificare">
+    Selectează `+ Add new hook…` și introdu comanda pentru SO-ul tău:
+
+    <Tabs>
+      <Tab title="macOS">
+        Folosește [`osascript`](https://ss64.com/mac/osascript.html) pentru a declanșa o notificare nativă macOS prin AppleScript:
+
+        ```
+        osascript -e 'display notification "Claude Code needs your attention" with title "Claude Code"'
+        ```
+      </Tab>
+
+      <Tab title="Linux">
+        Folosește `notify-send`, care este preinstalat pe majoritatea desktopurilor Linux cu un daemon de notificări:
+
+        ```
+        notify-send 'Claude Code' 'Claude Code needs your attention'
+        ```
+      </Tab>
+
+      <Tab title="Windows (PowerShell)">
+        Folosește PowerShell pentru a arăta un message box nativ prin .NET Windows Forms:
+
+        ```
+        powershell.exe -Command "[System.Reflection.Assembly]::LoadWithPartialName('System.Windows.Forms'); [System.Windows.Forms.MessageBox]::Show('Claude Code needs your attention', 'Claude Code')"
+        ```
+      </Tab>
+    </Tabs>
+  </Step>
+
+  <Step title="Salvează în setările utilizatorului">
+    Selectează `User settings` pentru a aplica notificarea în toate proiectele tale.
+  </Step>
+</Steps>
+
+Pentru ghidul complet cu exemple de configurare JSON, vezi [Automatizează workflow-uri cu hooks](/docs/hooks-guide#get-notified-when-claude-needs-input). Pentru schema completă a evenimentelor și tipurile de notificări, vezi [referința Notification](/docs/hooks#notification).
+
+***
+
+## Folosește Claude ca utilitar stil unix
+
+### Adaugă Claude la procesul tău de verificare
+
+Să presupunem că vrei să folosești Claude Code ca linter sau reviewer de cod.
+
+**Adaugă Claude la scriptul tău de build:**
+
+```json 
+// package.json
+{
+    ...
+    "scripts": {
+        ...
+        "lint:claude": "claude -p 'you are a linter. please look at the changes vs. main and report any issues related to typos. report the filename and line number on one line, and a description of the issue on the second line. do not return any other text.'"
+    }
+}
+```
+
+<Tip>
+  Sfaturi:
+
+  * Folosește Claude pentru review automat de cod în pipeline-ul tău CI/CD
+  * Personalizează prompt-ul pentru a verifica probleme specifice relevante proiectului tău
+  * Consideră crearea mai multor scripturi pentru diferite tipuri de verificare
+</Tip>
+
+### Pipe in, pipe out
+
+Să presupunem că vrei să trimiți date prin pipe lui Claude și să primești date într-un format structurat.
+
+**Transmite date prin pipe către Claude:**
+
+```bash 
+cat build-error.txt | claude -p 'concisely explain the root cause of this build error' > output.txt
+```
+
+<Tip>
+  Sfaturi:
+
+  * Folosește pipe-uri pentru a integra Claude în scripturile shell existente
+  * Combină cu alte tool-uri Unix pentru workflow-uri puternice
+  * Consideră folosirea --output-format pentru output structurat
+</Tip>
+
+### Controlează formatul de output
+
+Să presupunem că ai nevoie de output-ul lui Claude într-un format specific, mai ales când integrezi Claude Code în scripturi sau alte tool-uri.
+
+<Steps>
+  <Step title="Folosește formatul text (implicit)">
+    ```bash 
+    cat data.txt | claude -p 'summarize this data' --output-format text > summary.txt
+    ```
+
+    Aceasta returnează doar răspunsul text simplu al lui Claude (comportamentul implicit).
+  </Step>
+
+  <Step title="Folosește formatul JSON">
+    ```bash 
+    cat code.py | claude -p 'analyze this code for bugs' --output-format json > analysis.json
+    ```
+
+    Aceasta returnează un array JSON de mesaje cu metadate inclusiv costul și durata.
+  </Step>
+
+  <Step title="Folosește formatul JSON streaming">
+    ```bash 
+    cat log.txt | claude -p 'parse this log file for errors' --output-format stream-json
+    ```
+
+    Aceasta returnează o serie de obiecte JSON în timp real pe măsură ce Claude procesează cererea. Fiecare mesaj este un obiect JSON valid, dar output-ul complet nu este JSON valid dacă este concatenat.
+  </Step>
+</Steps>
+
+<Tip>
+  Sfaturi:
+
+  * Folosește `--output-format text` pentru integrări simple unde ai nevoie doar de răspunsul lui Claude
+  * Folosește `--output-format json` când ai nevoie de log-ul complet al conversației
+  * Folosește `--output-format stream-json` pentru output în timp real al fiecărui turn de conversație
+</Tip>
+
+***
+
+## Întreabă Claude despre capabilitățile sale
+
+Claude are acces integrat la propria documentație și poate răspunde la întrebări despre propriile feature-uri și limitări.
+
+### Întrebări exemplu
+
+```
+> can Claude Code create pull requests?
+```
+
+```
+> how does Claude Code handle permissions?
+```
+
+```
+> what skills are available?
+```
+
+```
+> how do I use MCP with Claude Code?
+```
+
+```
+> how do I configure Claude Code for Amazon Bedrock?
+```
+
+```
+> what are the limitations of Claude Code?
+```
+
+<Note>
+  Claude oferă răspunsuri bazate pe documentație la aceste întrebări. Pentru exemple executabile și demonstrații practice, consultă secțiunile specifice de workflow de mai sus.
+</Note>
+
+<Tip>
+  Sfaturi:
+
+  * Claude are mereu acces la cea mai recentă documentație Claude Code, indiferent de versiunea pe care o folosești
+  * Pune întrebări specifice pentru a obține răspunsuri detaliate
+  * Claude poate explica feature-uri complexe precum integrarea MCP, configurații enterprise și workflow-uri avansate
+</Tip>
+
+***
+
+## Pași următori
+
+<CardGroup cols={2}>
+  <Card title="Bune practici" icon="lightbulb" href="/en/best-practices">
+    Pattern-uri pentru a obține maximum din Claude Code
+  </Card>
+
+  <Card title="Cum funcționează Claude Code" icon="gear" href="/en/how-claude-code-works">
+    Înțelege bucla agentică și gestionarea contextului
+  </Card>
+
+  <Card title="Extinde Claude Code" icon="puzzle-piece" href="/en/features-overview">
+    Adaugă skill-uri, hooks, MCP, subagents și plugins
+  </Card>
+
+  <Card title="Implementare de referință" icon="code" href="https://github.com/anthropics/claude-code/tree/main/.devcontainer">
+    Clonează implementarea noastră de referință pentru container de development
+  </Card>
+</CardGroup>

@@ -1,0 +1,101 @@
+---
+title: "Autentificare"
+description: "Află cum să configurezi autentificarea utilizatorilor și gestionarea credențialelor pentru Claude Code în organizația ta."
+---
+
+## Metode de autentificare
+
+Configurarea Claude Code necesită acces la modelele Anthropic. Pentru echipe, poți configura accesul la Claude Code în unul din următoarele moduri:
+
+* [Claude for Teams sau Enterprise](#claude-for-teams-or-enterprise) (recomandat)
+* [Claude Console](#claude-console-authentication)
+* [Amazon Bedrock](/docs/amazon-bedrock)
+* [Google Vertex AI](/docs/google-vertex-ai)
+* [Microsoft Foundry](/docs/microsoft-foundry)
+
+### Claude for Teams sau Enterprise
+
+[Claude for Teams](https://claude.com/pricing#team-&-enterprise) și [Claude for Enterprise](https://anthropic.com/contact-sales) oferă cea mai bună experiență pentru organizațiile care folosesc Claude Code. Membrii echipei primesc acces atât la Claude Code, cât și la Claude pe web, cu facturare centralizată și management de echipă.
+
+* **Claude for Teams**: plan self-service cu feature-uri de colaborare, tool-uri de administrare și management al facturării. Ideal pentru echipe mai mici.
+* **Claude for Enterprise**: adaugă SSO, domain capture, permisiuni bazate pe roluri, API de compliance și setări de politici gestionate pentru configurări Claude Code la nivel de organizație. Ideal pentru organizații mai mari cu cerințe de securitate și compliance.
+
+<Steps>
+  <Step title="Abonare">
+    Abonează-te la [Claude for Teams](https://claude.com/pricing#team-&-enterprise) sau contactează echipa de vânzări pentru [Claude for Enterprise](https://anthropic.com/contact-sales).
+  </Step>
+
+  <Step title="Invită membrii echipei">
+    Invită membrii echipei din panoul de administrare.
+  </Step>
+
+  <Step title="Instalare și autentificare">
+    Membrii echipei instalează Claude Code și se autentifică cu conturile lor Claude.ai.
+  </Step>
+</Steps>
+
+### Autentificare prin Claude Console
+
+Pentru organizațiile care preferă facturarea bazată pe API, poți configura accesul prin Claude Console.
+
+<Steps>
+  <Step title="Creează sau folosește un cont Console">
+    Folosește contul tău existent Claude Console sau creează unul nou.
+  </Step>
+
+  <Step title="Adaugă utilizatori">
+    Poți adăuga utilizatori prin oricare dintre metode:
+
+    * Invitație în masă a utilizatorilor din Console (Console -> Settings -> Members -> Invite)
+    * [Configurare SSO](https://support.claude.com/en/articles/13132885-setting-up-single-sign-on-sso)
+  </Step>
+
+  <Step title="Atribuie roluri">
+    La invitarea utilizatorilor, atribuie unul dintre:
+
+    * Rolul **Claude Code**: utilizatorii pot crea doar chei API pentru Claude Code
+    * Rolul **Developer**: utilizatorii pot crea orice tip de cheie API
+  </Step>
+
+  <Step title="Utilizatorii finalizează configurarea">
+    Fiecare utilizator invitat trebuie să:
+
+    * Accepte invitația Console
+    * [Verifice cerințele de sistem](/docs/setup#system-requirements)
+    * [Instaleze Claude Code](/docs/setup#installation)
+    * Se autentifice cu credențialele contului Console
+  </Step>
+</Steps>
+
+### Autentificare prin cloud provider
+
+Pentru echipele care folosesc Amazon Bedrock, Google Vertex AI sau Microsoft Azure:
+
+<Steps>
+  <Step title="Urmează documentația provider-ului">
+    Urmează [documentația Bedrock](/docs/amazon-bedrock), [documentația Vertex](/docs/google-vertex-ai) sau [documentația Microsoft Foundry](/docs/microsoft-foundry).
+  </Step>
+
+  <Step title="Distribuie configurația">
+    Distribuie variabilele de mediu și instrucțiunile pentru generarea credențialelor cloud către utilizatorii tăi. Citește mai mult despre cum să [gestionezi configurația aici](/docs/settings).
+  </Step>
+
+  <Step title="Instalează Claude Code">
+    Utilizatorii pot [instala Claude Code](/docs/setup#installation).
+  </Step>
+</Steps>
+
+## Gestionarea credențialelor
+
+Claude Code gestionează în mod securizat credențialele tale de autentificare:
+
+* **Locația stocării**: pe macOS, cheile API, token-urile OAuth și alte credențiale sunt stocate în macOS Keychain, care este criptat.
+* **Tipuri de autentificare suportate**: credențiale Claude.ai, credențiale Claude API, Azure Auth, Bedrock Auth și Vertex Auth.
+* **Scripturi personalizate pentru credențiale**: setarea [`apiKeyHelper`](/docs/settings#available-settings) poate fi configurată pentru a rula un script shell care returnează o cheie API.
+* **Intervale de reîmprospătare**: implicit, `apiKeyHelper` este apelat după 5 minute sau la un răspuns HTTP 401. Setează variabila de mediu `CLAUDE_CODE_API_KEY_HELPER_TTL_MS` pentru intervale personalizate de reîmprospătare.
+
+## Vezi și
+
+* [Permisiuni](/docs/permissions): configurează ce poate accesa și face Claude Code
+* [Setări](/docs/settings): referință completă de configurare
+* [Securitate](/docs/security): măsuri de securitate și bune practici

@@ -1,122 +1,197 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
-  "name": "Mint Starter Kit",
+  "theme": "maple",
+  "name": "Claude Code România",
+  "description": "Documentația Claude Code în limba română — ghiduri, referințe și tutoriale.",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#da7756",
+    "light": "#CC785C",
+    "dark": "#bd5d3a"
   },
-  "favicon": "/favicon.svg",
-  "navigation": {
-    "tabs": [
-      {
-        "tab": "Guides",
-        "groups": [
-          {
-            "group": "Getting started",
-            "pages": [
-              "index",
-              "quickstart",
-              "development"
-            ]
-          },
-          {
-            "group": "Customization",
-            "pages": [
-              "essentials/settings",
-              "essentials/navigation"
-            ]
-          },
-          {
-            "group": "Writing content",
-            "pages": [
-              "essentials/markdown",
-              "essentials/code",
-              "essentials/images",
-              "essentials/reusable-snippets"
-            ]
-          },
-          {
-            "group": "AI tools",
-            "pages": [
-              "ai-tools/cursor",
-              "ai-tools/claude-code",
-              "ai-tools/windsurf"
-            ]
-          }
-        ]
-      },
-      {
-        "tab": "API reference",
-        "groups": [
-          {
-            "group": "API documentation",
-            "pages": [
-              "api-reference/introduction"
-            ]
-          },
-          {
-            "group": "Endpoint examples",
-            "pages": [
-              "api-reference/endpoint/get",
-              "api-reference/endpoint/create",
-              "api-reference/endpoint/delete",
-              "api-reference/endpoint/webhook"
-            ]
-          }
-        ]
-      }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
+  "fonts": {
+    "heading": {
+      "family": "DM Sans",
+      "weight": 600
+    },
+    "body": {
+      "family": "Source Serif 4",
+      "weight": 400
     }
   },
   "logo": {
     "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
+    "dark": "/logo/dark.svg",
+    "href": "/"
+  },
+  "favicon": "/logo/light.svg",
+  "appearance": {
+    "default": "system"
+  },
+  "background": {
+    "decoration": "gradient"
+  },
+  "styling": {
+    "codeblocks": "dark"
+  },
+  "search": {
+    "prompt": "Caută în documentație..."
+  },
+  "navigation": {
+    "dropdowns": [
+      {
+        "dropdown": "Documentație",
+        "icon": "book",
+        "description": "Ghidul complet Claude Code în română",
+        "groups": [
+          {
+            "group": "Început",
+            "pages": [
+              "docs/index",
+              "docs/overview",
+              "docs/quickstart",
+              "docs/setup",
+              "docs/desktop-quickstart"
+            ]
+          },
+          {
+            "group": "Cum funcționează",
+            "pages": [
+              "docs/how-claude-code-works",
+              "docs/interactive-mode",
+              "docs/checkpointing",
+              "docs/sandboxing"
+            ]
+          },
+          {
+            "group": "Platforme și integrări",
+            "pages": [
+              "docs/desktop",
+              "docs/vs-code",
+              "docs/jetbrains",
+              "docs/chrome",
+              "docs/claude-code-on-the-web",
+              "docs/slack",
+              "docs/github-actions",
+              "docs/gitlab-ci-cd"
+            ]
+          },
+          {
+            "group": "Cloud",
+            "pages": [
+              "docs/amazon-bedrock",
+              "docs/google-vertex-ai",
+              "docs/microsoft-foundry"
+            ]
+          },
+          {
+            "group": "Configurare",
+            "pages": [
+              "docs/settings",
+              "docs/model-config",
+              "docs/keybindings",
+              "docs/statusline",
+              "docs/terminal-config",
+              "docs/devcontainer",
+              "docs/llm-gateway",
+              "docs/network-config",
+              "docs/server-managed-settings"
+            ]
+          },
+          {
+            "group": "Extensii",
+            "pages": [
+              "docs/features-overview",
+              "docs/skills",
+              "docs/sub-agents",
+              "docs/mcp",
+              "docs/plugins",
+              "docs/plugins-reference",
+              "docs/discover-plugins",
+              "docs/plugin-marketplaces"
+            ]
+          },
+          {
+            "group": "Automatizare",
+            "pages": [
+              "docs/hooks-guide",
+              "docs/hooks",
+              "docs/headless",
+              "docs/agent-teams",
+              "docs/memory"
+            ]
+          },
+          {
+            "group": "Workflow-uri",
+            "pages": [
+              "docs/common-workflows",
+              "docs/best-practices",
+              "docs/fast-mode"
+            ]
+          },
+          {
+            "group": "Administrare",
+            "pages": [
+              "docs/costs",
+              "docs/analytics",
+              "docs/authentication",
+              "docs/permissions",
+              "docs/third-party-integrations"
+            ]
+          },
+          {
+            "group": "Securitate",
+            "pages": [
+              "docs/security",
+              "docs/legal-and-compliance",
+              "docs/data-usage"
+            ]
+          },
+          {
+            "group": "Referință",
+            "pages": [
+              "docs/cli-reference",
+              "docs/monitoring-usage",
+              "docs/output-styles",
+              "docs/troubleshooting",
+              "docs/changelog"
+            ]
+          }
+        ]
+      }
+    ]
   },
   "navbar": {
-    "links": [
-      {
-        "label": "Support",
-        "href": "mailto:hi@mintlify.com"
-      }
-    ],
     "primary": {
       "type": "button",
-      "label": "Dashboard",
-      "href": "https://dashboard.mintlify.com"
+      "label": "Claude Code",
+      "href": "https://code.claude.com"
     }
-  },
-  "contextual": {
-    "options": [
-     "copy",
-     "view",
-     "chatgpt",
-     "claude",
-     "perplexity",
-     "mcp",
-     "cursor",
-     "vscode"
-   ]
   },
   "footer": {
     "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
-    }
+      "website": "https://claudecode.ro"
+    },
+    "links": [
+      {
+        "header": "Resurse",
+        "items": [
+          {
+            "label": "Documentație oficială (EN)",
+            "href": "https://code.claude.com/docs/en/overview"
+          },
+          {
+            "label": "Claude Code",
+            "href": "https://code.claude.com"
+          },
+          {
+            "label": "Anthropic",
+            "href": "https://anthropic.com"
+          }
+        ]
+      }
+    ]
+  },
+  "contextual": {
+    "options": ["copy", "claude"]
   }
 }

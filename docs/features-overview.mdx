@@ -1,0 +1,275 @@
+---
+title: "Extinde Claude Code"
+description: "Înțelege când să folosești CLAUDE.md, Skills, subagents, hooks, MCP și plugins."
+---
+
+Claude Code combină un model care înțelege codul tău cu [tool-uri integrate](/docs/how-claude-code-works#tools) pentru operațiuni cu fișiere, căutare, execuție și acces web. Tool-urile integrate acoperă majoritatea task-urilor de programare. Acest ghid acoperă stratul de extensii: feature-uri pe care le adaugi pentru a personaliza ce știe Claude, pentru a-l conecta la servicii externe și pentru a automatiza workflow-uri.
+
+<Note>
+  Pentru cum funcționează bucla agentică de bază, vezi [Cum funcționează Claude Code](/docs/how-claude-code-works).
+</Note>
+
+**Ești nou în Claude Code?** Începe cu [CLAUDE.md](/docs/memory) pentru convențiile proiectului. Adaugă alte extensii pe măsură ce ai nevoie de ele.
+
+## Prezentare generală
+
+Extensiile se conectează la diferite părți ale buclei agentice:
+
+* **[CLAUDE.md](/docs/memory)** adaugă context persistent pe care Claude îl vede în fiecare sesiune
+* **[Skills](/docs/skills)** adaugă cunoștințe reutilizabile și workflow-uri invocabile
+* **[MCP](/docs/mcp)** conectează Claude la servicii și tool-uri externe
+* **[Subagents](/docs/sub-agents)** rulează propriile bucle în context izolat, returnând sumare
+* **[Agent teams](/docs/agent-teams)** coordonează mai multe sesiuni independente cu task-uri partajate și mesaje peer-to-peer
+* **[Hooks](/docs/hooks)** rulează în afara buclei complet, ca scripturi deterministe
+* **[Plugins](/docs/plugins)** și **[marketplaces](/docs/plugin-marketplaces)** împachetează și distribuie aceste feature-uri
+
+[Skills](/docs/skills) sunt cea mai flexibilă extensie. Un skill este un fișier markdown care conține cunoștințe, workflow-uri sau instrucțiuni. Poți invoca skill-uri cu o comandă slash precum `/deploy`, sau Claude le poate încărca automat când sunt relevante. Skill-urile pot rula în conversația curentă sau într-un context izolat prin subagents.
+
+## Potrivește feature-urile cu scopul tău
+
+Feature-urile variază de la context mereu activ pe care Claude îl vede în fiecare sesiune, la capabilități la cerere pe care tu sau Claude le puteți invoca, la automatizare în fundal care rulează la evenimente specifice. Tabelul de mai jos arată ce este disponibil și când fiecare are sens.
+
+| Feature                            | Ce face                                                    | Când să-l folosești                                                             | Exemplu                                                                          |
+| ---------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| **CLAUDE.md**                      | Context persistent încărcat la fiecare conversație          | Convenții de proiect, reguli „fă mereu X"                                       | „Folosește pnpm, nu npm. Rulează testele înainte de commit."                     |
+| **Skill**                          | Instrucțiuni, cunoștințe și workflow-uri pe care Claude le poate folosi | Conținut reutilizabil, documentație de referință, task-uri repetabile           | `/review` rulează checklist-ul tău de code review; skill de documentație API cu pattern-uri de endpoint-uri |
+| **Subagent**                       | Context de execuție izolat care returnează rezultate sumarizate | Izolare de context, task-uri paralele, workeri specializați                    | Task de cercetare care citește multe fișiere dar returnează doar descoperirile cheie |
+| **[Agent teams](/docs/agent-teams)** | Coordonează mai multe sesiuni independente Claude Code     | Cercetare paralelă, development de feature-uri noi, debugging cu ipoteze concurente | Lansează revieweri care verifică securitatea, performanța și testele simultan    |
+| **MCP**                            | Conectare la servicii externe                              | Date sau acțiuni externe                                                        | Query bază de date, postare pe Slack, control browser                       |
+| **Hook**                           | Script determinist care rulează la evenimente              | Automatizare previzibilă, fără LLM implicat                                    | Rulează ESLint după fiecare editare de fișier                                    |
+
+**[Plugins](/docs/plugins)** sunt stratul de împachetare. Un plugin grupează skill-uri, hooks, subagents și servere MCP într-o singură unitate instalabilă. Skill-urile din plugins sunt cu namespace (precum `/my-plugin:review`) astfel încât mai multe plugins pot coexista. Folosește plugins când vrei să reutilizezi aceeași configurare în mai multe repository-uri sau să distribui altora printr-un **[marketplace](/docs/plugin-marketplaces)**.
+
+### Compară feature-uri similare
+
+Unele feature-uri pot părea similare. Iată cum le diferențiezi.
+
+<Tabs>
+  <Tab title="Skill vs Subagent">
+    Skill-urile și subagents rezolvă probleme diferite:
+
+    * **Skill-urile** sunt conținut reutilizabil pe care îl poți încărca în orice context
+    * **Subagents** sunt workeri izolați care rulează separat de conversația ta principală
+
+    | Aspect          | Skill                                           | Subagent                                                         |
+    | --------------- | ----------------------------------------------- | ---------------------------------------------------------------- |
+    | **Ce este**     | Instrucțiuni, cunoștințe sau workflow-uri reutilizabile | Worker izolat cu propriul context                          |
+    | **Beneficiul cheie** | Partajare conținut între contexte            | Izolare de context. Munca se face separat, doar sumarul revine   |
+    | **Cel mai bun pentru** | Material de referință, workflow-uri invocabile | Task-uri care citesc multe fișiere, muncă paralelă, workeri specializați |
+
+    **Skill-urile pot fi de referință sau de acțiune.** Skill-urile de referință oferă cunoștințe pe care Claude le folosește pe parcursul sesiunii tale (precum ghidul tău de stil API). Skill-urile de acțiune îi spun lui Claude să facă ceva specific (precum `/deploy` care rulează workflow-ul tău de deployment).
+
+    **Folosește un subagent** când ai nevoie de izolare de context sau când fereastra de context se umple. Subagentul poate citi zeci de fișiere sau rula căutări extinse, dar conversația ta principală primește doar un sumar. Deoarece munca subagentului nu consumă contextul tău principal, acest lucru este util și când nu ai nevoie ca munca intermediară să rămână vizibilă. Subagents personalizați pot avea propriile instrucțiuni și pot preîncărca skill-uri.
+
+    **Se pot combina.** Un subagent poate preîncărca skill-uri specifice (câmpul `skills:`). Un skill poate rula în context izolat folosind `context: fork`. Vezi [Skills](/docs/skills) pentru detalii.
+  </Tab>
+
+  <Tab title="CLAUDE.md vs Skill">
+    Ambele stochează instrucțiuni, dar se încarcă diferit și servesc scopuri diferite.
+
+    | Aspect                    | CLAUDE.md                    | Skill                                   |
+    | ------------------------- | ---------------------------- | --------------------------------------- |
+    | **Se încarcă**            | La fiecare sesiune, automat  | La cerere                               |
+    | **Poate include fișiere** | Da, cu importuri `@path`     | Da, cu importuri `@path`                |
+    | **Poate declanșa workflow-uri** | Nu                     | Da, cu `/<name>`                        |
+    | **Cel mai bun pentru**    | Reguli „fă mereu X"         | Material de referință, workflow-uri invocabile |
+
+    **Pune în CLAUDE.md** dacă Claude ar trebui să știe mereu: convenții de cod, comenzi de build, structura proiectului, reguli „nu face niciodată X".
+
+    **Pune într-un skill** dacă este material de referință de care Claude are nevoie uneori (documentație API, ghiduri de stil) sau un workflow pe care îl declanșezi cu `/<name>` (deploy, review, release).
+
+    **Regulă generală:** Menține CLAUDE.md sub \~500 de linii. Dacă crește, mută conținutul de referință în skill-uri.
+  </Tab>
+
+  <Tab title="Subagent vs Agent team">
+    Ambele paralelizează munca, dar sunt diferite arhitectural:
+
+    * **Subagents** rulează în interiorul sesiunii tale și raportează rezultatele înapoi în contextul tău principal
+    * **Agent teams** sunt sesiuni independente Claude Code care comunică între ele
+
+    | Aspect            | Subagent                                          | Agent team                                          |
+    | ----------------- | ------------------------------------------------- | --------------------------------------------------- |
+    | **Context**       | Propria fereastră de context; rezultatele revin la apelant | Propria fereastră de context; complet independent  |
+    | **Comunicare**    | Raportează rezultatele doar agentului principal    | Colegii de echipă comunică direct între ei           |
+    | **Coordonare**    | Agentul principal gestionează toată munca          | Listă de task-uri partajată cu auto-coordonare       |
+    | **Cel mai bun pentru** | Task-uri focalizate unde contează doar rezultatul | Muncă complexă care necesită discuție și colaborare |
+    | **Cost tokeni**   | Mai mic: rezultatele sumarizate revin în contextul principal | Mai mare: fiecare coleg de echipă este o instanță separată Claude |
+
+    **Folosește un subagent** când ai nevoie de un worker rapid și focalizat: cercetează o întrebare, verifică o afirmație, revizuiește un fișier. Subagentul face munca și returnează un sumar. Conversația ta principală rămâne curată.
+
+    **Folosește un agent team** când colegii de echipă trebuie să împărtășească descoperiri, să se conteste reciproc și să se coordoneze independent. Agent teams sunt cele mai bune pentru cercetare cu ipoteze concurente, code review paralel și development de feature-uri noi unde fiecare coleg de echipă deține o parte separată.
+
+    **Punctul de tranziție:** Dacă rulezi subagents paraleli dar atingi limitele de context, sau dacă subagents trebuie să comunice între ei, agent teams sunt pasul natural următor.
+
+    <Note>
+      Agent teams sunt experimentale și dezactivate implicit. Vezi [agent teams](/docs/agent-teams) pentru configurare și limitări curente.
+    </Note>
+  </Tab>
+
+  <Tab title="MCP vs Skill">
+    MCP conectează Claude la servicii externe. Skill-urile extind ce știe Claude, inclusiv cum să folosească acele servicii eficient.
+
+    | Aspect         | MCP                                                  | Skill                                                   |
+    | -------------- | ---------------------------------------------------- | ------------------------------------------------------- |
+    | **Ce este**    | Protocol pentru conectarea la servicii externe        | Cunoștințe, workflow-uri și material de referință       |
+    | **Oferă**      | Tool-uri și acces la date                            | Cunoștințe, workflow-uri, material de referință         |
+    | **Exemple**    | Integrare Slack, query-uri bază de date, control browser | Checklist code review, workflow deploy, ghid de stil API |
+
+    Acestea rezolvă probleme diferite și funcționează bine împreună:
+
+    **MCP** îi dă lui Claude capacitatea de a interacționa cu sisteme externe. Fără MCP, Claude nu poate face query-uri la baza ta de date sau posta pe Slack.
+
+    **Skill-urile** îi dau lui Claude cunoștințe despre cum să folosească acele tool-uri eficient, plus workflow-uri pe care le declanșezi cu `/<name>`. Un skill ar putea include schema bazei de date a echipei tale și pattern-urile de query, sau un workflow `/post-to-slack` cu regulile de formatare a mesajelor echipei tale.
+
+    Exemplu: Un server MCP conectează Claude la baza ta de date. Un skill îl învață pe Claude modelul tău de date, pattern-urile comune de query și ce tabele să folosească pentru diferite task-uri.
+  </Tab>
+</Tabs>
+
+### Înțelege cum se combină feature-urile pe niveluri
+
+Feature-urile pot fi definite la mai multe niveluri: la nivel de utilizator, per proiect, prin plugins sau prin politici gestionate. Poți de asemenea imbrica fișiere CLAUDE.md în subdirectoare sau plasa skill-uri în pachete specifice ale unui monorepo. Când aceeași funcționalitate există la mai multe niveluri, iată cum se suprapun:
+
+* **Fișierele CLAUDE.md** sunt aditive: toate nivelurile contribuie conținut la contextul lui Claude simultan. Fișierele din directorul de lucru și cele de deasupra se încarcă la lansare; subdirectoarele se încarcă pe măsură ce lucrezi în ele. Când instrucțiunile intră în conflict, Claude folosește judecata pentru a le reconcilia, cu instrucțiunile mai specifice având de obicei prioritate. Vezi [cum caută Claude memoriile](/docs/memory#how-claude-looks-up-memories).
+* **Skill-urile și subagents** suprascriu după nume: când același nume există la mai multe niveluri, o singură definiție câștigă pe baza priorității (managed > user > project pentru skill-uri; managed > CLI flag > project > user > plugin pentru subagents). Skill-urile din plugins au [namespace](/docs/plugins#add-skills-to-your-plugin) pentru a evita conflictele. Vezi [descoperirea skill-urilor](/docs/skills#where-skills-live) și [scopul subagents](/docs/sub-agents#choose-the-subagent-scope).
+* **Serverele MCP** suprascriu după nume: local > project > user. Vezi [ierarhia scopurilor MCP](/docs/mcp#scope-hierarchy-and-precedence).
+* **Hooks** se combină: toate hook-urile înregistrate se declanșează pentru evenimentele lor potrivite indiferent de sursă. Vezi [hooks](/docs/hooks).
+
+### Combină feature-uri
+
+Fiecare extensie rezolvă o problemă diferită: CLAUDE.md gestionează contextul mereu activ, skill-urile gestionează cunoștințele și workflow-urile la cerere, MCP gestionează conexiunile externe, subagents gestionează izolarea, iar hooks gestionează automatizarea. Configurările reale le combină în funcție de workflow-ul tău.
+
+De exemplu, ai putea folosi CLAUDE.md pentru convențiile proiectului, un skill pentru workflow-ul de deployment, MCP pentru a te conecta la baza de date și un hook pentru a rula linting-ul după fiecare editare. Fiecare feature se ocupă de ce face cel mai bine.
+
+| Pattern                | Cum funcționează                                                                 | Exemplu                                                                                            |
+| ---------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| **Skill + MCP**        | MCP oferă conexiunea; un skill îl învață pe Claude cum să o folosească bine      | MCP se conectează la baza ta de date, un skill documentează schema și pattern-urile de query         |
+| **Skill + Subagent**   | Un skill lansează subagents pentru muncă paralelă                                | Skill-ul `/review` pornește subagents de securitate, performanță și stil care lucrează în context izolat |
+| **CLAUDE.md + Skills** | CLAUDE.md conține reguli mereu active; skill-urile conțin material de referință încărcat la cerere | CLAUDE.md spune „urmează convențiile noastre API", un skill conține ghidul complet de stil API |
+| **Hook + MCP**         | Un hook declanșează acțiuni externe prin MCP                                     | Hook post-editare trimite o notificare Slack când Claude modifică fișiere critice                   |
+
+## Înțelege costurile de context
+
+Fiecare feature pe care îl adaugi consumă din contextul lui Claude. Prea mult poate umple fereastra de context, dar poate adăuga și zgomot care face Claude mai puțin eficient; skill-urile s-ar putea să nu se activeze corect, sau Claude ar putea pierde din vedere convențiile tale. Înțelegerea acestor compromisuri te ajută să construiești o configurare eficientă.
+
+### Costul de context per feature
+
+Fiecare feature are o strategie diferită de încărcare și cost de context:
+
+| Feature         | Când se încarcă           | Ce se încarcă                                 | Cost de context                              |
+| --------------- | ------------------------- | --------------------------------------------- | -------------------------------------------- |
+| **CLAUDE.md**   | La începutul sesiunii     | Conținutul complet                            | La fiecare cerere                            |
+| **Skills**      | La început + când sunt folosite | Descrierile la început, conținutul complet când sunt folosite | Mic (descrierile la fiecare cerere)\*  |
+| **Servere MCP** | La începutul sesiunii     | Toate definițiile de tool-uri și specificațiile     | La fiecare cerere                            |
+| **Subagents**   | Când sunt lansați         | Context nou cu skill-urile specificate        | Izolat de sesiunea principală                |
+| **Hooks**       | La declanșare             | Nimic (rulează extern)                        | Zero, cu excepția cazului în care hook-ul returnează context adițional |
+
+\*Implicit, descrierile skill-urilor se încarcă la începutul sesiunii ca Claude să poată decide când să le folosească. Setează `disable-model-invocation: true` în frontmatter-ul unui skill pentru a-l ascunde complet de Claude până când îl invoci manual. Acest lucru reduce costul de context la zero pentru skill-urile pe care le declanșezi doar tu.
+
+### Înțelege cum se încarcă feature-urile
+
+Fiecare feature se încarcă în momente diferite ale sesiunii tale. Tab-urile de mai jos explică când se încarcă fiecare și ce intră în context.
+
+<img src="https://mintcdn.com/claude-code/TBPmHzr19mDCuhZi/images/context-loading.svg?fit=max&auto=format&n=TBPmHzr19mDCuhZi&q=85&s=43114d93ae62bdc1ab6aa64660e2ba3b" alt="Context loading: CLAUDE.md and MCP load at session start and stay in every request. Skills load descriptions at start, full content on invocation. Subagents get isolated context. Hooks run externally." data-og-width="720" width="720" data-og-height="410" height="410" data-path="images/context-loading.svg" data-optimize="true" data-opv="3" srcset="https://mintcdn.com/claude-code/TBPmHzr19mDCuhZi/images/context-loading.svg?w=280&fit=max&auto=format&n=TBPmHzr19mDCuhZi&q=85&s=cc37ac2b6b486c75dea4cf64add648ec 280w, https://mintcdn.com/claude-code/TBPmHzr19mDCuhZi/images/context-loading.svg?w=560&fit=max&auto=format&n=TBPmHzr19mDCuhZi&q=85&s=22394bf8452988091802c6bc471a3153 560w, https://mintcdn.com/claude-code/TBPmHzr19mDCuhZi/images/context-loading.svg?w=840&fit=max&auto=format&n=TBPmHzr19mDCuhZi&q=85&s=aaf0301abbd63349b3f5ecf27f3bc4c5 840w, https://mintcdn.com/claude-code/TBPmHzr19mDCuhZi/images/context-loading.svg?w=1100&fit=max&auto=format&n=TBPmHzr19mDCuhZi&q=85&s=f262d974340400cfd964c555b523808a 1100w, https://mintcdn.com/claude-code/TBPmHzr19mDCuhZi/images/context-loading.svg?w=1650&fit=max&auto=format&n=TBPmHzr19mDCuhZi&q=85&s=430b76391f55ba65a0a3da569a52a450 1650w, https://mintcdn.com/claude-code/TBPmHzr19mDCuhZi/images/context-loading.svg?w=2500&fit=max&auto=format&n=TBPmHzr19mDCuhZi&q=85&s=46522043165b15cfef464d5f63c70f7c 2500w" />
+
+<Tabs>
+  <Tab title="CLAUDE.md">
+    **Când:** La începutul sesiunii
+
+    **Ce se încarcă:** Conținutul complet al tuturor fișierelor CLAUDE.md (niveluri managed, user și project).
+
+    **Moștenire:** Claude citește fișierele CLAUDE.md din directorul de lucru în sus până la rădăcină, și descoperă cele imbricate din subdirectoare pe măsură ce accesează acele fișiere. Vezi [Cum caută Claude memoriile](/docs/memory#how-claude-looks-up-memories) pentru detalii.
+
+    <Tip>Menține CLAUDE.md sub \~500 de linii. Mută materialul de referință în skill-uri, care se încarcă la cerere.</Tip>
+  </Tab>
+
+  <Tab title="Skills">
+    Skill-urile sunt capabilități extra în toolkit-ul lui Claude. Pot fi material de referință (precum un ghid de stil API) sau workflow-uri invocabile pe care le declanșezi cu `/<name>` (precum `/deploy`). Unele sunt integrate; poți crea și ale tale. Claude folosește skill-urile când este potrivit, sau poți invoca unul direct.
+
+    **Când:** Depinde de configurația skill-ului. Implicit, descrierile se încarcă la începutul sesiunii și conținutul complet se încarcă când sunt folosite. Pentru skill-uri doar pentru utilizator (`disable-model-invocation: true`), nimic nu se încarcă până când le invoci.
+
+    **Ce se încarcă:** Pentru skill-urile invocabile de model, Claude vede numele și descrierile în fiecare cerere. Când invoci un skill cu `/<name>` sau Claude îl încarcă automat, conținutul complet se încarcă în conversația ta.
+
+    **Cum alege Claude skill-urile:** Claude potrivește task-ul tău cu descrierile skill-urilor pentru a decide care sunt relevante. Dacă descrierile sunt vagi sau se suprapun, Claude ar putea încărca skill-ul greșit sau rata unul care ar ajuta. Pentru a-i spune lui Claude să folosească un skill specific, invocă-l cu `/<name>`. Skill-urile cu `disable-model-invocation: true` sunt invizibile pentru Claude până când le invoci.
+
+    **Cost de context:** Mic până la utilizare. Skill-urile doar pentru utilizator au cost zero până la invocare.
+
+    **În subagents:** Skill-urile funcționează diferit în subagents. În loc de încărcare la cerere, skill-urile transmise unui subagent sunt preîncărcate complet în contextul său la lansare. Subagents nu moștenesc skill-urile din sesiunea principală; trebuie să le specifici explicit.
+
+    <Tip>Folosește `disable-model-invocation: true` pentru skill-uri cu efecte secundare. Acest lucru economisește context și asigură că doar tu le declanșezi.</Tip>
+  </Tab>
+
+  <Tab title="Servere MCP">
+    **Când:** La începutul sesiunii.
+
+    **Ce se încarcă:** Toate definițiile de tool-uri și specificațiile JSON de la serverele conectate.
+
+    **Cost de context:** [Căutarea tool-urilor](/docs/mcp#scale-with-mcp-tool-search) (activată implicit) încarcă tool-uri MCP până la 10% din context și amână restul până când sunt necesare.
+
+    **Notă de fiabilitate:** Conexiunile MCP pot eșua silențios în mijlocul sesiunii. Dacă un server se deconectează, tool-urile sale dispar fără avertisment. Claude ar putea încerca să folosească un tool care nu mai există. Dacă observi că Claude nu reușește să folosească un tool MCP pe care îl putea accesa anterior, verifică conexiunea cu `/mcp`.
+
+    <Tip>Rulează `/mcp` pentru a vedea costurile de tokeni per server. Deconectează serverele pe care nu le folosești activ.</Tip>
+  </Tab>
+
+  <Tab title="Subagents">
+    **Când:** La cerere, când tu sau Claude lansează unul pentru un task.
+
+    **Ce se încarcă:** Context nou, izolat, care conține:
+
+    * Promptul de sistem (partajat cu agentul principal pentru eficiența cache-ului)
+    * Conținutul complet al skill-urilor listate în câmpul `skills:` al agentului
+    * CLAUDE.md și statusul git (moștenite de la agentul principal)
+    * Orice context pe care agentul coordonator îl transmite în prompt
+
+    **Cost de context:** Izolat de sesiunea principală. Subagents nu moștenesc istoricul conversației tale sau skill-urile invocate.
+
+    <Tip>Folosește subagents pentru muncă care nu are nevoie de contextul complet al conversației tale. Izolarea lor previne umflarea sesiunii principale.</Tip>
+  </Tab>
+
+  <Tab title="Hooks">
+    **Când:** La declanșare. Hook-urile se activează la evenimente specifice din ciclul de viață precum execuția tool-urilor, limitele sesiunii, trimiterea prompt-urilor, cererile de permisiuni și compactarea. Vezi [Hooks](/docs/hooks) pentru lista completă.
+
+    **Ce se încarcă:** Nimic implicit. Hook-urile rulează ca scripturi externe.
+
+    **Cost de context:** Zero, cu excepția cazului în care hook-ul returnează output care se adaugă ca mesaje în conversația ta.
+
+    <Tip>Hook-urile sunt ideale pentru efecte secundare (linting, logging) care nu trebuie să afecteze contextul lui Claude.</Tip>
+  </Tab>
+</Tabs>
+
+## Află mai multe
+
+Fiecare feature are propriul ghid cu instrucțiuni de configurare, exemple și opțiuni de configurare.
+
+<CardGroup cols={2}>
+  <Card title="CLAUDE.md" icon="file-lines" href="/en/memory">
+    Stochează contextul proiectului, convențiile și instrucțiunile
+  </Card>
+
+  <Card title="Skills" icon="brain" href="/en/skills">
+    Oferă-i lui Claude expertiză de domeniu și workflow-uri reutilizabile
+  </Card>
+
+  <Card title="Subagents" icon="users" href="/en/sub-agents">
+    Delegă munca în context izolat
+  </Card>
+
+  <Card title="Agent teams" icon="network" href="/en/agent-teams">
+    Coordonează mai multe sesiuni care lucrează în paralel
+  </Card>
+
+  <Card title="MCP" icon="plug" href="/en/mcp">
+    Conectează Claude la servicii externe
+  </Card>
+
+  <Card title="Hooks" icon="bolt" href="/en/hooks-guide">
+    Automatizează workflow-uri cu hooks
+  </Card>
+
+  <Card title="Plugins" icon="puzzle-piece" href="/en/plugins">
+    Împachetează și partajează seturi de feature-uri
+  </Card>
+
+  <Card title="Marketplaces" icon="store" href="/en/plugin-marketplaces">
+    Găzduiește și distribuie colecții de plugins
+  </Card>
+</CardGroup>

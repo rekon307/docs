@@ -1,0 +1,215 @@
+---
+title: "Prezentare generală Claude Code"
+description: "Claude Code este un tool agentic de programare care îți citește codebase-ul, editează fișiere, rulează comenzi și se integrează cu tool-urile tale de development. Disponibil în terminal, IDE, aplicația desktop și browser."
+---
+
+Claude Code este un asistent de programare bazat pe AI care te ajută să construiești feature-uri, să repari buguri și să automatizezi task-uri de dev. Înțelege întregul tău codebase și poate lucra cu mai multe fișiere și tool-uri pentru a rezolva sarcinile.
+
+## Începe aici
+
+Alege mediul tău de lucru pentru a începe. Majoritatea interfețelor necesită un [abonament Claude](https://claude.com/pricing) sau un cont [Anthropic Console](https://console.anthropic.com/). CLI-ul Terminal și VS Code suportă și [provideri terți](/docs/third-party-integrations).
+
+<Tabs>
+  <Tab title="Terminal">
+    CLI-ul complet pentru lucrul cu Claude Code direct în terminal. Editează fișiere, rulează comenzi și gestionează întregul proiect din linia de comandă.
+
+    Pentru a instala Claude Code, folosește una din următoarele metode:
+
+    <Tabs>
+      <Tab title="Native Install (Recommended)">
+        **macOS, Linux, WSL:**
+
+        ```bash
+        curl -fsSL https://claude.ai/install.sh | bash
+        ```
+
+        **Windows PowerShell:**
+
+        ```powershell
+        irm https://claude.ai/install.ps1 | iex
+        ```
+
+        **Windows CMD:**
+
+        ```batch
+        curl -fsSL https://claude.ai/install.cmd -o install.cmd && install.cmd && del install.cmd
+        ```
+
+        <Info>
+          Instalările native se actualizează automat în fundal pentru a te menține pe ultima versiune.
+        </Info>
+      </Tab>
+
+      <Tab title="Homebrew">
+        ```sh
+        brew install --cask claude-code
+        ```
+
+        <Info>
+          Instalările prin Homebrew nu se actualizează automat. Rulează `brew upgrade claude-code` periodic pentru a obține cele mai noi feature-uri și fix-uri de securitate.
+        </Info>
+      </Tab>
+
+      <Tab title="WinGet">
+        ```powershell
+        winget install Anthropic.ClaudeCode
+        ```
+
+        <Info>
+          Instalările prin WinGet nu se actualizează automat. Rulează `winget upgrade Anthropic.ClaudeCode` periodic pentru a obține cele mai noi feature-uri și fix-uri de securitate.
+        </Info>
+      </Tab>
+    </Tabs>
+
+    Apoi pornește Claude Code în orice proiect:
+
+    ```bash 
+    cd your-project
+    claude
+    ```
+
+    Vei fi rugat să te autentifici la prima utilizare. Asta e tot! [Continuă cu Quickstart-ul →](/docs/quickstart)
+
+    <Tip>
+      Vezi [configurare avansată](/docs/setup) pentru opțiuni de instalare, actualizări manuale sau instrucțiuni de dezinstalare. Vizitează [troubleshooting](/docs/troubleshooting) dacă întâmpini probleme.
+    </Tip>
+  </Tab>
+
+  <Tab title="VS Code">
+    Extensia VS Code oferă diff-uri inline, @-mentions, review-ul planurilor și istoricul conversațiilor direct în editor.
+
+    * [Instalează pentru VS Code](vscode:extension/anthropic.claude-code)
+    * [Instalează pentru Cursor](cursor:extension/anthropic.claude-code)
+
+    Sau caută „Claude Code" în panoul Extensions (`Cmd+Shift+X` pe Mac, `Ctrl+Shift+X` pe Windows/Linux). După instalare, deschide Command Palette (`Cmd+Shift+P` / `Ctrl+Shift+P`), scrie „Claude Code" și selectează **Open in New Tab**.
+
+    [Începe cu VS Code →](/docs/vs-code#get-started)
+  </Tab>
+
+  <Tab title="Desktop app">
+    O aplicație standalone pentru a rula Claude Code în afara IDE-ului sau terminalului. Revizuiește diff-uri vizual, rulează mai multe sesiuni simultan și pornește sesiuni cloud.
+
+    Descarcă și instalează:
+
+    * [macOS](https://claude.ai/api/desktop/darwin/universal/dmg/latest/redirect?utm_source=claude_code\&utm_medium=docs) (Intel și Apple Silicon)
+    * [Windows](https://claude.ai/api/desktop/win32/x64/exe/latest/redirect?utm_source=claude_code\&utm_medium=docs) (x64)
+    * [Windows ARM64](https://claude.ai/api/desktop/win32/arm64/exe/latest/redirect?utm_source=claude_code\&utm_medium=docs) (doar sesiuni remote)
+
+    După instalare, lansează Claude, autentifică-te și apasă tab-ul **Code** pentru a începe să programezi. Este necesar un [abonament plătit](https://claude.com/pricing).
+
+    [Află mai multe despre aplicația desktop →](/docs/desktop-quickstart)
+  </Tab>
+
+  <Tab title="Web">
+    Rulează Claude Code în browser fără configurare locală. Pornește task-uri de lungă durată și verifică-le când sunt gata, lucrează pe repo-uri pe care nu le ai local sau rulează mai multe task-uri în paralel. Disponibil pe browsere desktop și aplicația Claude iOS.
+
+    Începe să programezi la [claude.ai/code](https://claude.ai/code).
+
+    [Începe pe web →](/docs/claude-code-on-the-web#getting-started)
+  </Tab>
+
+  <Tab title="JetBrains">
+    Un plugin pentru IntelliJ IDEA, PyCharm, WebStorm și alte IDE-uri JetBrains cu vizualizare interactivă a diff-urilor și partajarea contextului de selecție.
+
+    Instalează [plugin-ul Claude Code](https://plugins.jetbrains.com/plugin/27310-claude-code-beta-) din JetBrains Marketplace și repornește IDE-ul.
+
+    [Începe cu JetBrains →](/docs/jetbrains)
+  </Tab>
+</Tabs>
+
+## Ce poți face
+
+Iată câteva din modurile în care poți folosi Claude Code:
+
+<AccordionGroup>
+  <Accordion title="Automatizează munca pe care tot o amâni" icon="wand-magic-sparkles">
+    Claude Code se ocupă de task-urile plictisitoare care îți consumă ziua: scrierea testelor pentru cod netestat, repararea erorilor de lint într-un proiect, rezolvarea conflictelor de merge, actualizarea dependențelor și scrierea notelor de release.
+
+    ```bash 
+    claude "write tests for the auth module, run them, and fix any failures"
+    ```
+  </Accordion>
+
+  <Accordion title="Construiește feature-uri și repară buguri" icon="hammer">
+    Descrie ce vrei în limbaj natural. Claude Code planifică abordarea, scrie codul în mai multe fișiere și verifică că funcționează.
+
+    Pentru buguri, lipește un mesaj de eroare sau descrie simptomul. Claude Code urmărește problema prin codebase, identifică cauza de bază și implementează o rezolvare. Vezi [workflow-uri comune](/docs/common-workflows) pentru mai multe exemple.
+  </Accordion>
+
+  <Accordion title="Creează commit-uri și pull request-uri" icon="code-branch">
+    Claude Code lucrează direct cu git. Face stage la modificări, scrie mesaje de commit, creează branch-uri și deschide pull request-uri.
+
+    ```bash 
+    claude "commit my changes with a descriptive message"
+    ```
+
+    În CI, poți automatiza review-ul de cod și trierea issue-urilor cu [GitHub Actions](/docs/github-actions) sau [GitLab CI/CD](/docs/gitlab-ci-cd).
+  </Accordion>
+
+  <Accordion title="Conectează-ți tool-urile cu MCP" icon="plug">
+    [Model Context Protocol (MCP)](/docs/mcp) este un standard deschis pentru conectarea tool-urilor AI la surse externe de date. Cu MCP, Claude Code poate citi documentele tale de design din Google Drive, actualiza tichete în Jira, extrage date din Slack sau folosi propriile tale tool-uri personalizate.
+  </Accordion>
+
+  <Accordion title="Personalizează cu instrucțiuni, skill-uri și hooks" icon="sliders">
+    [`CLAUDE.md`](/docs/claude-md) este un fișier markdown pe care îl adaugi în rădăcina proiectului și pe care Claude Code îl citește la începutul fiecărei sesiuni. Folosește-l pentru a seta standarde de cod, decizii arhitecturale, library-uri preferate și checklist-uri de review.
+
+    Creează [comenzi slash personalizate](/docs/skills) pentru a împacheta workflow-uri repetabile pe care echipa ta le poate partaja, precum `/review-pr` sau `/deploy-staging`.
+
+    [Hooks](/docs/hooks) îți permit să rulezi comenzi shell înainte sau după acțiunile Claude Code, cum ar fi auto-formatarea după fiecare editare de fișier sau rularea lint-ului înainte de un commit.
+  </Accordion>
+
+  <Accordion title="Rulează echipe de agenți și construiește agenți personalizați" icon="users">
+    Lansează [mai mulți agenți Claude Code](/docs/sub-agents) care lucrează simultan pe părți diferite ale unui task. Un agent principal coordonează munca, atribuie subtask-uri și combină rezultatele.
+
+    Pentru workflow-uri complet personalizate, [Agent SDK](https://platform.claude.com/docs/en/agent-sdk/overview) îți permite să construiești proprii agenți bazați pe tool-urile și capabilitățile Claude Code, cu control total asupra orchestrării, accesului la tool-uri și permisiunilor.
+  </Accordion>
+
+  <Accordion title="Folosește pipe, scripturi și automatizare cu CLI-ul" icon="terminal">
+    Claude Code este compozabil și urmează filosofia Unix. Trimite log-uri prin pipe, rulează-l în CI sau înlănțuie-l cu alte tool-uri:
+
+    ```bash 
+    # Monitorizează log-uri și primește alerte
+    tail -f app.log | claude -p "Slack me if you see any anomalies"
+
+    # Automatizează traduceri în CI
+    claude -p "translate new strings into French and raise a PR for review"
+
+    # Operații în masă pe fișiere
+    git diff main --name-only | claude -p "review these changed files for security issues"
+    ```
+
+    Vezi [referința CLI](/docs/cli-reference) pentru setul complet de comenzi și flag-uri.
+  </Accordion>
+
+  <Accordion title="Lucrează de oriunde" icon="globe">
+    Sesiunile nu sunt legate de o singură interfață. Mută munca între medii pe măsură ce contextul tău se schimbă:
+
+    * Pornește un task de lungă durată pe [web](/docs/claude-code-on-the-web) sau [aplicația iOS](https://apps.apple.com/app/claude-by-anthropic/id6473753684), apoi adu-l în terminal cu `/teleport`
+    * Transferă o sesiune de terminal în [aplicația Desktop](/docs/desktop) cu `/desktop` pentru revizuirea vizuală a diff-urilor
+    * Direcționează task-uri din chat-ul echipei: menționează `@Claude` în [Slack](/docs/slack) cu un raport de bug și primești un pull request înapoi
+  </Accordion>
+</AccordionGroup>
+
+## Folosește Claude Code oriunde
+
+Fiecare interfață se conectează la același motor Claude Code, așa că fișierele CLAUDE.md, setările și serverele MCP funcționează pe toate.
+
+Dincolo de mediile [Terminal](/docs/quickstart), [VS Code](/docs/vs-code), [JetBrains](/docs/jetbrains), [Desktop](/docs/desktop) și [Web](/docs/claude-code-on-the-web) de mai sus, Claude Code se integrează cu CI/CD, chat și workflow-uri de browser:
+
+| Vreau să...                                            | Cea mai bună opțiune                                                                                                       |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| Încep un task local, continui pe mobil                 | [Web](/docs/claude-code-on-the-web) sau [aplicația Claude iOS](https://apps.apple.com/app/claude-by-anthropic/id6473753684)  |
+| Automatizez review-uri de PR și trierea issue-urilor   | [GitHub Actions](/docs/github-actions) sau [GitLab CI/CD](/docs/gitlab-ci-cd)                                                  |
+| Direcționez rapoarte de buguri din Slack spre pull request-uri | [Slack](/docs/slack)                                                                                                  |
+| Fac debugging la aplicații web live                             | [Chrome](/docs/chrome)                                                                                                       |
+| Construiesc agenți personalizați pentru workflow-urile mele | [Agent SDK](https://platform.claude.com/docs/en/agent-sdk/overview)                                                   |
+
+## Pași următori
+
+Odată ce ai instalat Claude Code, aceste ghiduri te ajută să aprofundezi.
+
+* [Quickstart](/docs/quickstart): parcurge primul tău task real, de la explorarea unui codebase până la commit-ul unui fix
+* Avansează cu [bune practici](/docs/best-practices) și [workflow-uri comune](/docs/common-workflows)
+* [Setări](/docs/settings): personalizează Claude Code pentru workflow-ul tău
+* [Troubleshooting](/docs/troubleshooting): soluții pentru probleme comune
+* [code.claude.com](https://code.claude.com/): demo-uri, prețuri și detalii despre produs

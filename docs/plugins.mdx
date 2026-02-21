@@ -1,0 +1,422 @@
+---
+title: "Creează plugin-uri"
+description: "Creează plugin-uri personalizate pentru a extinde Claude Code cu skill-uri, agenți, hook-uri și servere MCP."
+---
+
+Plugin-urile îți permit să extinzi Claude Code cu funcționalități personalizate care pot fi distribuite între proiecte și echipe. Acest ghid acoperă crearea propriilor plugin-uri cu skill-uri, agenți, hook-uri și servere MCP.
+
+Vrei să instalezi plugin-uri existente? Vezi [Descoperă și instalează plugin-uri](/docs/discover-plugins). Pentru specificații tehnice complete, vezi [Referință plugin-uri](/docs/plugins-reference).
+
+## Când să folosești plugin-uri vs configurare standalone
+
+Claude Code suportă două modalități de a adăuga skill-uri, agenți și hook-uri personalizate:
+
+| Abordare                                                    | Nume skill-uri       | Ideal pentru                                                                                    |
+| :---------------------------------------------------------- | :------------------- | :---------------------------------------------------------------------------------------------- |
+| **Standalone** (directorul `.claude/`)                      | `/hello`             | Workflow-uri personale, personalizări specifice proiectului, experimente rapide                  |
+| **Plugin-uri** (directoare cu `.claude-plugin/plugin.json`) | `/plugin-name:hello` | Distribuire către colegi, distribuire în comunitate, release-uri versionate, reutilizare între proiecte |
+
+**Folosește configurarea standalone când**:
+
+* Personalizezi Claude Code pentru un singur proiect
+* Configurarea este personală și nu trebuie distribuită
+* Experimentezi cu skill-uri sau hook-uri înainte de a le împacheta
+* Vrei nume scurte de skill-uri precum `/hello` sau `/review`
+
+**Folosește plugin-uri când**:
+
+* Vrei să distribui funcționalitatea echipei sau comunității
+* Ai nevoie de aceleași skill-uri/agenți în mai multe proiecte
+* Vrei control de versiune și actualizări ușoare pentru extensiile tale
+* Distribui printr-un marketplace
+* Ești de acord cu skill-uri cu namespace precum `/my-plugin:hello` (namespace-ul previne conflictele între plugin-uri)
+
+<Tip>
+  Începe cu configurare standalone în `.claude/` pentru iterare rapidă, apoi [convertește într-un plugin](#convert-existing-configurations-to-plugins) când ești gata să distribui.
+</Tip>
+
+## Quickstart
+
+Acest quickstart te ghidează prin crearea unui plugin cu un skill personalizat. Vei crea un manifest (fișierul de configurare care definește plugin-ul tău), vei adăuga un skill și îl vei testa local folosind flag-ul `--plugin-dir`.
+
+### Cerințe preliminare
+
+* Claude Code [instalat și autentificat](/docs/quickstart#step-1-install-claude-code)
+* Claude Code versiunea 1.0.33 sau mai recentă (rulează `claude --version` pentru a verifica)
+
+<Note>
+  Dacă nu vezi comanda `/plugin`, actualizează Claude Code la ultima versiune. Vezi [Troubleshooting](/docs/troubleshooting) pentru instrucțiuni de upgrade.
+</Note>
+
+### Creează primul tău plugin
+
+<Steps>
+  <Step title="Creează directorul plugin-ului">
+    Fiecare plugin se află în propriul director care conține un manifest și skill-urile, agenții sau hook-urile tale. Creează unul acum:
+
+    ```bash 
+    mkdir my-first-plugin
+    ```
+  </Step>
+
+  <Step title="Creează manifestul plugin-ului">
+    Fișierul manifest la `.claude-plugin/plugin.json` definește identitatea plugin-ului tău: numele, descrierea și versiunea. Claude Code folosește aceste metadate pentru a afișa plugin-ul în managerul de plugin-uri.
+
+    Creează directorul `.claude-plugin` în interiorul folderului plugin-ului:
+
+    ```bash 
+    mkdir my-first-plugin/.claude-plugin
+    ```
+
+    Apoi creează `my-first-plugin/.claude-plugin/plugin.json` cu acest conținut:
+
+    ```json my-first-plugin/.claude-plugin/plugin.json
+    {
+    "name": "my-first-plugin",
+    "description": "A greeting plugin to learn the basics",
+    "version": "1.0.0",
+    "author": {
+    "name": "Your Name"
+    }
+    }
+    ```
+
+    | Câmp          | Scop                                                                                                   |
+    | :------------ | :----------------------------------------------------------------------------------------------------- |
+    | `name`        | Identificator unic și namespace pentru skill-uri. Skill-urile sunt prefixate cu acesta (ex. `/my-first-plugin:hello`). |
+    | `description` | Afișat în managerul de plugin-uri la navigare sau instalare.                                           |
+    | `version`     | Urmărește release-urile folosind [semantic versioning](/docs/plugins-reference#version-management).       |
+    | `author`      | Opțional. Util pentru atribuire.                                                                       |
+
+    Pentru câmpuri suplimentare precum `homepage`, `repository` și `license`, vezi [schema completă a manifestului](/docs/plugins-reference#plugin-manifest-schema).
+  </Step>
+
+  <Step title="Adaugă un skill">
+    Skill-urile se află în directorul `skills/`. Fiecare skill este un folder care conține un fișier `SKILL.md`. Numele folderului devine numele skill-ului, prefixat cu namespace-ul plugin-ului (`hello/` într-un plugin numit `my-first-plugin` creează `/my-first-plugin:hello`).
+
+    Creează un director de skill în folderul plugin-ului:
+
+    ```bash 
+    mkdir -p my-first-plugin/skills/hello
+    ```
+
+    Apoi creează `my-first-plugin/skills/hello/SKILL.md` cu acest conținut:
+
+    ```markdown my-first-plugin/skills/hello/SKILL.md
+    ---
+    description: Greet the user with a friendly message
+    disable-model-invocation: true
+    ---
+
+    Greet the user warmly and ask how you can help them today.
+    ```
+  </Step>
+
+  <Step title="Testează plugin-ul">
+    Rulează Claude Code cu flag-ul `--plugin-dir` pentru a încărca plugin-ul:
+
+    ```bash 
+    claude --plugin-dir ./my-first-plugin
+    ```
+
+    Odată ce Claude Code pornește, încearcă noul tău skill:
+
+    ```shell 
+    /my-first-plugin:hello
+    ```
+
+    Vei vedea că Claude răspunde cu un salut. Rulează `/help` pentru a vedea skill-ul tău listat sub namespace-ul plugin-ului.
+
+    <Note>
+      **De ce namespace?** Skill-urile din plugin-uri sunt întotdeauna cu namespace (precum `/greet:hello`) pentru a preveni conflictele când mai multe plugin-uri au skill-uri cu același nume.
+
+      Pentru a schimba prefixul namespace-ului, actualizează câmpul `name` din `plugin.json`.
+    </Note>
+  </Step>
+
+  <Step title="Adaugă argumente la skill">
+    Fă skill-ul dinamic acceptând input de la utilizator. Placeholder-ul `$ARGUMENTS` captează orice text pe care utilizatorul îl furnizează după numele skill-ului.
+
+    Actualizează fișierul `SKILL.md`:
+
+    ```markdown my-first-plugin/skills/hello/SKILL.md
+    ---
+    description: Greet the user with a personalized message
+    ---
+
+    # Hello Skill
+
+    Greet the user named "$ARGUMENTS" warmly and ask how you can help them today. Make the greeting personal and encouraging.
+    ```
+
+    Repornește Claude Code pentru a prelua modificările, apoi încearcă skill-ul cu numele tău:
+
+    ```shell 
+    /my-first-plugin:hello Alex
+    ```
+
+    Claude te va saluta pe nume. Pentru mai multe despre transmiterea argumentelor la skill-uri, vezi [Skill-uri](/docs/skills#pass-arguments-to-skills).
+  </Step>
+</Steps>
+
+Ai creat și testat cu succes un plugin cu aceste componente cheie:
+
+* **Manifestul plugin-ului** (`.claude-plugin/plugin.json`): descrie metadatele plugin-ului
+* **Directorul de skill-uri** (`skills/`): conține skill-urile personalizate
+* **Argumentele skill-urilor** (`$ARGUMENTS`): captează input-ul utilizatorului pentru comportament dinamic
+
+<Tip>
+  Flag-ul `--plugin-dir` este util pentru development și testare. Când ești gata să distribui plugin-ul altora, vezi [Creează și distribuie un marketplace de plugin-uri](/docs/plugin-marketplaces).
+</Tip>
+
+## Privire de ansamblu asupra structurii plugin-urilor
+
+Ai creat un plugin cu un skill, dar plugin-urile pot include mult mai mult: agenți personalizați, hook-uri, servere MCP și servere LSP.
+
+<Warning>
+  **Greșeală frecventă**: Nu pune `commands/`, `agents/`, `skills/` sau `hooks/` în interiorul directorului `.claude-plugin/`. Doar `plugin.json` intră în `.claude-plugin/`. Toate celelalte directoare trebuie să fie la nivelul rădăcină al plugin-ului.
+</Warning>
+
+| Director          | Locație     | Scop                                                                           |
+| :---------------- | :---------- | :----------------------------------------------------------------------------- |
+| `.claude-plugin/` | Rădăcina plugin-ului | Conține manifestul `plugin.json` (opțional dacă componentele folosesc locații implicite) |
+| `commands/`       | Rădăcina plugin-ului | Skill-uri ca fișiere Markdown                                                  |
+| `agents/`         | Rădăcina plugin-ului | Definiții de agenți personalizați                                              |
+| `skills/`         | Rădăcina plugin-ului | Agent Skills cu fișiere `SKILL.md`                                             |
+| `hooks/`          | Rădăcina plugin-ului | Handlere de evenimente în `hooks.json`                                         |
+| `.mcp.json`       | Rădăcina plugin-ului | Configurări servere MCP                                                        |
+| `.lsp.json`       | Rădăcina plugin-ului | Configurări servere LSP pentru code intelligence                               |
+| `settings.json`   | Rădăcina plugin-ului | [Setări](/docs/settings) implicite aplicate când plugin-ul este activat          |
+
+<Note>
+  **Pași următori**: Gata să adaugi mai multe feature-uri? Sari la [Dezvoltă plugin-uri mai complexe](#develop-more-complex-plugins) pentru a adăuga agenți, hook-uri, servere MCP și servere LSP. Pentru specificații tehnice complete ale tuturor componentelor de plugin, vezi [Referință plugin-uri](/docs/plugins-reference).
+</Note>
+
+## Dezvoltă plugin-uri mai complexe
+
+Odată ce te-ai obișnuit cu plugin-urile de bază, poți crea extensii mai sofisticate.
+
+### Adaugă Skill-uri la plugin-ul tău
+
+Plugin-urile pot include [Agent Skills](/docs/skills) pentru a extinde capabilitățile lui Claude. Skill-urile sunt invocate de model: Claude le folosește automat în funcție de contextul task-ului.
+
+Adaugă un director `skills/` la rădăcina plugin-ului cu foldere de Skill-uri care conțin fișiere `SKILL.md`:
+
+```
+my-plugin/
+├── .claude-plugin/
+│   └── plugin.json
+└── skills/
+    └── code-review/
+        └── SKILL.md
+```
+
+Fiecare `SKILL.md` are nevoie de frontmatter cu câmpurile `name` și `description`, urmate de instrucțiuni:
+
+```yaml 
+---
+name: code-review
+description: Reviews code for best practices and potential issues. Use when reviewing code, checking PRs, or analyzing code quality.
+---
+
+When reviewing code, check for:
+1. Code organization and structure
+2. Error handling
+3. Security concerns
+4. Test coverage
+```
+
+După instalarea plugin-ului, repornește Claude Code pentru a încărca Skill-urile. Pentru ghid complet de creare a Skill-urilor incluzând dezvăluire progresivă și restricții de tool-uri, vezi [Agent Skills](/docs/skills).
+
+### Adaugă servere LSP la plugin-ul tău
+
+<Tip>
+  Pentru limbaje comune precum TypeScript, Python și Rust, instalează plugin-urile LSP pre-construite din marketplace-ul oficial. Creează plugin-uri LSP personalizate doar când ai nevoie de suport pentru limbaje care nu sunt deja acoperite.
+</Tip>
+
+LSP (Language Server Protocol) oferă lui Claude code intelligence în timp real. Dacă ai nevoie de suport pentru un limbaj care nu are un plugin LSP oficial, poți crea propriul tău adăugând un fișier `.lsp.json` la plugin:
+
+```json .lsp.json
+{
+  "go": {
+    "command": "gopls",
+    "args": ["serve"],
+    "extensionToLanguage": {
+      ".go": "go"
+    }
+  }
+}
+```
+
+Utilizatorii care instalează plugin-ul tău trebuie să aibă binarul language server instalat pe mașina lor.
+
+Pentru opțiuni complete de configurare LSP, vezi [Servere LSP](/docs/plugins-reference#lsp-servers).
+
+### Livrează setări implicite cu plugin-ul tău
+
+Plugin-urile pot include un fișier `settings.json` la rădăcina plugin-ului pentru a aplica configurare implicită când plugin-ul este activat. Momentan, doar cheia `agent` este suportată.
+
+Setarea `agent` activează unul dintre [agenții personalizați](/docs/sub-agents) ai plugin-ului ca thread principal, aplicând system prompt-ul, restricțiile de tool-uri și modelul acestuia. Asta permite unui plugin să schimbe modul în care Claude Code se comportă implicit când este activat.
+
+```json settings.json
+{
+  "agent": "security-reviewer"
+}
+```
+
+Acest exemplu activează agentul `security-reviewer` definit în directorul `agents/` al plugin-ului. Setările din `settings.json` au prioritate față de `settings` declarate în `plugin.json`. Cheile necunoscute sunt ignorate silențios.
+
+### Organizează plugin-uri complexe
+
+Pentru plugin-uri cu multe componente, organizează structura directoarelor după funcționalitate. Pentru layout-uri complete de directoare și pattern-uri de organizare, vezi [Structura directoarelor plugin-ului](/docs/plugins-reference#plugin-directory-structure).
+
+### Testează plugin-urile local
+
+Folosește flag-ul `--plugin-dir` pentru a testa plugin-urile în timpul development-ului. Acesta încarcă plugin-ul direct fără a necesita instalare.
+
+```bash 
+claude --plugin-dir ./my-plugin
+```
+
+Pe măsură ce faci modificări la plugin, repornește Claude Code pentru a prelua actualizările. Testează componentele plugin-ului:
+
+* Încearcă skill-urile cu `/plugin-name:skill-name`
+* Verifică dacă agenții apar în `/agents`
+* Verifică dacă hook-urile funcționează conform așteptărilor
+
+<Tip>
+  Poți încărca mai multe plugin-uri simultan specificând flag-ul de mai multe ori:
+
+  ```bash 
+  claude --plugin-dir ./plugin-one --plugin-dir ./plugin-two
+  ```
+</Tip>
+
+### Diagnosticarea problemelor cu plugin-uri
+
+Dacă plugin-ul tău nu funcționează conform așteptărilor:
+
+1. **Verifică structura**: Asigură-te că directoarele sunt la rădăcina plugin-ului, nu în `.claude-plugin/`
+2. **Testează componentele individual**: Verifică fiecare comandă, agent și hook separat
+3. **Folosește instrumente de validare și troubleshooting**: Vezi [Instrumente de troubleshooting și development](/docs/plugins-reference#debugging-and-development-tools) pentru comenzi CLI și tehnici de troubleshooting
+
+### Distribuie plugin-urile tale
+
+Când plugin-ul tău este gata de distribuit:
+
+1. **Adaugă documentație**: Include un `README.md` cu instrucțiuni de instalare și utilizare
+2. **Versionează plugin-ul**: Folosește [semantic versioning](/docs/plugins-reference#version-management) în `plugin.json`
+3. **Creează sau folosește un marketplace**: Distribuie prin [marketplace-uri de plugin-uri](/docs/plugin-marketplaces) pentru instalare
+4. **Testează cu alții**: Solicită membrilor echipei să testeze plugin-ul înainte de distribuire mai largă
+
+Odată ce plugin-ul tău este într-un marketplace, alții îl pot instala folosind instrucțiunile din [Descoperă și instalează plugin-uri](/docs/discover-plugins).
+
+<Note>
+  Pentru specificații tehnice complete, tehnici de troubleshooting și strategii de distribuție, vezi [Referință plugin-uri](/docs/plugins-reference).
+</Note>
+
+## Convertește configurările existente în plugin-uri
+
+Dacă ai deja skill-uri sau hook-uri în directorul `.claude/`, le poți converti într-un plugin pentru distribuire mai ușoară.
+
+### Pași de migrare
+
+<Steps>
+  <Step title="Creează structura plugin-ului">
+    Creează un nou director pentru plugin:
+
+    ```bash 
+    mkdir -p my-plugin/.claude-plugin
+    ```
+
+    Creează fișierul manifest la `my-plugin/.claude-plugin/plugin.json`:
+
+    ```json my-plugin/.claude-plugin/plugin.json
+    {
+      "name": "my-plugin",
+      "description": "Migrated from standalone configuration",
+      "version": "1.0.0"
+    }
+    ```
+  </Step>
+
+  <Step title="Copiază fișierele existente">
+    Copiază configurările existente în directorul plugin-ului:
+
+    ```bash 
+    # Copiază comenzile
+    cp -r .claude/commands my-plugin/
+
+    # Copiază agenții (dacă există)
+    cp -r .claude/agents my-plugin/
+
+    # Copiază skill-urile (dacă există)
+    cp -r .claude/skills my-plugin/
+    ```
+  </Step>
+
+  <Step title="Migrează hook-urile">
+    Dacă ai hook-uri în setări, creează un director de hook-uri:
+
+    ```bash 
+    mkdir my-plugin/hooks
+    ```
+
+    Creează `my-plugin/hooks/hooks.json` cu configurarea hook-urilor tale. Copiază obiectul `hooks` din `.claude/settings.json` sau `settings.local.json`, deoarece formatul este același. Comanda primește input-ul hook-ului ca JSON pe stdin, deci folosește `jq` pentru a extrage calea fișierului:
+
+    ```json my-plugin/hooks/hooks.json
+    {
+      "hooks": {
+        "PostToolUse": [
+          {
+            "matcher": "Write|Edit",
+            "hooks": [{ "type": "command", "command": "jq -r '.tool_input.file_path' | xargs npm run lint:fix" }]
+          }
+        ]
+      }
+    }
+    ```
+  </Step>
+
+  <Step title="Testează plugin-ul migrat">
+    Încarcă plugin-ul pentru a verifica că totul funcționează:
+
+    ```bash 
+    claude --plugin-dir ./my-plugin
+    ```
+
+    Testează fiecare componentă: rulează comenzile, verifică dacă agenții apar în `/agents` și verifică dacă hook-urile se declanșează corect.
+  </Step>
+</Steps>
+
+### Ce se schimbă la migrare
+
+| Standalone (`.claude/`)              | Plugin                              |
+| :----------------------------------- | :---------------------------------- |
+| Disponibil doar într-un singur proiect | Poate fi distribuit prin marketplace-uri |
+| Fișiere în `.claude/commands/`       | Fișiere în `plugin-name/commands/`  |
+| Hook-uri în `settings.json`          | Hook-uri în `hooks/hooks.json`      |
+| Trebuie copiat manual pentru a distribui | Instalare cu `/plugin install`     |
+
+<Note>
+  După migrare, poți elimina fișierele originale din `.claude/` pentru a evita duplicatele. Versiunea din plugin va avea prioritate când este încărcată.
+</Note>
+
+## Pași următori
+
+Acum că înțelegi sistemul de plugin-uri Claude Code, iată căi sugerate pentru obiective diferite:
+
+### Pentru utilizatorii de plugin-uri
+
+* [Descoperă și instalează plugin-uri](/docs/discover-plugins): navighează marketplace-urile și instalează plugin-uri
+* [Configurează marketplace-uri de echipă](/docs/discover-plugins#configure-team-marketplaces): configurează plugin-uri la nivel de repository pentru echipa ta
+
+### Pentru dezvoltatorii de plugin-uri
+
+* [Creează și distribuie un marketplace](/docs/plugin-marketplaces): împachetează și distribuie plugin-urile tale
+* [Referință plugin-uri](/docs/plugins-reference): specificații tehnice complete
+* Aprofundează componentele specifice ale plugin-urilor:
+  * [Skill-uri](/docs/skills): detalii despre dezvoltarea skill-urilor
+  * [Subagenți](/docs/sub-agents): configurarea și capabilitățile agenților
+  * [Hook-uri](/docs/hooks): gestionarea evenimentelor și automatizare
+  * [MCP](/docs/mcp): integrarea tool-urilor externe

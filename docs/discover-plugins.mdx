@@ -1,0 +1,390 @@
+---
+title: "Descoperă și instalează plugin-uri prebuilt prin marketplace-uri"
+description: "Găsește și instalează plugin-uri din marketplace-uri pentru a extinde Claude Code cu comenzi, agenți și capabilități noi."
+---
+
+Plugin-urile extind Claude Code cu skill-uri, agenți, hook-uri și servere MCP. Marketplace-urile de plugin-uri sunt cataloage care te ajută să descoperi și să instalezi aceste extensii fără să le construiești tu.
+
+Vrei să creezi și să distribui propriul marketplace? Vezi [Creează și distribuie un marketplace de plugin-uri](/docs/plugin-marketplaces).
+
+## Cum funcționează marketplace-urile
+
+Un marketplace este un catalog de plugin-uri pe care altcineva le-a creat și distribuit. Utilizarea unui marketplace este un proces în doi pași:
+
+<Steps>
+  <Step title="Adaugă marketplace-ul">
+    Aceasta înregistrează catalogul în Claude Code pentru a putea naviga ce este disponibil. Niciun plugin nu este instalat încă.
+  </Step>
+
+  <Step title="Instalează plugin-uri individuale">
+    Navighează catalogul și instalează plugin-urile dorite.
+  </Step>
+</Steps>
+
+Gândește-te la asta ca la adăugarea unui app store: adăugarea magazinului îți dă acces să navighezi colecția sa, dar tot tu alegi ce aplicații să descarci individual.
+
+## Marketplace-ul oficial Anthropic
+
+Marketplace-ul oficial Anthropic (`claude-plugins-official`) este disponibil automat când pornești Claude Code. Rulează `/plugin` și mergi la tab-ul **Discover** pentru a vedea ce este disponibil.
+
+Pentru a instala un plugin din marketplace-ul oficial:
+
+```shell 
+/plugin install plugin-name@claude-plugins-official
+```
+
+<Note>
+  Marketplace-ul oficial este administrat de Anthropic. Pentru a distribui propriile plugin-uri, [creează-ți propriul marketplace](/docs/plugin-marketplaces) și distribuie-l utilizatorilor.
+</Note>
+
+Marketplace-ul oficial include mai multe categorii de plugin-uri:
+
+### Code intelligence
+
+Plugin-urile de code intelligence activează tool-ul LSP built-in al Claude Code, permițând lui Claude să sară la definiții, a găsi referințe și a vedea erori de tip imediat după editări. Aceste plugin-uri configurează conexiuni [Language Server Protocol](https://microsoft.github.io/language-server-protocol/), aceeași tehnologie care alimentează code intelligence-ul VS Code.
+
+Aceste plugin-uri necesită binarul language server instalat pe sistemul tău. Dacă ai deja un language server instalat, Claude te poate prompt-a să instalezi plugin-ul corespunzător când deschizi un proiect.
+
+| Limbaj     | Plugin              | Binar necesar                |
+| :--------- | :------------------ | :--------------------------- |
+| C/C++      | `clangd-lsp`        | `clangd`                     |
+| C#         | `csharp-lsp`        | `csharp-ls`                  |
+| Go         | `gopls-lsp`         | `gopls`                      |
+| Java       | `jdtls-lsp`         | `jdtls`                      |
+| Kotlin     | `kotlin-lsp`        | `kotlin-language-server`     |
+| Lua        | `lua-lsp`           | `lua-language-server`        |
+| PHP        | `php-lsp`           | `intelephense`               |
+| Python     | `pyright-lsp`       | `pyright-langserver`         |
+| Rust       | `rust-analyzer-lsp` | `rust-analyzer`              |
+| Swift      | `swift-lsp`         | `sourcekit-lsp`              |
+| TypeScript | `typescript-lsp`    | `typescript-language-server` |
+
+Poți de asemenea [crea propriul plugin LSP](/docs/plugins-reference#lsp-servers) pentru alte limbaje.
+
+<Note>
+  Dacă vezi `Executable not found in $PATH` în tab-ul Errors din `/plugin` după instalarea unui plugin, instalează binarul necesar din tabelul de mai sus.
+</Note>
+
+#### Ce câștigă Claude din plugin-urile de code intelligence
+
+Odată ce un plugin de code intelligence este instalat și binarul language server-ului este disponibil, Claude câștigă două capabilități:
+
+* **Diagnostice automate**: după fiecare editare pe care o face Claude, language server-ul analizează modificările și raportează erori și avertismente înapoi automat. Claude vede erori de tip, importuri lipsă și probleme de sintaxă fără să fie nevoie să ruleze un compilator sau linter. Dacă Claude introduce o eroare, o observă și corectează problema în același turn. Aceasta nu necesită configurare suplimentară dincolo de instalarea plugin-ului. Poți vedea diagnosticele inline apăsând **Ctrl+O** când apare indicatorul „diagnostics found".
+* **Navigare cod**: Claude poate folosi language server-ul pentru a sări la definiții, a găsi referințe, a obține informații de tip la hover, a lista simboluri, a găsi implementări și a urmări ierarhii de apeluri. Aceste operații oferă lui Claude o navigare mai precisă decât căutarea bazată pe grep, deși disponibilitatea poate varia în funcție de limbaj și mediu.
+
+Dacă întâmpini probleme, vezi [Troubleshooting code intelligence](#code-intelligence-issues).
+
+### Integrări externe
+
+Aceste plugin-uri vin cu servere [MCP](/docs/mcp) pre-configurate ca să poți conecta Claude la servicii externe fără configurare manuală:
+
+* **Control sursă**: `github`, `gitlab`
+* **Management proiecte**: `atlassian` (Jira/Confluence), `asana`, `linear`, `notion`
+* **Design**: `figma`
+* **Infrastructură**: `vercel`, `firebase`, `supabase`
+* **Comunicare**: `slack`
+* **Monitorizare**: `sentry`
+
+### Workflow-uri de development
+
+Plugin-uri care adaugă comenzi și agenți pentru task-uri comune de development:
+
+* **commit-commands**: Workflow-uri Git de commit incluzând commit, push și crearea de PR-uri
+* **pr-review-toolkit**: Agenți specializați pentru recenzarea pull request-urilor
+* **agent-sdk-dev**: Tool-uri pentru construirea cu Claude Agent SDK
+* **plugin-dev**: Toolkit pentru crearea propriilor plugin-uri
+
+### Stiluri de output
+
+Personalizează modul în care Claude răspunde:
+
+* **explanatory-output-style**: Insight-uri educaționale despre alegerile de implementare
+* **learning-output-style**: Mod interactiv de învățare pentru dezvoltarea skill-urilor
+
+## Încearcă: adaugă marketplace-ul demo
+
+Anthropic administrează de asemenea un [marketplace demo de plugin-uri](https://github.com/anthropics/claude-code/tree/main/plugins) (`claude-code-plugins`) cu plugin-uri exemplu care arată ce este posibil cu sistemul de plugin-uri. Spre deosebire de marketplace-ul oficial, pe acesta trebuie să-l adaugi manual.
+
+<Steps>
+  <Step title="Adaugă marketplace-ul">
+    Din Claude Code, rulează comanda `plugin marketplace add` pentru marketplace-ul `anthropics/claude-code`:
+
+    ```shell 
+    /plugin marketplace add anthropics/claude-code
+    ```
+
+    Aceasta descarcă catalogul marketplace-ului și face plugin-urile sale disponibile pentru tine.
+  </Step>
+
+  <Step title="Navighează plugin-urile disponibile">
+    Rulează `/plugin` pentru a deschide managerul de plugin-uri. Aceasta deschide o interfață cu tab-uri prin care poți naviga folosind **Tab** (sau **Shift+Tab** pentru înapoi):
+
+    * **Discover**: navighează plugin-urile disponibile din toate marketplace-urile tale
+    * **Installed**: vizualizează și gestionează plugin-urile instalate
+    * **Marketplaces**: adaugă, elimină sau actualizează marketplace-urile adăugate
+    * **Errors**: vizualizează orice erori de încărcare a plugin-urilor
+
+    Mergi la tab-ul **Discover** pentru a vedea plugin-urile din marketplace-ul pe care tocmai l-ai adăugat.
+  </Step>
+
+  <Step title="Instalează un plugin">
+    Selectează un plugin pentru a vedea detaliile sale, apoi alege un scope de instalare:
+
+    * **User scope**: instalare pentru tine în toate proiectele
+    * **Project scope**: instalare pentru toți colaboratorii pe acest repository
+    * **Local scope**: instalare pentru tine doar în acest repository
+
+    De exemplu, selectează **commit-commands** (un plugin care adaugă comenzi de workflow git) și instalează-l în scope-ul user.
+
+    Poți instala de asemenea direct din linia de comandă:
+
+    ```shell 
+    /plugin install commit-commands@anthropics-claude-code
+    ```
+
+    Vezi [Scope-uri de configurare](/docs/settings#configuration-scopes) pentru a afla mai multe despre scope-uri.
+  </Step>
+
+  <Step title="Folosește noul tău plugin">
+    După instalare, comenzile plugin-ului sunt disponibile imediat. Comenzile plugin-urilor sunt cu namespace după numele plugin-ului, deci **commit-commands** oferă comenzi precum `/commit-commands:commit`.
+
+    Încearcă făcând o modificare într-un fișier și rulând:
+
+    ```shell 
+    /commit-commands:commit
+    ```
+
+    Aceasta face stage la modificări, generează un mesaj de commit și creează commit-ul.
+
+    Fiecare plugin funcționează diferit. Verifică descrierea plugin-ului în tab-ul **Discover** sau pagina sa de start pentru a afla ce comenzi și capabilități oferă.
+  </Step>
+</Steps>
+
+Restul acestui ghid acoperă toate modalitățile de a adăuga marketplace-uri, instala plugin-uri și gestiona configurarea.
+
+## Adaugă marketplace-uri
+
+Folosește comanda `/plugin marketplace add` pentru a adăuga marketplace-uri din surse diferite.
+
+<Tip>
+  **Scurtături**: Poți folosi `/plugin market` în loc de `/plugin marketplace`, și `rm` în loc de `remove`.
+</Tip>
+
+* **Repository-uri GitHub**: formatul `owner/repo` (de exemplu, `anthropics/claude-code`)
+* **URL-uri Git**: orice URL de repository git (GitLab, Bitbucket, self-hosted)
+* **Căi locale**: directoare sau căi directe către fișiere `marketplace.json`
+* **URL-uri remote**: URL-uri directe către fișiere `marketplace.json` găzduite
+
+### Adaugă de pe GitHub
+
+Adaugă un repository GitHub care conține un fișier `.claude-plugin/marketplace.json` folosind formatul `owner/repo` — unde `owner` este username-ul sau organizația GitHub și `repo` este numele repository-ului.
+
+De exemplu, `anthropics/claude-code` se referă la repository-ul `claude-code` deținut de `anthropics`:
+
+```shell 
+/plugin marketplace add anthropics/claude-code
+```
+
+### Adaugă de pe alte host-uri Git
+
+Adaugă orice repository git furnizând URL-ul complet. Funcționează cu orice host Git, inclusiv GitLab, Bitbucket și servere self-hosted:
+
+Folosind HTTPS:
+
+```shell 
+/plugin marketplace add https://gitlab.com/company/plugins.git
+```
+
+Folosind SSH:
+
+```shell 
+/plugin marketplace add git@gitlab.com:company/plugins.git
+```
+
+Pentru a adăuga un branch sau tag specific, adaugă `#` urmat de ref:
+
+```shell 
+/plugin marketplace add https://gitlab.com/company/plugins.git#v1.0.0
+```
+
+### Adaugă din căi locale
+
+Adaugă un director local care conține un fișier `.claude-plugin/marketplace.json`:
+
+```shell 
+/plugin marketplace add ./my-marketplace
+```
+
+Poți adăuga de asemenea o cale directă către un fișier `marketplace.json`:
+
+```shell 
+/plugin marketplace add ./path/to/marketplace.json
+```
+
+### Adaugă de la URL-uri remote
+
+Adaugă un fișier `marketplace.json` remote prin URL:
+
+```shell 
+/plugin marketplace add https://example.com/marketplace.json
+```
+
+<Note>
+  Marketplace-urile bazate pe URL au unele limitări comparativ cu marketplace-urile bazate pe Git. Dacă întâmpini erori „path not found" la instalarea plugin-urilor, vezi [Troubleshooting](/docs/plugin-marketplaces#plugins-with-relative-paths-fail-in-url-based-marketplaces).
+</Note>
+
+## Instalează plugin-uri
+
+Odată ce ai adăugat marketplace-uri, poți instala plugin-uri direct (se instalează în scope-ul user implicit):
+
+```shell 
+/plugin install plugin-name@marketplace-name
+```
+
+Pentru a alege un [scope de instalare](/docs/settings#configuration-scopes) diferit, folosește interfața interactivă: rulează `/plugin`, mergi la tab-ul **Discover** și apasă **Enter** pe un plugin. Vei vedea opțiuni pentru:
+
+* **User scope** (implicit): instalare pentru tine în toate proiectele
+* **Project scope**: instalare pentru toți colaboratorii pe acest repository (adaugă în `.claude/settings.json`)
+* **Local scope**: instalare pentru tine doar în acest repository (nedistribuit colaboratorilor)
+
+Poți vedea și plugin-uri cu scope **managed** — acestea sunt instalate de administratori prin [setări administrate](/docs/settings#settings-files) și nu pot fi modificate.
+
+Rulează `/plugin` și mergi la tab-ul **Installed** pentru a vedea plugin-urile grupate pe scope.
+
+<Warning>
+  Asigură-te că ai încredere în plugin înainte de a-l instala. Anthropic nu controlează ce servere MCP, fișiere sau alte softuri sunt incluse în plugin-uri și nu poate verifica dacă funcționează conform intenției. Verifică pagina de start a fiecărui plugin pentru mai multe informații.
+</Warning>
+
+## Gestionează plugin-urile instalate
+
+Rulează `/plugin` și mergi la tab-ul **Installed** pentru a vizualiza, activa, dezactiva sau dezinstala plugin-urile tale. Tastează pentru a filtra lista după numele sau descrierea plugin-ului.
+
+Poți de asemenea gestiona plugin-urile cu comenzi directe.
+
+Dezactivează un plugin fără a-l dezinstala:
+
+```shell 
+/plugin disable plugin-name@marketplace-name
+```
+
+Reactivează un plugin dezactivat:
+
+```shell 
+/plugin enable plugin-name@marketplace-name
+```
+
+Elimină complet un plugin:
+
+```shell 
+/plugin uninstall plugin-name@marketplace-name
+```
+
+Opțiunea `--scope` îți permite să țintești un scope specific cu comenzile CLI:
+
+```shell 
+claude plugin install formatter@your-org --scope project
+claude plugin uninstall formatter@your-org --scope project
+```
+
+## Gestionează marketplace-urile
+
+Poți gestiona marketplace-urile prin interfața interactivă `/plugin` sau cu comenzi CLI.
+
+### Folosește interfața interactivă
+
+Rulează `/plugin` și mergi la tab-ul **Marketplaces** pentru a:
+
+* Vizualiza toate marketplace-urile adăugate cu sursele și starea lor
+* Adăuga marketplace-uri noi
+* Actualiza listările marketplace-urilor pentru a descărca cele mai recente plugin-uri
+* Elimina marketplace-uri de care nu mai ai nevoie
+
+### Folosește comenzi CLI
+
+Poți de asemenea gestiona marketplace-urile cu comenzi directe.
+
+Listează toate marketplace-urile configurate:
+
+```shell 
+/plugin marketplace list
+```
+
+Actualizează listările de plugin-uri dintr-un marketplace:
+
+```shell 
+/plugin marketplace update marketplace-name
+```
+
+Elimină un marketplace:
+
+```shell 
+/plugin marketplace remove marketplace-name
+```
+
+<Warning>
+  Eliminarea unui marketplace va dezinstala orice plugin-uri instalate din acesta.
+</Warning>
+
+### Configurează auto-actualizări
+
+Claude Code poate actualiza automat marketplace-urile și plugin-urile instalate la pornire. Când auto-actualizarea este activată pentru un marketplace, Claude Code reîmprospătează datele marketplace-ului și actualizează plugin-urile instalate la ultimele versiuni. Dacă vreun plugin a fost actualizat, vei vedea o notificare care sugerează repornirea Claude Code.
+
+Comută auto-actualizarea pentru marketplace-uri individuale prin UI:
+
+1. Rulează `/plugin` pentru a deschide managerul de plugin-uri
+2. Selectează **Marketplaces**
+3. Alege un marketplace din listă
+4. Selectează **Enable auto-update** sau **Disable auto-update**
+
+Marketplace-urile oficiale Anthropic au auto-actualizarea activată implicit. Marketplace-urile terțe și cele locale de development au auto-actualizarea dezactivată implicit.
+
+Pentru a dezactiva complet toate actualizările automate atât pentru Claude Code cât și pentru toate plugin-urile, setează variabila de mediu `DISABLE_AUTOUPDATER`. Vezi [Actualizări automate](/docs/setup#auto-updates) pentru detalii.
+
+Pentru a păstra actualizările automate ale plugin-urilor activate dezactivând actualizările Claude Code, setează `FORCE_AUTOUPDATE_PLUGINS=true` împreună cu `DISABLE_AUTOUPDATER`:
+
+```shell 
+export DISABLE_AUTOUPDATER=true
+export FORCE_AUTOUPDATE_PLUGINS=true
+```
+
+Aceasta este utilă când vrei să gestionezi manual actualizările Claude Code dar totuși să primești actualizări automate ale plugin-urilor.
+
+## Configurează marketplace-uri de echipă
+
+Administratorii de echipă pot configura instalarea automată de marketplace-uri pentru proiecte adăugând configurarea marketplace-ului în `.claude/settings.json`. Când membrii echipei au încredere în folderul repository-ului, Claude Code îi prompt-ează să instaleze aceste marketplace-uri și plugin-uri.
+
+Pentru opțiuni complete de configurare inclusiv `extraKnownMarketplaces` și `enabledPlugins`, vezi [Setări plugin](/docs/settings#plugin-settings).
+
+## Troubleshooting
+
+### Comanda /plugin nu este recunoscută
+
+Dacă vezi „unknown command" sau comanda `/plugin` nu apare:
+
+1. **Verifică versiunea**: Rulează `claude --version`. Plugin-urile necesită versiunea 1.0.33 sau mai recentă.
+2. **Actualizează Claude Code**:
+   * **Homebrew**: `brew upgrade claude-code`
+   * **npm**: `npm update -g @anthropic-ai/claude-code`
+   * **Installer nativ**: Rulează din nou comanda de instalare de la [Setup](/docs/setup)
+3. **Repornește Claude Code**: După actualizare, repornește terminalul și rulează `claude` din nou.
+
+### Probleme frecvente
+
+* **Marketplace-ul nu se încarcă**: Verifică dacă URL-ul este accesibil și dacă `.claude-plugin/marketplace.json` există la cale
+* **Eșecuri la instalarea plugin-urilor**: Verifică dacă URL-urile surselor plugin-urilor sunt accesibile și repository-urile sunt publice (sau ai acces)
+* **Fișiere negăsite după instalare**: Plugin-urile sunt copiate într-un cache, deci căile care referențiază fișiere din afara directorului plugin-ului nu vor funcționa
+* **Skill-urile plugin-ului nu apar**: Golește cache-ul cu `rm -rf ~/.claude/plugins/cache`, repornește Claude Code și reinstalează plugin-ul.
+
+Pentru troubleshooting detaliat cu soluții, vezi [Troubleshooting](/docs/plugin-marketplaces#troubleshooting) în ghidul marketplace-ului. Pentru instrumente de troubleshooting, vezi [Instrumente de troubleshooting și development](/docs/plugins-reference#debugging-and-development-tools).
+
+### Probleme code intelligence
+
+* **Language server-ul nu pornește**: verifică dacă binarul este instalat și disponibil în `$PATH`. Verifică tab-ul Errors din `/plugin` pentru detalii.
+* **Consum mare de memorie**: language servere precum `rust-analyzer` și `pyright` pot consuma memorie semnificativă pe proiecte mari. Dacă întâmpini probleme de memorie, dezactivează plugin-ul cu `/plugin disable <plugin-name>` și bazează-te pe tool-urile built-in de căutare ale lui Claude.
+* **Diagnostice fals pozitive în monorepo-uri**: language serverele pot raporta erori de importuri nerezolvate pentru pachetele interne dacă workspace-ul nu este configurat corect. Acestea nu afectează capacitatea lui Claude de a edita cod.
+
+## Pași următori
+
+* **Construiește propriile plugin-uri**: Vezi [Plugin-uri](/docs/plugins) pentru a crea skill-uri, agenți și hook-uri
+* **Creează un marketplace**: Vezi [Creează un marketplace de plugin-uri](/docs/plugin-marketplaces) pentru a distribui plugin-uri echipei sau comunității tale
+* **Referință tehnică**: Vezi [Referință plugin-uri](/docs/plugins-reference) pentru specificații complete

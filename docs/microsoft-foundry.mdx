@@ -1,0 +1,121 @@
+---
+title: "Claude Code pe Microsoft Foundry"
+description: "Află cum să configurezi Claude Code prin Microsoft Foundry, inclusiv setup, configurare și troubleshooting."
+---
+
+## Cerințe preliminare
+
+Înainte de a configura Claude Code cu Microsoft Foundry, asigură-te că ai:
+
+* Un abonament Azure cu acces la Microsoft Foundry
+* Permisiuni RBAC pentru a crea resurse și deployment-uri Microsoft Foundry
+* Azure CLI instalat și configurat (opțional - necesar doar dacă nu ai alt mecanism pentru obținerea credențialelor)
+
+<Note>
+  Dacă faci deployment Claude Code pentru mai mulți utilizatori, [fixează versiunile modelelor](#4-pin-model-versions) pentru a preveni erorile când Anthropic lansează modele noi.
+</Note>
+
+## Setup
+
+### 1. Provizionează resursa Microsoft Foundry
+
+Mai întâi, creează o resursă Claude în Azure:
+
+1. Navighează la [portalul Microsoft Foundry](https://ai.azure.com/)
+2. Creează o resursă nouă, notând numele resursei
+3. Creează deployment-uri pentru modelele Claude:
+   * Claude Opus
+   * Claude Sonnet
+   * Claude Haiku
+
+### 2. Configurează credențialele Azure
+
+Claude Code suportă două metode de autentificare pentru Microsoft Foundry. Alege metoda care se potrivește cel mai bine cerințelor tale de securitate.
+
+**Opțiunea A: Autentificare cu cheie API**
+
+1. Navighează la resursa ta în portalul Microsoft Foundry
+2. Mergi la secțiunea **Endpoints and keys**
+3. Copiază **API Key**
+4. Setează variabila de mediu:
+
+```bash 
+export ANTHROPIC_FOUNDRY_API_KEY=your-azure-api-key
+```
+
+**Opțiunea B: Autentificare Microsoft Entra ID**
+
+Când `ANTHROPIC_FOUNDRY_API_KEY` nu este setat, Claude Code folosește automat [lanțul implicit de credențiale](https://learn.microsoft.com/en-us/azure/developer/javascript/sdk/authentication/credential-chains#defaultazurecredential-overview) al Azure SDK.
+Acesta suportă o varietate de metode pentru autentificarea workload-urilor locale și remote.
+
+Pe mediile locale, poți folosi de obicei Azure CLI:
+
+```bash 
+az login
+```
+
+<Note>
+  Când folosești Microsoft Foundry, comenzile `/login` și `/logout` sunt dezactivate deoarece autentificarea se face prin credențiale Azure.
+</Note>
+
+### 3. Configurează Claude Code
+
+Setează următoarele variabile de mediu pentru a activa Microsoft Foundry:
+
+```bash 
+# Enable Microsoft Foundry integration
+export CLAUDE_CODE_USE_FOUNDRY=1
+
+# Azure resource name (replace {resource} with your resource name)
+export ANTHROPIC_FOUNDRY_RESOURCE={resource}
+# Or provide the full base URL:
+# export ANTHROPIC_FOUNDRY_BASE_URL=https://{resource}.services.ai.azure.com/anthropic
+```
+
+### 4. Fixează versiunile modelelor
+
+<Warning>
+  Fixează versiuni specifice ale modelelor pentru fiecare deployment. Dacă folosești aliasuri de model (`sonnet`, `opus`, `haiku`) fără fixare, Claude Code poate încerca să folosească o versiune mai nouă a modelului care nu este disponibilă în contul tău Foundry, afectând utilizatorii existenți când Anthropic lansează actualizări. Când creezi deployment-uri Azure, selectează o versiune specifică a modelului în loc de "auto-update to latest."
+</Warning>
+
+Setează variabilele de model pentru a corespunde numelor de deployment pe care le-ai creat la pasul 1:
+
+```bash 
+export ANTHROPIC_DEFAULT_OPUS_MODEL='claude-opus-4-6'
+export ANTHROPIC_DEFAULT_SONNET_MODEL='claude-sonnet-4-6'
+export ANTHROPIC_DEFAULT_HAIKU_MODEL='claude-haiku-4-5'
+```
+
+Pentru ID-urile de model curente și legacy, vezi [Prezentarea modelelor](https://platform.claude.com/docs/en/about-claude/models/overview). Vezi [Configurarea modelelor](/docs/model-config#pin-models-for-third-party-deployments) pentru lista completă de variabile de mediu.
+
+## Configurare Azure RBAC
+
+Rolurile implicite `Azure AI User` și `Cognitive Services User` includ toate permisiunile necesare pentru invocarea modelelor Claude.
+
+Pentru permisiuni mai restrictive, creează un rol personalizat cu următoarele:
+
+```json 
+{
+  "permissions": [
+    {
+      "dataActions": [
+        "Microsoft.CognitiveServices/accounts/providers/*"
+      ]
+    }
+  ]
+}
+```
+
+Pentru detalii, vezi [documentația RBAC Microsoft Foundry](https://learn.microsoft.com/en-us/azure/ai-foundry/concepts/rbac-azure-ai-foundry).
+
+## Troubleshooting
+
+Dacă primești o eroare "Failed to get token from azureADTokenProvider: ChainedTokenCredential authentication failed":
+
+* Configurează Entra ID pe mediu, sau setează `ANTHROPIC_FOUNDRY_API_KEY`.
+
+## Resurse suplimentare
+
+* [Documentație Microsoft Foundry](https://learn.microsoft.com/en-us/azure/ai-foundry/what-is-azure-ai-foundry)
+* [Modele Microsoft Foundry](https://ai.azure.com/explore/models)
+* [Prețuri Microsoft Foundry](https://azure.microsoft.com/en-us/pricing/details/ai-foundry/)

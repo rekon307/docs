@@ -1,0 +1,672 @@
+---
+title: "Claude Code GitHub Actions"
+description: "Află cum să integrezi Claude Code în workflow-ul tău de development cu Claude Code GitHub Actions"
+---
+
+Claude Code GitHub Actions aduce automatizare bazată pe AI în workflow-ul tău GitHub. Cu o simplă mențiune `@claude` în orice PR sau issue, Claude poate analiza codul tău, crea pull request-uri, implementa feature-uri și repara buguri — totul respectând standardele proiectului tău.
+
+<Note>
+  Claude Code GitHub Actions este construit pe baza [Claude
+  Agent SDK](https://platform.claude.com/docs/en/agent-sdk/overview), care permite integrarea programatică a
+  Claude Code în aplicațiile tale. Poți folosi SDK-ul pentru a construi
+  workflow-uri de automatizare personalizate dincolo de GitHub Actions.
+</Note>
+
+<Info>
+  **Claude Opus 4.6 este acum disponibil.** Claude Code GitHub Actions folosesc implicit Sonnet. Pentru a folosi Opus 4.6, configurează [parametrul model](#breaking-changes-reference) la `claude-opus-4-6`.
+</Info>
+
+## De ce să folosești Claude Code GitHub Actions?
+
+* **Creare instantanee de PR-uri**: Descrie ce ai nevoie și Claude creează un PR complet cu toate modificările necesare
+* **Implementare automată de cod**: Transformă issue-urile în cod funcțional cu o singură comandă
+* **Respectă standardele tale**: Claude respectă ghidurile din `CLAUDE.md` și pattern-urile existente de cod
+* **Configurare simplă**: Pornește în câteva minute cu installerul nostru și o cheie API
+* **Securizat implicit**: Codul tău rămâne pe runner-ele GitHub
+
+## Ce poate face Claude?
+
+Claude Code oferă un GitHub Action puternic care transformă modul în care lucrezi cu cod:
+
+### Claude Code Action
+
+Acest GitHub Action îți permite să rulezi Claude Code în workflow-urile tale GitHub Actions. Poți folosi asta pentru a construi orice workflow personalizat pe baza Claude Code.
+
+[Vezi repository-ul →](https://github.com/anthropics/claude-code-action)
+
+## Configurare
+
+## Configurare rapidă
+
+Cel mai simplu mod de a configura această acțiune este prin Claude Code în terminal. Deschide Claude și rulează `/install-github-app`.
+
+Această comandă te ghidează prin configurarea aplicației GitHub și a secretelor necesare.
+
+<Note>
+  * Trebuie să fii admin de repository pentru a instala aplicația GitHub și a adăuga secrete
+  * Aplicația GitHub va cere permisiuni de citire și scriere pentru Contents, Issues și Pull requests
+  * Această metodă de quickstart este disponibilă doar pentru utilizatorii direcți ai API-ului Claude. Dacă
+    folosești AWS Bedrock sau Google Vertex AI, consultă secțiunea [Utilizare cu AWS
+    Bedrock & Google Vertex AI](#using-with-aws-bedrock-%26-google-vertex-ai).
+</Note>
+
+## Configurare manuală
+
+Dacă comanda `/install-github-app` eșuează sau preferi configurare manuală, urmează aceste instrucțiuni:
+
+1. **Instalează aplicația GitHub Claude** în repository-ul tău: [https://github.com/apps/claude](https://github.com/apps/claude)
+
+   Aplicația GitHub Claude necesită următoarele permisiuni de repository:
+
+   * **Contents**: Read & write (pentru a modifica fișierele repository-ului)
+   * **Issues**: Read & write (pentru a răspunde la issue-uri)
+   * **Pull requests**: Read & write (pentru a crea PR-uri și push-a modificări)
+
+   Pentru mai multe detalii despre securitate și permisiuni, consultă [documentația de securitate](https://github.com/anthropics/claude-code-action/blob/main/docs/security.md).
+2. **Adaugă ANTHROPIC\_API\_KEY** la secretele repository-ului tău ([Află cum să folosești secrete în GitHub Actions](https://docs.github.com/en/actions/security-guides/using-secrets-in-github-actions))
+3. **Copiază fișierul de workflow** din [examples/claude.yml](https://github.com/anthropics/claude-code-action/blob/main/examples/claude.yml) în directorul `.github/workflows/` al repository-ului tău
+
+<Tip>
+  După completarea fie a configurării rapide, fie a celei manuale, testează acțiunea menționând `@claude` într-un comentariu de issue sau PR.
+</Tip>
+
+## Actualizare de la Beta
+
+<Warning>
+  Claude Code GitHub Actions v1.0 are breaking changes care necesită actualizarea fișierelor de workflow pentru a face upgrade la v1.0 de la versiunea beta.
+</Warning>
+
+Dacă folosești momentan versiunea beta a Claude Code GitHub Actions, recomandăm să-ți actualizezi workflow-urile pentru a folosi versiunea GA. Noua versiune simplifică configurarea adăugând în același timp feature-uri noi precum detectarea automată a modului.
+
+### Breaking changes
+
+Toți utilizatorii beta trebuie să facă aceste modificări în fișierele de workflow pentru a face upgrade:
+
+1. **Actualizează versiunea acțiunii**: Schimbă `@beta` în `@v1`
+2. **Elimină configurarea modului**: Șterge `mode: "tag"` sau `mode: "agent"` (acum detectat automat)
+3. **Actualizează input-urile de prompt**: Înlocuiește `direct_prompt` cu `prompt`
+4. **Mută opțiunile CLI**: Convertește `max_turns`, `model`, `custom_instructions` etc. în `claude_args`
+
+### Referință breaking changes
+
+| Input vechi Beta        | Input nou v1.0                        |
+| --------------------- | ------------------------------------- |
+| `mode`                | *(Eliminat — detectat automat)*           |
+| `direct_prompt`       | `prompt`                              |
+| `override_prompt`     | `prompt` cu variabile GitHub        |
+| `custom_instructions` | `claude_args: --append-system-prompt` |
+| `max_turns`           | `claude_args: --max-turns`            |
+| `model`               | `claude_args: --model`                |
+| `allowed_tools`       | `claude_args: --allowedTools`         |
+| `disallowed_tools`    | `claude_args: --disallowedTools`      |
+| `claude_env`          | format JSON `settings`                |
+
+### Exemplu Înainte și După
+
+**Versiune beta:**
+
+```yaml 
+- uses: anthropics/claude-code-action@beta
+  with:
+    mode: "tag"
+    direct_prompt: "Review this PR for security issues"
+    anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+    custom_instructions: "Follow our coding standards"
+    max_turns: "10"
+    model: "claude-sonnet-4-6"
+```
+
+**Versiune GA (v1.0):**
+
+```yaml 
+- uses: anthropics/claude-code-action@v1
+  with:
+    prompt: "Review this PR for security issues"
+    anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+    claude_args: |
+      --append-system-prompt "Follow our coding standards"
+      --max-turns 10
+      --model claude-sonnet-4-6
+```
+
+<Tip>
+  Acțiunea detectează acum automat dacă să ruleze în modul interactiv (răspunde la mențiunile `@claude`) sau modul automatizare (rulează imediat cu un prompt) pe baza configurării tale.
+</Tip>
+
+## Exemple de cazuri de utilizare
+
+Claude Code GitHub Actions te poate ajuta cu o varietate de sarcini. [Directorul de exemple](https://github.com/anthropics/claude-code-action/tree/main/examples) conține workflow-uri gata de folosit pentru diferite scenarii.
+
+### Workflow de bază
+
+```yaml 
+name: Claude Code
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+jobs:
+  claude:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Răspunde la mențiunile @claude din comentarii
+```
+
+### Folosind skills
+
+```yaml 
+name: Code Review
+on:
+  pull_request:
+    types: [opened, synchronize]
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: "/review"
+          claude_args: "--max-turns 5"
+```
+
+### Automatizare personalizată cu prompt-uri
+
+```yaml 
+name: Daily Report
+on:
+  schedule:
+    - cron: "0 9 * * *"
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: "Generate a summary of yesterday's commits and open issues"
+          claude_args: "--model opus"
+```
+
+### Cazuri de utilizare frecvente
+
+În comentariile issue-urilor sau PR-urilor:
+
+```
+@claude implement this feature based on the issue description
+@claude how should I implement user authentication for this endpoint?
+@claude fix the TypeError in the user dashboard component
+```
+
+Claude va analiza automat contextul și va răspunde corespunzător.
+
+## Practici recomandate
+
+### Configurare CLAUDE.md
+
+Creează un fișier `CLAUDE.md` la rădăcina repository-ului tău pentru a defini ghiduri de stil de cod, criterii de revizuire, reguli specifice proiectului și pattern-uri preferate. Acest fișier ghidează înțelegerea lui Claude asupra standardelor proiectului tău.
+
+### Considerații de securitate
+
+<Warning>Nu face niciodată commit la chei API direct în repository-ul tău.</Warning>
+
+Pentru ghid complet de securitate inclusiv permisiuni, autentificare și practici recomandate, consultă [documentația de securitate Claude Code Action](https://github.com/anthropics/claude-code-action/blob/main/docs/security.md).
+
+Folosește întotdeauna GitHub Secrets pentru cheile API:
+
+* Adaugă cheia API ca secret de repository numit `ANTHROPIC_API_KEY`
+* Referențiaz-o în workflow-uri: `anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}`
+* Limitează permisiunile acțiunii doar la ce e necesar
+* Revizuiește sugestiile lui Claude înainte de merge
+
+Folosește întotdeauna GitHub Secrets (de exemplu, `${{ secrets.ANTHROPIC_API_KEY }}`) în loc să hardcodezi cheile API direct în fișierele de workflow.
+
+### Optimizarea performanței
+
+Folosește template-uri de issue pentru a oferi context, ține `CLAUDE.md` concis și focusat și configurează timeout-uri adecvate pentru workflow-urile tale.
+
+### Costuri CI
+
+Când folosești Claude Code GitHub Actions, fii conștient de costurile asociate:
+
+**Costuri GitHub Actions:**
+
+* Claude Code rulează pe runner-ele GitHub, care consumă minutele tale GitHub Actions
+* Consultă [documentația de facturare GitHub](https://docs.github.com/en/billing/managing-billing-for-your-products/managing-billing-for-github-actions/about-billing-for-github-actions) pentru prețuri detaliate și limite de minute
+
+**Costuri API:**
+
+* Fiecare interacțiune Claude consumă token-uri API bazat pe lungimea prompt-urilor și răspunsurilor
+* Consumul de token-uri variază în funcție de complexitatea sarcinii și dimensiunea codebase-ului
+* Consultă [pagina de prețuri Claude](https://claude.com/platform/api) pentru tarifele curente de token-uri
+
+**Sfaturi de optimizare a costurilor:**
+
+* Folosește comenzi specifice `@claude` pentru a reduce apelurile API inutile
+* Configurează `--max-turns` adecvat în `claude_args` pentru a preveni iterațiile excesive
+* Setează timeout-uri la nivel de workflow pentru a evita joburile care scapă de sub control
+* Ia în considerare controalele de concurență GitHub pentru a limita rulările paralele
+
+## Exemple de configurare
+
+Claude Code Action v1 simplifică configurarea cu parametri unificați:
+
+```yaml 
+- uses: anthropics/claude-code-action@v1
+  with:
+    anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+    prompt: "Your instructions here" # Opțional
+    claude_args: "--max-turns 5" # Argumente CLI opționale
+```
+
+Feature-uri cheie:
+
+* **Interfață de prompt unificată** — Folosește `prompt` pentru toate instrucțiunile
+* **Comenzi** — Prompt-uri predefinite precum `/review` sau `/fix`
+* **Passthrough CLI** — Orice argument CLI Claude Code prin `claude_args`
+* **Trigger-e flexibile** — Funcționează cu orice eveniment GitHub
+
+Vizitează [directorul de exemple](https://github.com/anthropics/claude-code-action/tree/main/examples) pentru fișiere complete de workflow.
+
+<Tip>
+  Când răspunde la comentariile de issue sau PR, Claude răspunde automat la mențiunile @claude. Pentru alte evenimente, folosește parametrul `prompt` pentru a oferi instrucțiuni.
+</Tip>
+
+## Utilizare cu AWS Bedrock & Google Vertex AI
+
+Pentru medii enterprise, poți folosi Claude Code GitHub Actions cu propria ta infrastructură cloud. Această abordare îți oferă control asupra rezidenței datelor și facturării menținând aceeași funcționalitate.
+
+### Cerințe preliminare
+
+Înainte de a configura Claude Code GitHub Actions cu provideri cloud, ai nevoie de:
+
+#### Pentru Google Cloud Vertex AI:
+
+1. Un proiect Google Cloud cu Vertex AI activat
+2. Workload Identity Federation configurat pentru GitHub Actions
+3. Un cont de serviciu cu permisiunile necesare
+4. O aplicație GitHub (recomandat) sau folosește GITHUB\_TOKEN implicit
+
+#### Pentru AWS Bedrock:
+
+1. Un cont AWS cu Amazon Bedrock activat
+2. GitHub OIDC Identity Provider configurat în AWS
+3. Un rol IAM cu permisiuni Bedrock
+4. O aplicație GitHub (recomandat) sau folosește GITHUB\_TOKEN implicit
+
+<Steps>
+  <Step title="Creează o aplicație GitHub personalizată (Recomandat pentru provideri terți)">
+    Pentru cel mai bun control și securitate când folosești provideri terți precum Vertex AI sau Bedrock, recomandăm crearea propriei aplicații GitHub:
+
+    1. Navighează la [https://github.com/settings/apps/new](https://github.com/settings/apps/new)
+    2. Completează informațiile de bază:
+       * **GitHub App name**: Alege un nume unic (de ex. „YourOrg Claude Assistant")
+       * **Homepage URL**: Site-ul organizației tale sau URL-ul repository-ului
+    3. Configurează setările aplicației:
+       * **Webhooks**: Debifează „Active" (nu e necesar pentru această integrare)
+    4. Setează permisiunile necesare:
+       * **Repository permissions**:
+         * Contents: Read & Write
+         * Issues: Read & Write
+         * Pull requests: Read & Write
+    5. Click pe „Create GitHub App"
+    6. După creare, click pe „Generate a private key" și salvează fișierul `.pem` descărcat
+    7. Notează App ID-ul din pagina de setări a aplicației
+    8. Instalează aplicația în repository-ul tău:
+       * Din pagina de setări a aplicației, click pe „Install App" din sidebar-ul din stânga
+       * Selectează contul sau organizația ta
+       * Alege „Only select repositories" și selectează repository-ul specific
+       * Click pe „Install"
+    9. Adaugă cheia privată ca secret la repository-ul tău:
+       * Navighează la Settings → Secrets and variables → Actions al repository-ului tău
+       * Creează un secret nou numit `APP_PRIVATE_KEY` cu conținutul fișierului `.pem`
+    10. Adaugă App ID-ul ca secret:
+
+    * Creează un secret nou numit `APP_ID` cu ID-ul aplicației tale GitHub
+
+    <Note>
+      Această aplicație va fi folosită cu acțiunea [actions/create-github-app-token](https://github.com/actions/create-github-app-token) pentru a genera token-uri de autentificare în workflow-urile tale.
+    </Note>
+
+    **Alternativă pentru API-ul Claude sau dacă nu vrei să-ți configurezi propria aplicație GitHub**: Folosește aplicația oficială Anthropic:
+
+    1. Instalează de la: [https://github.com/apps/claude](https://github.com/apps/claude)
+    2. Nu e necesară configurare suplimentară pentru autentificare
+  </Step>
+
+  <Step title="Configurează autentificarea providerului cloud">
+    Alege providerul cloud și configurează autentificarea securizată:
+
+    <AccordionGroup>
+      <Accordion title="AWS Bedrock">
+        **Configurează AWS pentru a permite GitHub Actions să se autentifice securizat fără a stoca credențiale.**
+
+        > **Notă de securitate**: Folosește configurări specifice per repository și acordă doar permisiunile minim necesare.
+
+        **Configurare necesară**:
+
+        1. **Activează Amazon Bedrock**:
+           * Solicită acces la modelele Claude în Amazon Bedrock
+           * Pentru modele cross-region, solicită acces în toate regiunile necesare
+
+        2. **Configurează GitHub OIDC Identity Provider**:
+           * URL provider: `https://token.actions.githubusercontent.com`
+           * Audience: `sts.amazonaws.com`
+
+        3. **Creează rolul IAM pentru GitHub Actions**:
+           * Tip entitate de încredere: Web identity
+           * Identity provider: `token.actions.githubusercontent.com`
+           * Permisiuni: politica `AmazonBedrockFullAccess`
+           * Configurează politica de trust pentru repository-ul specific
+
+        **Valori necesare**:
+
+        După configurare, vei avea nevoie de:
+
+        * **AWS\_ROLE\_TO\_ASSUME**: ARN-ul rolului IAM creat
+
+        <Tip>
+          OIDC este mai securizat decât folosirea cheilor de acces AWS statice deoarece credențialele sunt temporare și rotate automat.
+        </Tip>
+
+        Consultă [documentația AWS](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_create_oidc.html) pentru instrucțiuni detaliate de configurare OIDC.
+      </Accordion>
+
+      <Accordion title="Google Vertex AI">
+        **Configurează Google Cloud pentru a permite GitHub Actions să se autentifice securizat fără a stoca credențiale.**
+
+        > **Notă de securitate**: Folosește configurări specifice per repository și acordă doar permisiunile minim necesare.
+
+        **Configurare necesară**:
+
+        1. **Activează API-urile** în proiectul tău Google Cloud:
+           * IAM Credentials API
+           * Security Token Service (STS) API
+           * Vertex AI API
+
+        2. **Creează resurse Workload Identity Federation**:
+           * Creează un Workload Identity Pool
+           * Adaugă un provider OIDC GitHub cu:
+             * Issuer: `https://token.actions.githubusercontent.com`
+             * Mapări de atribute pentru repository și owner
+             * **Recomandare de securitate**: Folosește condiții de atribute specifice per repository
+
+        3. **Creează un cont de serviciu**:
+           * Acordă doar rolul `Vertex AI User`
+           * **Recomandare de securitate**: Creează un cont de serviciu dedicat per repository
+
+        4. **Configurează binding-urile IAM**:
+           * Permite Workload Identity Pool-ului să impersoneze contul de serviciu
+           * **Recomandare de securitate**: Folosește seturi de principali specifice per repository
+
+        **Valori necesare**:
+
+        După configurare, vei avea nevoie de:
+
+        * **GCP\_WORKLOAD\_IDENTITY\_PROVIDER**: Numele complet al resursei provider
+        * **GCP\_SERVICE\_ACCOUNT**: Adresa de email a contului de serviciu
+
+        <Tip>
+          Workload Identity Federation elimină nevoia de chei de cont de serviciu descărcabile, îmbunătățind securitatea.
+        </Tip>
+
+        Pentru instrucțiuni detaliate de configurare, consultă [documentația Google Cloud Workload Identity Federation](https://cloud.google.com/iam/docs/workload-identity-federation).
+      </Accordion>
+    </AccordionGroup>
+  </Step>
+
+  <Step title="Adaugă secretele necesare">
+    Adaugă următoarele secrete la repository-ul tău (Settings → Secrets and variables → Actions):
+
+    #### Pentru API-ul Claude (Direct):
+
+    1. **Pentru autentificare API**:
+       * `ANTHROPIC_API_KEY`: Cheia ta API Claude de pe [console.anthropic.com](https://console.anthropic.com)
+
+    2. **Pentru aplicația GitHub (dacă folosești propria aplicație)**:
+       * `APP_ID`: ID-ul aplicației tale GitHub
+       * `APP_PRIVATE_KEY`: Conținutul cheii private (.pem)
+
+    #### Pentru Google Cloud Vertex AI
+
+    1. **Pentru autentificare GCP**:
+       * `GCP_WORKLOAD_IDENTITY_PROVIDER`
+       * `GCP_SERVICE_ACCOUNT`
+
+    2. **Pentru aplicația GitHub (dacă folosești propria aplicație)**:
+       * `APP_ID`: ID-ul aplicației tale GitHub
+       * `APP_PRIVATE_KEY`: Conținutul cheii private (.pem)
+
+    #### Pentru AWS Bedrock
+
+    1. **Pentru autentificare AWS**:
+       * `AWS_ROLE_TO_ASSUME`
+
+    2. **Pentru aplicația GitHub (dacă folosești propria aplicație)**:
+       * `APP_ID`: ID-ul aplicației tale GitHub
+       * `APP_PRIVATE_KEY`: Conținutul cheii private (.pem)
+  </Step>
+
+  <Step title="Creează fișierele de workflow">
+    Creează fișiere de workflow GitHub Actions care se integrează cu providerul tău cloud. Exemplele de mai jos arată configurări complete atât pentru AWS Bedrock cât și pentru Google Vertex AI:
+
+    <AccordionGroup>
+      <Accordion title="Workflow AWS Bedrock">
+        **Cerințe preliminare:**
+
+        * Acces AWS Bedrock activat cu permisiuni pentru modelele Claude
+        * GitHub configurat ca OIDC identity provider în AWS
+        * Rol IAM cu permisiuni Bedrock care are încredere în GitHub Actions
+
+        **Secrete GitHub necesare:**
+
+        | Nume secret          | Descriere                                       |
+        | -------------------- | ------------------------------------------------- |
+        | `AWS_ROLE_TO_ASSUME` | ARN-ul rolului IAM pentru acces Bedrock            |
+        | `APP_ID`             | ID-ul aplicației tale GitHub (din setările aplicației)            |
+        | `APP_PRIVATE_KEY`    | Cheia privată generată pentru aplicația ta GitHub |
+
+        ```yaml 
+        name: Claude PR Action
+
+        permissions:
+          contents: write
+          pull-requests: write
+          issues: write
+          id-token: write
+
+        on:
+          issue_comment:
+            types: [created]
+          pull_request_review_comment:
+            types: [created]
+          issues:
+            types: [opened, assigned]
+
+        jobs:
+          claude-pr:
+            if: |
+              (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
+              (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
+              (github.event_name == 'issues' && contains(github.event.issue.body, '@claude'))
+            runs-on: ubuntu-latest
+            env:
+              AWS_REGION: us-west-2
+            steps:
+              - name: Checkout repository
+                uses: actions/checkout@v4
+
+              - name: Generate GitHub App token
+                id: app-token
+                uses: actions/create-github-app-token@v2
+                with:
+                  app-id: ${{ secrets.APP_ID }}
+                  private-key: ${{ secrets.APP_PRIVATE_KEY }}
+
+              - name: Configure AWS Credentials (OIDC)
+                uses: aws-actions/configure-aws-credentials@v4
+                with:
+                  role-to-assume: ${{ secrets.AWS_ROLE_TO_ASSUME }}
+                  aws-region: us-west-2
+
+              - uses: anthropics/claude-code-action@v1
+                with:
+                  github_token: ${{ steps.app-token.outputs.token }}
+                  use_bedrock: "true"
+                  claude_args: '--model us.anthropic.claude-sonnet-4-6 --max-turns 10'
+        ```
+
+        <Tip>
+          Formatul de model ID pentru Bedrock include un prefix de regiune (de exemplu, `us.anthropic.claude-sonnet-4-6`).
+        </Tip>
+      </Accordion>
+
+      <Accordion title="Workflow Google Vertex AI">
+        **Cerințe preliminare:**
+
+        * Vertex AI API activat în proiectul tău GCP
+        * Workload Identity Federation configurat pentru GitHub
+        * Cont de serviciu cu permisiuni Vertex AI
+
+        **Secrete GitHub necesare:**
+
+        | Nume secret                      | Descriere                                       |
+        | -------------------------------- | ------------------------------------------------- |
+        | `GCP_WORKLOAD_IDENTITY_PROVIDER` | Numele resursei workload identity provider          |
+        | `GCP_SERVICE_ACCOUNT`            | Email-ul contului de serviciu cu acces Vertex AI       |
+        | `APP_ID`                         | ID-ul aplicației tale GitHub (din setările aplicației)            |
+        | `APP_PRIVATE_KEY`                | Cheia privată generată pentru aplicația ta GitHub |
+
+        ```yaml 
+        name: Claude PR Action
+
+        permissions:
+          contents: write
+          pull-requests: write
+          issues: write
+          id-token: write
+
+        on:
+          issue_comment:
+            types: [created]
+          pull_request_review_comment:
+            types: [created]
+          issues:
+            types: [opened, assigned]
+
+        jobs:
+          claude-pr:
+            if: |
+              (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
+              (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
+              (github.event_name == 'issues' && contains(github.event.issue.body, '@claude'))
+            runs-on: ubuntu-latest
+            steps:
+              - name: Checkout repository
+                uses: actions/checkout@v4
+
+              - name: Generate GitHub App token
+                id: app-token
+                uses: actions/create-github-app-token@v2
+                with:
+                  app-id: ${{ secrets.APP_ID }}
+                  private-key: ${{ secrets.APP_PRIVATE_KEY }}
+
+              - name: Authenticate to Google Cloud
+                id: auth
+                uses: google-github-actions/auth@v2
+                with:
+                  workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+                  service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+              - uses: anthropics/claude-code-action@v1
+                with:
+                  github_token: ${{ steps.app-token.outputs.token }}
+                  trigger_phrase: "@claude"
+                  use_vertex: "true"
+                  claude_args: '--model claude-sonnet-4@20250514 --max-turns 10'
+                env:
+                  ANTHROPIC_VERTEX_PROJECT_ID: ${{ steps.auth.outputs.project_id }}
+                  CLOUD_ML_REGION: us-east5
+                  VERTEX_REGION_CLAUDE_3_7_SONNET: us-east5
+        ```
+
+        <Tip>
+          ID-ul proiectului este obținut automat din pasul de autentificare Google Cloud, deci nu trebuie să-l hardcodezi.
+        </Tip>
+      </Accordion>
+    </AccordionGroup>
+  </Step>
+</Steps>
+
+## Troubleshooting
+
+### Claude nu răspunde la comenzile @claude
+
+Verifică dacă aplicația GitHub este instalată corect, dacă workflow-urile sunt activate, dacă cheia API este setată în secretele repository-ului și dacă comentariul conține `@claude` (nu `/claude`).
+
+### CI-ul nu rulează pe commit-urile lui Claude
+
+Asigură-te că folosești aplicația GitHub sau o aplicație personalizată (nu utilizatorul Actions), verifică dacă trigger-ele workflow-ului includ evenimentele necesare și verifică dacă permisiunile aplicației includ trigger-ele CI.
+
+### Erori de autentificare
+
+Confirmă că cheia API este validă și are permisiuni suficiente. Pentru Bedrock/Vertex, verifică configurarea credențialelor și asigură-te că secretele sunt denumite corect în workflow-uri.
+
+## Configurare avansată
+
+### Parametri acțiune
+
+Claude Code Action v1 folosește o configurare simplificată:
+
+| Parametru           | Descriere                                            | Necesar |
+| ------------------- | ------------------------------------------------------ | -------- |
+| `prompt`            | Instrucțiuni pentru Claude (text sau skill precum `/review`) | Nu\*     |
+| `claude_args`       | Argumente CLI transmise la Claude Code                    | Nu       |
+| `anthropic_api_key` | Cheie API Claude                                         | Da\*\*  |
+| `github_token`      | Token GitHub pentru acces API                            | Nu       |
+| `trigger_phrase`    | Frază de trigger personalizată (implicit: „@claude")             | Nu       |
+| `use_bedrock`       | Folosește AWS Bedrock în loc de API-ul Claude                  | Nu       |
+| `use_vertex`        | Folosește Google Vertex AI în loc de API-ul Claude             | Nu       |
+
+\*Prompt-ul e opțional — când e omis pentru comentariile de issue/PR, Claude răspunde la fraza de trigger\
+\*\*Necesar pentru API-ul Claude direct, nu pentru Bedrock/Vertex
+
+#### Transmite argumente CLI
+
+Parametrul `claude_args` acceptă orice argumente CLI Claude Code:
+
+```yaml 
+claude_args: "--max-turns 5 --model claude-sonnet-4-6 --mcp-config /path/to/config.json"
+```
+
+Argumente frecvente:
+
+* `--max-turns`: Numărul maxim de runde de conversație (implicit: 10)
+* `--model`: Modelul de folosit (de exemplu, `claude-sonnet-4-6`)
+* `--mcp-config`: Calea către configurarea MCP
+* `--allowed-tools`: Lista separată prin virgulă de tool-uri permise
+* `--debug`: Activează output-ul de debug
+
+### Metode alternative de integrare
+
+Deși comanda `/install-github-app` este abordarea recomandată, poți de asemenea:
+
+* **Aplicație GitHub personalizată**: Pentru organizațiile care au nevoie de username-uri de brand sau fluxuri de autentificare personalizate. Creează propria aplicație GitHub cu permisiunile necesare (contents, issues, pull requests) și folosește acțiunea actions/create-github-app-token pentru a genera token-uri în workflow-uri.
+* **GitHub Actions manual**: Configurare directă de workflow pentru flexibilitate maximă
+* **Configurare MCP**: Încărcare dinamică de servere Model Context Protocol
+
+Consultă [documentația Claude Code Action](https://github.com/anthropics/claude-code-action/blob/main/docs) pentru ghiduri detaliate despre autentificare, securitate și configurare avansată.
+
+### Personalizarea comportamentului lui Claude
+
+Poți configura comportamentul lui Claude în două moduri:
+
+1. **CLAUDE.md**: Definește standardele de cod, criteriile de revizuire și regulile specifice proiectului într-un fișier `CLAUDE.md` la rădăcina repository-ului tău. Claude va urma aceste ghiduri când creează PR-uri și răspunde la cereri. Consultă [documentația Memory](/docs/memory) pentru mai multe detalii.
+2. **Prompt-uri personalizate**: Folosește parametrul `prompt` din fișierul de workflow pentru a oferi instrucțiuni specifice workflow-ului. Aceasta îți permite să personalizezi comportamentul lui Claude pentru workflow-uri sau sarcini diferite.
+
+Claude va urma aceste ghiduri când creează PR-uri și răspunde la cereri.

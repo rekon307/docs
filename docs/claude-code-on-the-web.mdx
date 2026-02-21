@@ -1,0 +1,595 @@
+---
+title: "Claude Code pe web"
+description: "Rulează task-uri Claude Code asincron pe infrastructură cloud securizată"
+---
+
+<Note>
+  Claude Code pe web este în prezent în research preview.
+</Note>
+
+## Ce este Claude Code pe web?
+
+Claude Code pe web permite dezvoltatorilor să lanseze Claude Code din aplicația Claude. Aceasta este perfectă pentru:
+
+* **Răspunsuri la întrebări**: Întreabă despre arhitectura codului și cum sunt implementate feature-urile
+* **Rezolvări de buguri și task-uri de rutină**: Task-uri bine definite care nu necesită ghidare frecventă
+* **Lucru în paralel**: Abordează mai multe rezolvări de buguri în paralel
+* **Repository-uri care nu sunt pe mașina ta locală**: Lucrează pe cod pe care nu-l ai descărcat local
+* **Modificări backend**: Unde Claude Code poate scrie teste și apoi scrie cod care să treacă acele teste
+
+Claude Code este disponibil și pe aplicația Claude iOS pentru a lansa task-uri din mers și a monitoriza lucrul în progres.
+
+Poți alterna între development local și remote: [trimite task-uri din terminal să ruleze pe web](#de-la-terminal-la-web) cu prefixul `&`, sau [teleportează sesiunile web înapoi în terminalul tău](#de-la-web-la-terminal) pentru a continua local.
+
+## Cine poate folosi Claude Code pe web?
+
+Claude Code pe web este disponibil în research preview pentru:
+
+* **Utilizatori Pro**
+* **Utilizatori Max**
+* **Utilizatori Team**
+* **Utilizatori Enterprise** cu locuri premium sau locuri Chat + Claude Code
+
+## Primii pași
+
+1. Vizitează [claude.ai/code](https://claude.ai/code)
+2. Conectează-ți contul GitHub
+3. Instalează aplicația Claude GitHub în repository-urile tale
+4. Selectează-ți mediul implicit
+5. Trimite task-ul tău de cod
+6. Revizuiește modificările în vizualizarea diff, iterează cu comentarii, apoi creează un pull request
+
+## Cum funcționează
+
+Când pornești un task în Claude Code pe web:
+
+1. **Clonarea repository-ului**: Repository-ul tău este clonat pe o mașină virtuală gestionată de Anthropic
+2. **Configurarea mediului**: Claude pregătește un mediu cloud securizat cu codul tău
+3. **Configurarea rețelei**: Accesul la internet este configurat pe baza setărilor tale
+4. **Execuția task-ului**: Claude analizează codul, face modificări, rulează teste și își verifică munca
+5. **Finalizare**: Ești notificat când se termină și poți crea un PR cu modificările
+6. **Rezultate**: Modificările sunt trimise pe un branch, gata pentru crearea unui pull request
+
+## Revizuirea modificărilor cu vizualizarea diff
+
+Vizualizarea diff îți permite să vezi exact ce a modificat Claude înainte de a crea un pull request. În loc să apeși „Create PR" pentru a revizui modificările în GitHub, vizualizează diff-ul direct în aplicație și iterează cu Claude până când modificările sunt gata.
+
+Când Claude face modificări în fișiere, apare un indicator de statistici diff care arată numărul de linii adăugate și eliminate (de exemplu, `+12 -1`). Selectează acest indicator pentru a deschide vizualizatorul diff, care afișează o listă de fișiere în stânga și modificările pentru fiecare fișier în dreapta.
+
+Din vizualizarea diff, poți:
+
+* Revizui modificările fișier cu fișier
+* Comenta pe modificări specifice pentru a cere ajustări
+* Continua iterarea cu Claude pe baza a ceea ce vezi
+
+Aceasta îți permite să ajustezi modificările prin mai multe runde de feedback fără a crea PR-uri draft sau a comuta la GitHub.
+
+## Mutarea task-urilor între web și terminal
+
+Poți porni task-uri pe web și le poți continua în terminal, sau trimite task-uri din terminal să ruleze pe web. Sesiunile web persistă chiar dacă închizi laptopul, și le poți monitoriza de oriunde inclusiv de pe aplicația Claude iOS.
+
+<Note>
+  Transferul de sesiuni este unidirecțional: poți aduce sesiunile web în terminalul tău, dar nu poți trimite o sesiune de terminal existentă pe web. [Prefixul `&`](#de-la-terminal-la-web) creează o sesiune web *nouă* cu contextul conversației tale curente.
+</Note>
+
+### De la terminal la web
+
+Începe un mesaj cu `&` în Claude Code pentru a trimite un task să ruleze pe web:
+
+```
+& Fix the authentication bug in src/auth/login.ts
+```
+
+Aceasta creează o nouă sesiune web pe claude.ai cu contextul conversației tale curente. Task-ul rulează în cloud în timp ce tu continui să lucrezi local. Folosește `/tasks` pentru a verifica progresul, sau deschide sesiunea pe claude.ai sau aplicația Claude iOS pentru a interacționa direct. De acolo poți ghida Claude, oferi feedback sau răspunde la întrebări la fel ca orice altă conversație.
+
+Poți de asemenea porni o sesiune web direct din linia de comandă:
+
+```bash 
+claude --remote "Fix the authentication bug in src/auth/login.ts"
+```
+
+#### Sfaturi pentru task-uri în fundal
+
+**Planifică local, execută remote**: Pentru task-uri complexe, pornește Claude în modul plan pentru a colabora pe abordare înainte de a trimite lucrul pe web:
+
+```bash 
+claude --permission-mode plan
+```
+
+În modul plan, Claude poate doar să citească fișiere și să exploreze codebase-ul. Odată ce ești mulțumit de plan, trimite-l pe web pentru execuție autonomă:
+
+```
+& Execute the migration plan we discussed
+```
+
+Acest pattern îți oferă control asupra strategiei lăsând în același timp Claude să execute autonom în cloud.
+
+**Rulează task-uri în paralel**: Fiecare comandă `&` creează propria sesiune web care rulează independent. Poți lansa mai multe task-uri și toate vor rula simultan în sesiuni separate:
+
+```
+& Fix the flaky test in auth.spec.ts
+& Update the API documentation
+& Refactor the logger to use structured output
+```
+
+Monitorizează toate sesiunile cu `/tasks`. Când o sesiune se finalizează, poți crea un PR din interfața web sau [teleporta](#de-la-web-la-terminal) sesiunea în terminal pentru a continua lucrul.
+
+### De la web la terminal
+
+Există mai multe modalități de a aduce o sesiune web în terminalul tău:
+
+* **Folosind `/teleport`**: Din Claude Code, rulează `/teleport` (sau `/tp`) pentru a vedea un picker interactiv al sesiunilor tale web. Dacă ai modificări necomise, vei fi solicitat să le pui deoparte mai întâi.
+* **Folosind `--teleport`**: Din linia de comandă, rulează `claude --teleport` pentru un picker interactiv de sesiuni, sau `claude --teleport <session-id>` pentru a relua o sesiune specifică direct.
+* **Din `/tasks`**: Rulează `/tasks` pentru a vedea sesiunile tale din fundal, apoi apasă `t` pentru a te teleporta într-una
+* **Din interfața web**: Apasă „Open in CLI" pentru a copia o comandă pe care o poți lipi în terminal
+
+Când teleportezi o sesiune, Claude verifică dacă ești în repository-ul corect, descarcă și face checkout pe branch-ul din sesiunea remote, și încarcă istoricul complet al conversației în terminal.
+
+#### Cerințe pentru teleportare
+
+Teleportarea verifică aceste cerințe înainte de a relua o sesiune. Dacă vreo cerință nu este îndeplinită, vei vedea o eroare sau vei fi solicitat să rezolvi problema.
+
+| Cerință            | Detalii                                                                                                                |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| Stare git curată   | Directorul tău de lucru nu trebuie să aibă modificări necomise. Teleportarea te solicită să pui deoparte modificările dacă e necesar. |
+| Repository corect  | Trebuie să rulezi `--teleport` dintr-un checkout al aceluiași repository, nu un fork.                                   |
+| Branch disponibil  | Branch-ul din sesiunea web trebuie să fi fost trimis pe remote. Teleportarea descarcă automat și face checkout.         |
+| Același cont       | Trebuie să fii autentificat pe același cont Claude.ai folosit în sesiunea web.                                          |
+
+### Partajarea sesiunilor
+
+Pentru a partaja o sesiune, comută vizibilitatea sa conform tipurilor de cont de mai jos. După aceea, partajează link-ul sesiunii ca atare. Destinatarii care deschid sesiunea ta partajată vor vedea cea mai recentă stare a sesiunii la încărcare, dar pagina destinatarului nu se va actualiza în timp real.
+
+#### Partajare dintr-un cont Enterprise sau Teams
+
+Pentru conturile Enterprise și Teams, cele două opțiuni de vizibilitate sunt **Private** și **Team**. Vizibilitatea Team face sesiunea vizibilă altor membri ai organizației tale Claude.ai. Verificarea accesului la repository este activată implicit, bazată pe contul GitHub conectat la contul destinatarului. Numele de afișare al contului tău este vizibil tuturor destinatarilor cu acces. Sesiunile [Claude in Slack](/docs/slack) sunt partajate automat cu vizibilitate Team.
+
+#### Partajare dintr-un cont Max sau Pro
+
+Pentru conturile Max și Pro, cele două opțiuni de vizibilitate sunt **Private** și **Public**. Vizibilitatea Public face sesiunea vizibilă oricărui utilizator autentificat pe claude.ai.
+
+Verifică sesiunea pentru conținut sensibil înainte de partajare. Sesiunile pot conține cod și credențiale din repository-uri GitHub private. Verificarea accesului la repository nu este activată implicit.
+
+Activează verificarea accesului la repository și/sau ascunde-ți numele din sesiunile partajate mergând la Settings > Claude Code > Sharing settings.
+
+## Mediul cloud
+
+### Imaginea implicită
+
+Construim și menținem o imagine universală cu toolchain-uri comune și ecosisteme de limbaje preinstalate. Această imagine include:
+
+* Limbaje de programare și runtime-uri populare
+* Tool-uri comune de build și manageri de pachete
+* Framework-uri de testare și lintere
+
+#### Verificarea tool-urilor disponibile
+
+Pentru a vedea ce este preinstalat în mediul tău, cere-i lui Claude Code să ruleze:
+
+```bash 
+check-tools
+```
+
+Această comandă afișează:
+
+* Limbaje de programare și versiunile lor
+* Manageri de pachete disponibili
+* Tool-uri de development instalate
+
+#### Configurări specifice limbajelor
+
+Imaginea universală include medii preconfigurate pentru:
+
+* **Python**: Python 3.x cu pip, poetry și biblioteci științifice comune
+* **Node.js**: Cele mai recente versiuni LTS cu npm, yarn, pnpm și bun
+* **Ruby**: Versiunile 3.1.6, 3.2.6, 3.3.6 (implicit: 3.3.6) cu gem, bundler și rbenv pentru gestionarea versiunilor
+* **PHP**: Versiunea 8.4.14
+* **Java**: OpenJDK cu Maven și Gradle
+* **Go**: Cea mai recentă versiune stabilă cu suport pentru module
+* **Rust**: Toolchain-ul Rust cu cargo
+* **C++**: Compilatoare GCC și Clang
+
+#### Baze de date
+
+Imaginea universală include următoarele baze de date:
+
+* **PostgreSQL**: Versiunea 16
+* **Redis**: Versiunea 7.0
+
+### Configurarea mediului
+
+Când pornești o sesiune în Claude Code pe web, iată cum funcționează:
+
+1. **Pregătirea mediului**: Clonăm repository-ul tău și rulăm orice hook-uri Claude configurate pentru inițializare. Repository-ul va fi clonat cu branch-ul implicit de pe repo-ul tău GitHub. Dacă dorești să faci checkout pe un branch specific, poți specifica aceasta în prompt.
+
+2. **Configurarea rețelei**: Configurăm accesul la internet pentru agent. Accesul la internet este limitat implicit, dar poți configura mediul să nu aibă internet sau acces complet la internet în funcție de nevoi.
+
+3. **Execuția Claude Code**: Claude Code rulează pentru a-ți finaliza task-ul, scriind cod, rulând teste și verificându-și munca. Poți ghida Claude pe parcursul sesiunii prin interfața web. Claude respectă contextul pe care l-ai definit în `CLAUDE.md`.
+
+4. **Rezultat**: Când Claude își finalizează munca, va trimite branch-ul pe remote. Vei putea crea un PR pentru branch.
+
+<Note>
+  Claude operează în întregime prin terminal și tool-urile CLI disponibile în mediu. Folosește tool-urile preinstalate din imaginea universală și orice tool-uri suplimentare pe care le instalezi prin hook-uri sau gestionarea dependențelor.
+</Note>
+
+**Pentru a adăuga un mediu nou:** Selectează mediul curent pentru a deschide selectorul de medii, apoi selectează „Add environment". Aceasta va deschide un dialog unde poți specifica numele mediului, nivelul de acces la rețea și orice variabile de mediu pe care vrei să le setezi.
+
+**Pentru a actualiza un mediu existent:** Selectează mediul curent, la dreapta numelui mediului, și selectează butonul de setări. Aceasta va deschide un dialog unde poți actualiza numele mediului, accesul la rețea și variabilele de mediu.
+
+**Pentru a selecta mediul implicit din terminal:** Dacă ai mai multe medii configurate, rulează `/remote-env` pentru a alege pe care să-l folosești la pornirea sesiunilor web din terminal cu `&` sau `--remote`. Cu un singur mediu, această comandă arată configurația ta curentă.
+
+<Note>
+  Variabilele de mediu trebuie specificate ca perechi cheie-valoare, în [formatul `.env`](https://www.dotenv.org/). De exemplu:
+
+  ```
+  API_KEY=your_api_key
+  DEBUG=true
+  ```
+</Note>
+
+### Gestionarea dependențelor
+
+Imaginile de mediu personalizate și snapshot-urile nu sunt încă suportate. Ca alternativă, poți folosi [hook-uri SessionStart](/docs/hooks#sessionstart) pentru a instala pachete când pornește o sesiune. Această abordare are [limitări cunoscute](#limitări-ale-gestionării-dependențelor).
+
+Pentru a configura instalarea automată a dependențelor, adaugă un hook SessionStart în fișierul `.claude/settings.json` al repository-ului tău:
+
+```json 
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/install_pkgs.sh"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Creează scriptul corespunzător la `scripts/install_pkgs.sh`:
+
+```bash 
+#!/bin/bash
+
+# Only run in remote environments
+if [ "$CLAUDE_CODE_REMOTE" != "true" ]; then
+  exit 0
+fi
+
+npm install
+pip install -r requirements.txt
+exit 0
+```
+
+Fă-l executabil: `chmod +x scripts/install_pkgs.sh`
+
+#### Persistența variabilelor de mediu
+
+Hook-urile SessionStart pot persista variabile de mediu pentru comenzile Bash ulterioare scriind în fișierul specificat de variabila de mediu `CLAUDE_ENV_FILE`. Pentru detalii, vezi [hook-uri SessionStart](/docs/hooks#sessionstart) în referința hook-urilor.
+
+#### Limitări ale gestionării dependențelor
+
+* **Hook-urile se declanșează pentru toate sesiunile**: Hook-urile SessionStart rulează atât în medii locale cât și remote. Nu există configurare de hook pentru a limita un hook doar la sesiuni remote. Pentru a sări execuția locală, verifică variabila de mediu `CLAUDE_CODE_REMOTE` în scriptul tău după cum se arată mai sus.
+* **Necesită acces la rețea**: Comenzile de instalare au nevoie de acces la rețea pentru a ajunge la registrele de pachete. Dacă mediul tău este configurat cu acces „No internet", aceste hook-uri vor eșua. Folosește acces „Limited" (implicit) sau „Full". [Lista implicită de domenii permise](#domenii-permise-implicit) include registre comune precum npm, PyPI, RubyGems și crates.io.
+* **Compatibilitate cu proxy**: Tot traficul de ieșire în mediile remote trece printr-un [proxy de securitate](#proxy-de-securitate). Unii manageri de pachete nu funcționează corect cu acest proxy. Bun este un exemplu cunoscut.
+* **Rulează la fiecare pornire de sesiune**: Hook-urile rulează de fiecare dată când o sesiune pornește sau este reluată, adăugând latență la pornire. Menține scripturile de instalare rapide verificând dacă dependențele sunt deja prezente înainte de reinstalare.
+
+## Acces la rețea și securitate
+
+### Politica de rețea
+
+#### Proxy GitHub
+
+Pentru securitate, toate operațiunile GitHub trec printr-un serviciu proxy dedicat care gestionează transparent toate interacțiunile git. În interiorul sandbox-ului, clientul git se autentifică folosind o credențială cu domeniu limitat. Acest proxy:
+
+* Gestionează autentificarea GitHub securizat - clientul git folosește o credențială cu domeniu limitat în interiorul sandbox-ului, pe care proxy-ul o verifică și o traduce în token-ul tău real de autentificare GitHub
+* Restricționează operațiunile git push doar la branch-ul de lucru curent pentru siguranță
+* Activează clonare, fetch și operațiuni PR fără probleme menținând limitele de securitate
+
+#### Proxy de securitate
+
+Mediile rulează în spatele unui proxy de rețea HTTP/HTTPS pentru securitate și prevenirea abuzurilor. Tot traficul de internet de ieșire trece prin acest proxy, care oferă:
+
+* Protecție împotriva request-urilor malițioase
+* Limitare a ratei și prevenirea abuzurilor
+* Filtrare de conținut pentru securitate îmbunătățită
+
+### Niveluri de acces
+
+Implicit, accesul la rețea este limitat la [domeniile din lista de permise](#domenii-permise-implicit).
+
+Poți configura acces personalizat la rețea, inclusiv dezactivarea accesului la rețea.
+
+### Domenii permise implicit
+
+Când folosești acces la rețea „Limited", următoarele domenii sunt permise implicit:
+
+#### Servicii Anthropic
+
+* api.anthropic.com
+* statsig.anthropic.com
+* platform.claude.com
+* code.claude.com
+* claude.ai
+
+#### Controlul versiunilor
+
+* github.com
+* [www.github.com](http://www.github.com)
+* api.github.com
+* npm.pkg.github.com
+* raw\.githubusercontent.com
+* pkg-npm.githubusercontent.com
+* objects.githubusercontent.com
+* codeload.github.com
+* avatars.githubusercontent.com
+* camo.githubusercontent.com
+* gist.github.com
+* gitlab.com
+* [www.gitlab.com](http://www.gitlab.com)
+* registry.gitlab.com
+* bitbucket.org
+* [www.bitbucket.org](http://www.bitbucket.org)
+* api.bitbucket.org
+
+#### Registre de containere
+
+* registry-1.docker.io
+* auth.docker.io
+* index.docker.io
+* hub.docker.com
+* [www.docker.com](http://www.docker.com)
+* production.cloudflare.docker.com
+* download.docker.com
+* gcr.io
+* \*.gcr.io
+* ghcr.io
+* mcr.microsoft.com
+* \*.data.mcr.microsoft.com
+* public.ecr.aws
+
+#### Platforme cloud
+
+* cloud.google.com
+* accounts.google.com
+* gcloud.google.com
+* \*.googleapis.com
+* storage.googleapis.com
+* compute.googleapis.com
+* container.googleapis.com
+* azure.com
+* portal.azure.com
+* microsoft.com
+* [www.microsoft.com](http://www.microsoft.com)
+* \*.microsoftonline.com
+* packages.microsoft.com
+* dotnet.microsoft.com
+* dot.net
+* visualstudio.com
+* dev.azure.com
+* \*.amazonaws.com
+* \*.api.aws
+* oracle.com
+* [www.oracle.com](http://www.oracle.com)
+* java.com
+* [www.java.com](http://www.java.com)
+* java.net
+* [www.java.net](http://www.java.net)
+* download.oracle.com
+* yum.oracle.com
+
+#### Manageri de pachete - JavaScript/Node
+
+* registry.npmjs.org
+* [www.npmjs.com](http://www.npmjs.com)
+* [www.npmjs.org](http://www.npmjs.org)
+* npmjs.com
+* npmjs.org
+* yarnpkg.com
+* registry.yarnpkg.com
+
+#### Manageri de pachete - Python
+
+* pypi.org
+* [www.pypi.org](http://www.pypi.org)
+* files.pythonhosted.org
+* pythonhosted.org
+* test.pypi.org
+* pypi.python.org
+* pypa.io
+* [www.pypa.io](http://www.pypa.io)
+
+#### Manageri de pachete - Ruby
+
+* rubygems.org
+* [www.rubygems.org](http://www.rubygems.org)
+* api.rubygems.org
+* index.rubygems.org
+* ruby-lang.org
+* [www.ruby-lang.org](http://www.ruby-lang.org)
+* rubyforge.org
+* [www.rubyforge.org](http://www.rubyforge.org)
+* rubyonrails.org
+* [www.rubyonrails.org](http://www.rubyonrails.org)
+* rvm.io
+* get.rvm.io
+
+#### Manageri de pachete - Rust
+
+* crates.io
+* [www.crates.io](http://www.crates.io)
+* index.crates.io
+* static.crates.io
+* rustup.rs
+* static.rust-lang.org
+* [www.rust-lang.org](http://www.rust-lang.org)
+
+#### Manageri de pachete - Go
+
+* proxy.golang.org
+* sum.golang.org
+* index.golang.org
+* golang.org
+* [www.golang.org](http://www.golang.org)
+* goproxy.io
+* pkg.go.dev
+
+#### Manageri de pachete - JVM
+
+* maven.org
+* repo.maven.org
+* central.maven.org
+* repo1.maven.org
+* jcenter.bintray.com
+* gradle.org
+* [www.gradle.org](http://www.gradle.org)
+* services.gradle.org
+* plugins.gradle.org
+* kotlin.org
+* [www.kotlin.org](http://www.kotlin.org)
+* spring.io
+* repo.spring.io
+
+#### Manageri de pachete - Alte limbaje
+
+* packagist.org (PHP Composer)
+* [www.packagist.org](http://www.packagist.org)
+* repo.packagist.org
+* nuget.org (.NET NuGet)
+* [www.nuget.org](http://www.nuget.org)
+* api.nuget.org
+* pub.dev (Dart/Flutter)
+* api.pub.dev
+* hex.pm (Elixir/Erlang)
+* [www.hex.pm](http://www.hex.pm)
+* cpan.org (Perl CPAN)
+* [www.cpan.org](http://www.cpan.org)
+* metacpan.org
+* [www.metacpan.org](http://www.metacpan.org)
+* api.metacpan.org
+* cocoapods.org (iOS/macOS)
+* [www.cocoapods.org](http://www.cocoapods.org)
+* cdn.cocoapods.org
+* haskell.org
+* [www.haskell.org](http://www.haskell.org)
+* hackage.haskell.org
+* swift.org
+* [www.swift.org](http://www.swift.org)
+
+#### Distribuții Linux
+
+* archive.ubuntu.com
+* security.ubuntu.com
+* ubuntu.com
+* [www.ubuntu.com](http://www.ubuntu.com)
+* \*.ubuntu.com
+* ppa.launchpad.net
+* launchpad.net
+* [www.launchpad.net](http://www.launchpad.net)
+
+#### Tool-uri și platforme de development
+
+* dl.k8s.io (Kubernetes)
+* pkgs.k8s.io
+* k8s.io
+* [www.k8s.io](http://www.k8s.io)
+* releases.hashicorp.com (HashiCorp)
+* apt.releases.hashicorp.com
+* rpm.releases.hashicorp.com
+* archive.releases.hashicorp.com
+* hashicorp.com
+* [www.hashicorp.com](http://www.hashicorp.com)
+* repo.anaconda.com (Anaconda/Conda)
+* conda.anaconda.org
+* anaconda.org
+* [www.anaconda.com](http://www.anaconda.com)
+* anaconda.com
+* continuum.io
+* apache.org (Apache)
+* [www.apache.org](http://www.apache.org)
+* archive.apache.org
+* downloads.apache.org
+* eclipse.org (Eclipse)
+* [www.eclipse.org](http://www.eclipse.org)
+* download.eclipse.org
+* nodejs.org (Node.js)
+* [www.nodejs.org](http://www.nodejs.org)
+
+#### Servicii cloud și monitorizare
+
+* statsig.com
+* [www.statsig.com](http://www.statsig.com)
+* api.statsig.com
+* sentry.io
+* \*.sentry.io
+* http-intake.logs.datadoghq.com
+* \*.datadoghq.com
+* \*.datadoghq.eu
+
+#### Livrare conținut și mirror-uri
+
+* sourceforge.net
+* \*.sourceforge.net
+* packagecloud.io
+* \*.packagecloud.io
+
+#### Schemă și configurare
+
+* json-schema.org
+* [www.json-schema.org](http://www.json-schema.org)
+* json.schemastore.org
+* [www.schemastore.org](http://www.schemastore.org)
+
+#### Model Context Protocol
+
+* \*.modelcontextprotocol.io
+
+<Note>
+  Domeniile marcate cu `*` indică potrivire wildcard de subdomeniu. De exemplu, `*.gcr.io` permite accesul la orice subdomeniu al `gcr.io`.
+</Note>
+
+### Bune practici de securitate pentru acces personalizat la rețea
+
+1. **Principiul privilegiului minim**: Activează doar accesul minim la rețea necesar
+2. **Auditează regulat**: Revizuiește domeniile permise periodic
+3. **Folosește HTTPS**: Preferă întotdeauna endpoint-uri HTTPS în locul HTTP
+
+## Securitate și izolare
+
+Claude Code pe web oferă garanții puternice de securitate:
+
+* **Mașini virtuale izolate**: Fiecare sesiune rulează într-un VM izolat, gestionat de Anthropic
+* **Controale de acces la rețea**: Accesul la rețea este limitat implicit și poate fi dezactivat
+
+<Note>
+  Când rulează cu accesul la rețea dezactivat, Claude Code are permisiunea de a comunica cu API-ul Anthropic care poate permite totuși datelor să iasă din VM-ul izolat Claude Code.
+</Note>
+
+* **Protecția credențialelor**: Credențialele sensibile (precum credențialele git sau signing keys) nu sunt niciodată în interiorul sandbox-ului cu Claude Code. Autentificarea este gestionată printr-un proxy securizat folosind scoped credentials
+* **Analiză securizată**: Codul este analizat și modificat în VM-uri izolate înainte de a crea PR-uri
+
+## Prețuri și limite de rată
+
+Claude Code pe web partajează limitele de rată cu toată utilizarea Claude și Claude Code din contul tău. Rularea mai multor task-uri în paralel va consuma mai multe limite de rată proporțional.
+
+## Limitări
+
+* **Autentificarea repository-ului**: Poți muta sesiunile de pe web pe local doar când ești autentificat pe același cont
+* **Restricții de platformă**: Claude Code pe web funcționează doar cu cod găzduit pe GitHub. Repository-urile GitLab și alte repository-uri non-GitHub nu pot fi folosite cu sesiunile cloud
+
+## Bune practici
+
+1. **Folosește hook-uri Claude Code**: Configurează [hook-uri SessionStart](/docs/hooks#sessionstart) pentru a automatiza configurarea mediului și instalarea dependențelor.
+2. **Documentează cerințele**: Specifică clar dependențele și comenzile în fișierul tău `CLAUDE.md`. Dacă ai un fișier `AGENTS.md`, îl poți soursa în `CLAUDE.md` folosind `@AGENTS.md` pentru a menține o singură sursă de adevăr.
+
+## Resurse conexe
+
+* [Configurare hook-uri](/docs/hooks)
+* [Referință setări](/docs/settings)
+* [Securitate](/docs/security)
+* [Utilizarea datelor](/docs/data-usage)

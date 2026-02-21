@@ -1,0 +1,254 @@
+---
+title: "Configurarea permisiunilor"
+description: "Controlează ce poate accesa și face Claude Code cu reguli de permisiuni granulare, moduri și politici gestionate."
+---
+
+Claude Code suportă permisiuni granulare astfel încât poți specifica exact ce are voie să facă agentul și ce nu. Setările de permisiuni pot fi comise în controlul versiunilor și distribuite tuturor dezvoltatorilor din organizație, precum și personalizate de fiecare dezvoltator individual.
+
+## Sistemul de permisiuni
+
+Claude Code folosește un sistem de permisiuni pe niveluri pentru a echilibra puterea și siguranța:
+
+| Tipul tool-ului    | Exemplu            | Aprobare necesară | Comportamentul „Da, nu mai întreba" |
+| :----------------- | :----------------- | :---------------- | :---------------------------------- |
+| Doar citire        | Citire fișiere, Grep | Nu              | N/A                                 |
+| Comenzi Bash       | Execuție shell     | Da                | Permanent per director de proiect și comandă |
+| Modificare fișiere | Editare/scriere fișiere | Da           | Până la sfârșitul sesiunii           |
+
+## Gestionarea permisiunilor
+
+Poți vizualiza și gestiona permisiunile tool-urilor Claude Code cu `/permissions`. Această interfață listează toate regulile de permisiuni și fișierul settings.json din care provin.
+
+* Regulile **Allow** permit lui Claude Code să folosească tool-ul specificat fără aprobare manuală.
+* Regulile **Ask** cer confirmare de fiecare dată când Claude Code încearcă să folosească tool-ul specificat.
+* Regulile **Deny** împiedică Claude Code să folosească tool-ul specificat.
+
+Regulile se evaluează în ordine: **deny -> ask -> allow**. Prima regulă care se potrivește câștigă, deci regulile deny au întotdeauna prioritate.
+
+## Moduri de permisiuni
+
+Claude Code suportă mai multe moduri de permisiuni care controlează cum sunt aprobate tool-urile. Setează `defaultMode` în [fișierele de setări](/docs/settings#settings-files):
+
+| Mod                 | Descriere                                                                                 |
+| :------------------ | :---------------------------------------------------------------------------------------- |
+| `default`           | Comportament standard: cere permisiune la prima utilizare a fiecărui tool                 |
+| `acceptEdits`       | Acceptă automat permisiunile de editare fișiere pentru sesiune                             |
+| `plan`              | Modul Plan: Claude poate analiza dar nu poate modifica fișiere sau executa comenzi         |
+| `dontAsk`           | Refuză automat tool-urile dacă nu sunt pre-aprobate prin `/permissions` sau reguli `permissions.allow` |
+| `bypassPermissions` | Sare peste toate prompt-urile de permisiuni (necesită mediu sigur, vezi avertismentul de mai jos) |
+
+<Warning>
+  Modul `bypassPermissions` dezactivează toate verificările de permisiuni. Folosește-l doar în medii izolate precum containere sau VM-uri unde Claude Code nu poate cauza daune. Administratorii pot preveni acest mod setând `disableBypassPermissionsMode` pe `"disable"` în [setările gestionate](#managed-settings).
+</Warning>
+
+## Sintaxa regulilor de permisiuni
+
+Regulile de permisiuni urmează formatul `Tool` sau `Tool(specifier)`.
+
+### Potrivirea tuturor utilizărilor unui tool
+
+Pentru a potrivi toate utilizările unui tool, folosește doar numele tool-ului fără paranteze:
+
+| Regulă     | Efect                              |
+| :--------- | :--------------------------------- |
+| `Bash`     | Potrivește toate comenzile Bash    |
+| `WebFetch` | Potrivește toate request-urile web fetch |
+| `Read`     | Potrivește toate citirile de fișiere |
+
+`Bash(*)` este echivalent cu `Bash` și potrivește toate comenzile Bash.
+
+### Folosirea specificatorilor pentru control granular
+
+Adaugă un specificator între paranteze pentru a potrivi utilizări specifice ale tool-ului:
+
+| Regulă                         | Efect                                                     |
+| :----------------------------- | :-------------------------------------------------------- |
+| `Bash(npm run build)`          | Potrivește exact comanda `npm run build`                  |
+| `Read(./.env)`                 | Potrivește citirea fișierului `.env` din directorul curent |
+| `WebFetch(domain:example.com)` | Potrivește request-urile fetch către example.com           |
+
+### Pattern-uri wildcard
+
+Regulile Bash suportă pattern-uri glob cu `*`. Wildcard-urile pot apărea în orice poziție din comandă. Această configurare permite comenzi npm și git commit blocând în același timp git push:
+
+```json 
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run *)",
+      "Bash(git commit *)",
+      "Bash(git * main)",
+      "Bash(* --version)",
+      "Bash(* --help *)"
+    ],
+    "deny": [
+      "Bash(git push *)"
+    ]
+  }
+}
+```
+
+Spațiul dinaintea `*` contează: `Bash(ls *)` potrivește `ls -la` dar nu `lsof`, în timp ce `Bash(ls*)` le potrivește pe ambele. Sintaxa veche cu sufixul `:*` este echivalentă cu ` *` dar este depreciată.
+
+## Reguli de permisiuni specifice tool-urilor
+
+### Bash
+
+Regulile de permisiuni Bash suportă potrivirea wildcard cu `*`. Wildcard-urile pot apărea în orice poziție din comandă, inclusiv la început, la mijloc sau la sfârșit:
+
+* `Bash(npm run build)` potrivește exact comanda Bash `npm run build`
+* `Bash(npm run test *)` potrivește comenzile Bash care încep cu `npm run test`
+* `Bash(npm *)` potrivește orice comandă care începe cu `npm `
+* `Bash(* install)` potrivește orice comandă care se termină cu ` install`
+* `Bash(git * main)` potrivește comenzi precum `git checkout main`, `git merge main`
+
+Când `*` apare la sfârșit cu un spațiu înainte (precum `Bash(ls *)`), se impune un word boundary, cerând ca prefixul să fie urmat de un spațiu sau de sfârșitul șirului. De exemplu, `Bash(ls *)` potrivește `ls -la` dar nu `lsof`. În contrast, `Bash(ls*)` fără spațiu potrivește atât `ls -la` cât și `lsof` deoarece nu există constrângere de word boundary.
+
+<Tip>
+  Claude Code este conștient de operatorii shell (precum `&&`) deci o regulă de potrivire prefix ca `Bash(safe-cmd *)` nu îi va da permisiunea să ruleze comanda `safe-cmd && other-cmd`.
+</Tip>
+
+<Warning>
+  Pattern-urile de permisiuni Bash care încearcă să constrângă argumentele comenzilor sunt fragile. De exemplu, `Bash(curl http://github.com/ *)` intenționează să restricționeze curl la URL-uri GitHub, dar nu va potrivi variații precum:
+
+  * Opțiuni înainte de URL: `curl -X GET http://github.com/...`
+  * Protocol diferit: `curl https://github.com/...`
+  * Redirecționări: `curl -L http://bit.ly/xyz` (redirecționează către github)
+  * Variabile: `URL=http://github.com && curl $URL`
+  * Spații extra: `curl  http://github.com`
+
+  Pentru filtrare mai fiabilă a URL-urilor, ia în considerare:
+
+  * **Restricționează tool-urile de rețea Bash**: folosește reguli deny pentru a bloca `curl`, `wget` și comenzi similare, apoi folosește tool-ul WebFetch cu permisiunea `WebFetch(domain:github.com)` pentru domeniile permise
+  * **Folosește hook-uri PreToolUse**: implementează un hook care validează URL-urile din comenzile Bash și blochează domeniile nepermise
+  * Instruiește Claude Code despre pattern-urile tale permise de curl prin CLAUDE.md
+
+  Reține că folosirea doar a WebFetch nu previne accesul la rețea. Dacă Bash este permis, Claude poate folosi în continuare `curl`, `wget` sau alte tool-uri pentru a accesa orice URL.
+</Warning>
+
+### Read și Edit
+
+Regulile `Edit` se aplică tuturor tool-urilor built-in care editează fișiere. Claude încearcă cât mai bine să aplice regulile `Read` tuturor tool-urilor built-in care citesc fișiere precum Grep și Glob.
+
+Regulile Read și Edit urmează ambele specificația [gitignore](https://git-scm.com/docs/gitignore) cu patru tipuri distincte de pattern-uri:
+
+| Pattern            | Semnificație                                  | Exemplu                          | Potrivește                         |
+| ------------------ | --------------------------------------------- | -------------------------------- | ---------------------------------- |
+| `//path`           | Cale **absolută** de la rădăcina sistemului de fișiere | `Read(//Users/alice/secrets/**)` | `/Users/alice/secrets/**`          |
+| `~/path`           | Cale din directorul **home**                  | `Read(~/Documents/*.pdf)`        | `/Users/alice/Documents/*.pdf`     |
+| `/path`            | Cale **relativă la fișierul de setări**       | `Edit(/src/**/*.ts)`             | `<calea fișierului de setări>/src/**/*.ts` |
+| `path` sau `./path` | Cale **relativă la directorul curent**       | `Read(*.env)`                    | `<cwd>/*.env`                      |
+
+<Warning>
+  Un pattern precum `/Users/alice/file` NU este o cale absolută. Este relativă la fișierul tău de setări. Folosește `//Users/alice/file` pentru căi absolute.
+</Warning>
+
+Exemple:
+
+* `Edit(/docs/**)`: editări în `<proiect>/docs/` (NU `/docs/`)
+* `Read(~/.zshrc)`: citește `.zshrc` din directorul tău home
+* `Edit(//tmp/scratch.txt)`: editează calea absolută `/tmp/scratch.txt`
+* `Read(src/**)`: citește din `<directorul-curent>/src/`
+
+<Note>
+  În pattern-urile gitignore, `*` potrivește fișiere dintr-un singur director în timp ce `**` potrivește recursiv pe directoare. Pentru a permite tot accesul la fișiere, folosește doar numele tool-ului fără paranteze: `Read`, `Edit` sau `Write`.
+</Note>
+
+### WebFetch
+
+* `WebFetch(domain:example.com)` potrivește request-urile fetch către example.com
+
+### MCP
+
+* `mcp__puppeteer` potrivește orice tool furnizat de serverul `puppeteer` (nume configurat în Claude Code)
+* `mcp__puppeteer__*` sintaxă wildcard care potrivește și ea toate tool-urile de la serverul `puppeteer`
+* `mcp__puppeteer__puppeteer_navigate` potrivește tool-ul `puppeteer_navigate` furnizat de serverul `puppeteer`
+
+### Task (subagenți)
+
+Folosește regulile `Task(AgentName)` pentru a controla ce [subagenți](/docs/sub-agents) poate folosi Claude:
+
+* `Task(Explore)` potrivește subagentul Explore
+* `Task(Plan)` potrivește subagentul Plan
+* `Task(my-custom-agent)` potrivește un subagent personalizat numit `my-custom-agent`
+
+Adaugă aceste reguli la array-ul `deny` din setări sau folosește flag-ul CLI `--disallowedTools` pentru a dezactiva agenți specifici. Pentru a dezactiva agentul Explore:
+
+```json 
+{
+  "permissions": {
+    "deny": ["Task(Explore)"]
+  }
+}
+```
+
+## Extinderea permisiunilor cu hook-uri
+
+[Hook-urile Claude Code](/docs/hooks-guide) oferă o modalitate de a înregistra comenzi shell personalizate pentru evaluarea permisiunilor la runtime. Când Claude Code face un apel de tool, hook-urile PreToolUse rulează înaintea sistemului de permisiuni, iar output-ul hook-ului poate determina dacă se aprobă sau se refuză apelul de tool în locul sistemului de permisiuni.
+
+## Directoare de lucru
+
+Implicit, Claude are acces la fișierele din directorul din care a fost lansat. Poți extinde acest acces:
+
+* **La pornire**: folosește argumentul CLI `--add-dir <path>`
+* **În timpul sesiunii**: folosește comanda `/add-dir`
+* **Configurare persistentă**: adaugă la `additionalDirectories` în [fișierele de setări](/docs/settings#settings-files)
+
+Fișierele din directoarele suplimentare urmează aceleași reguli de permisiuni ca directorul de lucru original: devin citibile fără prompt-uri, iar permisiunile de editare a fișierelor urmează modul de permisiuni curent.
+
+## Cum interacționează permisiunile cu sandboxing-ul
+
+Permisiunile și [sandboxing-ul](/docs/sandboxing) sunt niveluri de securitate complementare:
+
+* **Permisiunile** controlează ce tool-uri poate folosi Claude Code și ce fișiere sau domenii poate accesa. Se aplică tuturor tool-urilor (Bash, Read, Edit, WebFetch, MCP și altele).
+* **Sandboxing-ul** oferă aplicare la nivel de SO care restricționează accesul tool-ului Bash la sistemul de fișiere și rețea. Se aplică doar comenzilor Bash și proceselor lor copil.
+
+Folosește ambele pentru apărare în profunzime:
+
+* Regulile deny de permisiuni blochează Claude să încerce chiar să acceseze resurse restricționate
+* Restricțiile sandbox împiedică comenzile Bash să ajungă la resurse în afara limitelor definite, chiar dacă o injecție de prompt ocolește luarea deciziilor lui Claude
+* Restricțiile de sistem de fișiere din sandbox folosesc reguli deny Read și Edit, nu configurare separată de sandbox
+* Restricțiile de rețea combină regulile de permisiuni WebFetch cu lista `allowedDomains` a sandbox-ului
+
+## Setări gestionate
+
+Pentru organizațiile care au nevoie de control centralizat asupra configurării Claude Code, administratorii pot deploya fișiere `managed-settings.json` în directoare de sistem. Aceste fișiere de politică urmează același format ca fișierele obișnuite de setări și nu pot fi suprascrise de setările utilizator sau de proiect. Pentru organizațiile fără infrastructură de gestionare a dispozitivelor, [setările gestionate pe server](/docs/server-managed-settings) oferă o alternativă care livrează configurații de pe serverele Anthropic.
+
+**Locațiile fișierelor de setări gestionate**:
+
+* **macOS**: `/Library/Application Support/ClaudeCode/managed-settings.json`
+* **Linux și WSL**: `/etc/claude-code/managed-settings.json`
+* **Windows**: `C:\Program Files\ClaudeCode\managed-settings.json`
+
+<Note>
+  Acestea sunt căi la nivel de sistem (nu directoare home ale utilizatorului precum `~/Library/...`) care necesită privilegii de administrator. Sunt concepute pentru a fi deployate de administratorii IT.
+</Note>
+
+### Setări doar pentru managed
+
+Unele setări sunt efective doar în setările gestionate:
+
+| Setare                            | Descriere                                                                                                                                      |
+| :-------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------- |
+| `disableBypassPermissionsMode`    | Setează pe `"disable"` pentru a preveni modul `bypassPermissions` și flag-ul `--dangerously-skip-permissions`                                   |
+| `allowManagedPermissionRulesOnly` | Când `true`, împiedică setările utilizator și de proiect să definească reguli de permisiuni `allow`, `ask` sau `deny`. Se aplică doar regulile din setările gestionate |
+| `allowManagedHooksOnly`           | Când `true`, împiedică încărcarea hook-urilor de utilizator, proiect și plugin. Sunt permise doar hook-urile gestionate și SDK                   |
+| `strictKnownMarketplaces`         | Controlează ce marketplace-uri de plugin-uri pot adăuga utilizatorii. Vezi [restricții gestionate de marketplace](/docs/plugin-marketplaces#managed-marketplace-restrictions) |
+
+## Precedența setărilor
+
+Regulile de permisiuni urmează aceeași [precedență a setărilor](/docs/settings#settings-precedence) ca toate celelalte setări Claude Code: setările gestionate au precedența cea mai mare, urmate de argumentele din linia de comandă, proiect local, proiect partajat și setările utilizator.
+
+Dacă o permisiune este permisă în setările utilizator dar refuzată în setările de proiect, setarea de proiect are prioritate și permisiunea este blocată.
+
+## Exemple de configurări
+
+Acest [repository](https://github.com/anthropics/claude-code/tree/main/examples/settings) include configurări de setări de pornire pentru scenarii comune de deployment. Folosește-le ca punct de plecare și ajustează-le la nevoile tale.
+
+## Vezi și
+
+* [Setări](/docs/settings): referință completă de configurare inclusiv tabelul de setări ale permisiunilor
+* [Sandboxing](/docs/sandboxing): izolare la nivel de SO a sistemului de fișiere și rețelei pentru comenzi Bash
+* [Autentificare](/docs/authentication): configurarea accesului utilizatorilor la Claude Code
+* [Securitate](/docs/security): măsuri de siguranță și bune practici de securitate
+* [Hook-uri](/docs/hooks-guide): automatizarea workflow-urilor și extinderea evaluării permisiunilor

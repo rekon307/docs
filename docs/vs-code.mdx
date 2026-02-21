@@ -1,0 +1,422 @@
+---
+title: "Folosește Claude Code în VS Code"
+description: "Instalează și configurează extensia Claude Code pentru VS Code. Obține asistență AI la programare cu diff-uri inline, @-mentions, revizuire de planuri și scurtături de tastatură."
+---
+
+<img src="https://mintcdn.com/claude-code/-YhHHmtSxwr7W8gy/images/vs-code-extension-interface.jpg?fit=max&auto=format&n=-YhHHmtSxwr7W8gy&q=85&s=300652d5678c63905e6b0ea9e50835f8" alt="VS Code editor with the Claude Code extension panel open on the right side, showing a conversation with Claude" data-og-width="2500" width="2500" data-og-height="1155" height="1155" data-path="images/vs-code-extension-interface.jpg" data-optimize="true" data-opv="3" srcset="https://mintcdn.com/claude-code/-YhHHmtSxwr7W8gy/images/vs-code-extension-interface.jpg?w=280&fit=max&auto=format&n=-YhHHmtSxwr7W8gy&q=85&s=87630c671517a3d52e9aee627041696e 280w, https://mintcdn.com/claude-code/-YhHHmtSxwr7W8gy/images/vs-code-extension-interface.jpg?w=560&fit=max&auto=format&n=-YhHHmtSxwr7W8gy&q=85&s=716b093879204beec8d952649ef75292 560w, https://mintcdn.com/claude-code/-YhHHmtSxwr7W8gy/images/vs-code-extension-interface.jpg?w=840&fit=max&auto=format&n=-YhHHmtSxwr7W8gy&q=85&s=c1525d1a01513acd9d83d8b5a8fe2fc8 840w, https://mintcdn.com/claude-code/-YhHHmtSxwr7W8gy/images/vs-code-extension-interface.jpg?w=1100&fit=max&auto=format&n=-YhHHmtSxwr7W8gy&q=85&s=1d90021d58bbb51f871efec13af955c3 1100w, https://mintcdn.com/claude-code/-YhHHmtSxwr7W8gy/images/vs-code-extension-interface.jpg?w=1650&fit=max&auto=format&n=-YhHHmtSxwr7W8gy&q=85&s=7babdd25440099886f193cfa99af88ae 1650w, https://mintcdn.com/claude-code/-YhHHmtSxwr7W8gy/images/vs-code-extension-interface.jpg?w=2500&fit=max&auto=format&n=-YhHHmtSxwr7W8gy&q=85&s=08c92eedfb56fe61a61e480fb63784b6 2500w" />
+
+Extensia VS Code oferă o interfață grafică nativă pentru Claude Code, integrată direct în IDE-ul tău. Aceasta este modalitatea recomandată de a folosi Claude Code în VS Code.
+
+Cu extensia, poți revizui și edita planurile lui Claude înainte de a le accepta, accepta automat editările pe măsură ce sunt făcute, menționa fișiere cu @-mention specificând intervale de linii din selecția ta, accesa istoricul conversațiilor și deschide mai multe conversații în tab-uri sau ferestre separate.
+
+## Cerințe preliminare
+
+* VS Code 1.98.0 sau mai nou
+* Un cont Anthropic (te vei autentifica la prima deschidere a extensiei). Dacă folosești un provider terț precum Amazon Bedrock sau Google Vertex AI, consultă [Folosește provideri terți](#use-third-party-providers).
+
+<Tip>
+  Extensia include CLI-ul (interfața de linie de comandă), pe care îl poți accesa din terminalul integrat al VS Code pentru feature-uri avansate. Consultă [Extensia VS Code vs. Claude Code CLI](#vs-code-extension-vs-claude-code-cli) pentru detalii.
+</Tip>
+
+## Instalează extensia
+
+Click pe link-ul pentru IDE-ul tău pentru a instala direct:
+
+* [Instalează pentru VS Code](vscode:extension/anthropic.claude-code)
+* [Instalează pentru Cursor](cursor:extension/anthropic.claude-code)
+
+Sau în VS Code, apasă `Cmd+Shift+X` (Mac) sau `Ctrl+Shift+X` (Windows/Linux) pentru a deschide panoul de extensii, caută „Claude Code" și click pe **Install**.
+
+<Note>Dacă extensia nu apare după instalare, restartează VS Code sau rulează „Developer: Reload Window" din Command Palette.</Note>
+
+## Primii pași
+
+Odată instalată, poți începe să folosești Claude Code prin interfața VS Code:
+
+<Steps>
+  <Step title="Deschide panoul Claude Code">
+    În tot VS Code-ul, iconița Spark indică Claude Code: <img src="https://mintcdn.com/claude-code/mfM-EyoZGnQv8JTc/images/vs-code-spark-icon.svg?fit=max&auto=format&n=mfM-EyoZGnQv8JTc&q=85&s=a734d84e785140016672f08e0abb236c" alt="Spark icon" style={{display: "inline", height: "0.85em", verticalAlign: "middle"}} data-og-width="16" width="16" data-og-height="16" height="16" data-path="images/vs-code-spark-icon.svg" data-optimize="true" data-opv="3" srcset="https://mintcdn.com/claude-code/mfM-EyoZGnQv8JTc/images/vs-code-spark-icon.svg?w=280&fit=max&auto=format&n=mfM-EyoZGnQv8JTc&q=85&s=9a45aad9a84b9fa1701ac99a1f9aa4e9 280w, https://mintcdn.com/claude-code/mfM-EyoZGnQv8JTc/images/vs-code-spark-icon.svg?w=560&fit=max&auto=format&n=mfM-EyoZGnQv8JTc&q=85&s=3f4cb9254c4d4e93989c4b6bf9292f4b 560w, https://mintcdn.com/claude-code/mfM-EyoZGnQv8JTc/images/vs-code-spark-icon.svg?w=840&fit=max&auto=format&n=mfM-EyoZGnQv8JTc&q=85&s=e75ccc9faa3e572db8f291ceb65bb264 840w, https://mintcdn.com/claude-code/mfM-EyoZGnQv8JTc/images/vs-code-spark-icon.svg?w=1100&fit=max&auto=format&n=mfM-EyoZGnQv8JTc&q=85&s=f147bd81a381a62539a4ce361fac41c7 1100w, https://mintcdn.com/claude-code/mfM-EyoZGnQv8JTc/images/vs-code-spark-icon.svg?w=1650&fit=max&auto=format&n=mfM-EyoZGnQv8JTc&q=85&s=78fe68efaee5d6e844bbacab1b442ed5 1650w, https://mintcdn.com/claude-code/mfM-EyoZGnQv8JTc/images/vs-code-spark-icon.svg?w=2500&fit=max&auto=format&n=mfM-EyoZGnQv8JTc&q=85&s=efb8dbe1dfa722d094edc6ad2ad4bedb 2500w" />
+
+    Cel mai rapid mod de a deschide Claude este să dai click pe iconița Spark din **Editor Toolbar** (colțul din dreapta sus al editorului). Iconița apare doar când ai un fișier deschis.
+
+        <img src="https://mintcdn.com/claude-code/mfM-EyoZGnQv8JTc/images/vs-code-editor-icon.png?fit=max&auto=format&n=mfM-EyoZGnQv8JTc&q=85&s=eb4540325d94664c51776dbbfec4cf02" alt="VS Code editor showing the Spark icon in the Editor Toolbar" data-og-width="2796" width="2796" data-og-height="734" height="734" data-path="images/vs-code-editor-icon.png" data-optimize="true" data-opv="3" srcset="https://mintcdn.com/claude-code/mfM-EyoZGnQv8JTc/images/vs-code-editor-icon.png?w=280&fit=max&auto=format&n=mfM-EyoZGnQv8JTc&q=85&s=56f218d5464359d6480cfe23f70a923e 280w, https://mintcdn.com/claude-code/mfM-EyoZGnQv8JTc/images/vs-code-editor-icon.png?w=560&fit=max&auto=format&n=mfM-EyoZGnQv8JTc&q=85&s=344a8db024b196c795a80dc85cacb8d1 560w, https://mintcdn.com/claude-code/mfM-EyoZGnQv8JTc/images/vs-code-editor-icon.png?w=840&fit=max&auto=format&n=mfM-EyoZGnQv8JTc&q=85&s=f30bf834ee0625b2a4a635d552d87163 840w, https://mintcdn.com/claude-code/mfM-EyoZGnQv8JTc/images/vs-code-editor-icon.png?w=1100&fit=max&auto=format&n=mfM-EyoZGnQv8JTc&q=85&s=81fdf984840e43a9f08ae42729d1484d 1100w, https://mintcdn.com/claude-code/mfM-EyoZGnQv8JTc/images/vs-code-editor-icon.png?w=1650&fit=max&auto=format&n=mfM-EyoZGnQv8JTc&q=85&s=8b60fb32de54717093d512afaa99785c 1650w, https://mintcdn.com/claude-code/mfM-EyoZGnQv8JTc/images/vs-code-editor-icon.png?w=2500&fit=max&auto=format&n=mfM-EyoZGnQv8JTc&q=85&s=893e6bda8f2e9d42c8a294d394f0b736 2500w" />
+
+    Alte modalități de a deschide Claude Code:
+
+    * **Command Palette**: `Cmd+Shift+P` (Mac) sau `Ctrl+Shift+P` (Windows/Linux), tastează „Claude Code" și selectează o opțiune precum „Open in New Tab"
+    * **Status Bar**: Click pe **✱ Claude Code** din colțul din dreapta jos al ferestrei. Funcționează chiar și când nu ai niciun fișier deschis.
+
+    Când deschizi panoul pentru prima dată, apare un checklist **Learn Claude Code**. Parcurge fiecare element dând click pe **Show me** sau închide-l cu X. Pentru a-l redeschide mai târziu, debifează **Hide Onboarding** în setările VS Code la Extensions → Claude Code.
+
+    Poți trage panoul Claude pentru a-l repoziționa oriunde în VS Code. Consultă [Personalizează-ți workflow-ul](#customize-your-workflow) pentru detalii.
+  </Step>
+
+  <Step title="Trimite un prompt">
+    Cere-i lui Claude să te ajute cu codul sau fișierele tale, fie că este vorba de a explica cum funcționează ceva, a investiga o problemă sau a face modificări.
+
+    <Tip>Claude vede automat textul selectat. Apasă `Option+K` (Mac) / `Alt+K` (Windows/Linux) pentru a insera și o referință @-mention (precum `@file.ts#5-10`) în prompt-ul tău.</Tip>
+
+    Iată un exemplu de întrebare despre o anumită linie dintr-un fișier:
+
+        <img src="https://mintcdn.com/claude-code/FVYz38sRY-VuoGHA/images/vs-code-send-prompt.png?fit=max&auto=format&n=FVYz38sRY-VuoGHA&q=85&s=ede3ed8d8d5f940e01c5de636d009cfd" alt="VS Code editor with lines 2-3 selected in a Python file, and the Claude Code panel showing a question about those lines with an @-mention reference" data-og-width="3288" width="3288" data-og-height="1876" height="1876" data-path="images/vs-code-send-prompt.png" data-optimize="true" data-opv="3" srcset="https://mintcdn.com/claude-code/FVYz38sRY-VuoGHA/images/vs-code-send-prompt.png?w=280&fit=max&auto=format&n=FVYz38sRY-VuoGHA&q=85&s=f40bde7b2c245fe8f0f5b784e8106492 280w, https://mintcdn.com/claude-code/FVYz38sRY-VuoGHA/images/vs-code-send-prompt.png?w=560&fit=max&auto=format&n=FVYz38sRY-VuoGHA&q=85&s=fad66a27a9a6faa23b05370aa4f398b2 560w, https://mintcdn.com/claude-code/FVYz38sRY-VuoGHA/images/vs-code-send-prompt.png?w=840&fit=max&auto=format&n=FVYz38sRY-VuoGHA&q=85&s=4539c8a3823ca80a5c8771f6c088ce9e 840w, https://mintcdn.com/claude-code/FVYz38sRY-VuoGHA/images/vs-code-send-prompt.png?w=1100&fit=max&auto=format&n=FVYz38sRY-VuoGHA&q=85&s=fae8ebf300c7853409a562ffa46d9c71 1100w, https://mintcdn.com/claude-code/FVYz38sRY-VuoGHA/images/vs-code-send-prompt.png?w=1650&fit=max&auto=format&n=FVYz38sRY-VuoGHA&q=85&s=22e4462bb8cf0c0ca20f8102bc4c971a 1650w, https://mintcdn.com/claude-code/FVYz38sRY-VuoGHA/images/vs-code-send-prompt.png?w=2500&fit=max&auto=format&n=FVYz38sRY-VuoGHA&q=85&s=739bfd045f70fe7be1a109a53494590e 2500w" />
+  </Step>
+
+  <Step title="Revizuiește modificările">
+    Când Claude vrea să editeze un fișier, arată o comparație side-by-side între original și modificările propuse, apoi cere permisiunea. Poți accepta, respinge sau îi poți spune lui Claude ce să facă altfel.
+
+        <img src="https://mintcdn.com/claude-code/FVYz38sRY-VuoGHA/images/vs-code-edits.png?fit=max&auto=format&n=FVYz38sRY-VuoGHA&q=85&s=e005f9b41c541c5c7c59c082f7c4841c" alt="VS Code showing a diff of Claude's proposed changes with a permission prompt asking whether to make the edit" data-og-width="3292" width="3292" data-og-height="1876" height="1876" data-path="images/vs-code-edits.png" data-optimize="true" data-opv="3" srcset="https://mintcdn.com/claude-code/FVYz38sRY-VuoGHA/images/vs-code-edits.png?w=280&fit=max&auto=format&n=FVYz38sRY-VuoGHA&q=85&s=cb5d41b81087f79b842a56b5a3304660 280w, https://mintcdn.com/claude-code/FVYz38sRY-VuoGHA/images/vs-code-edits.png?w=560&fit=max&auto=format&n=FVYz38sRY-VuoGHA&q=85&s=90bb691960decdc06393c3c21cd62c75 560w, https://mintcdn.com/claude-code/FVYz38sRY-VuoGHA/images/vs-code-edits.png?w=840&fit=max&auto=format&n=FVYz38sRY-VuoGHA&q=85&s=9a11bf878ba619e850380904ff4f38e8 840w, https://mintcdn.com/claude-code/FVYz38sRY-VuoGHA/images/vs-code-edits.png?w=1100&fit=max&auto=format&n=FVYz38sRY-VuoGHA&q=85&s=6dddbf596b4f69ec6245bdc5eb6dd487 1100w, https://mintcdn.com/claude-code/FVYz38sRY-VuoGHA/images/vs-code-edits.png?w=1650&fit=max&auto=format&n=FVYz38sRY-VuoGHA&q=85&s=ef2713b8cbfd2cee97af817d813d64c7 1650w, https://mintcdn.com/claude-code/FVYz38sRY-VuoGHA/images/vs-code-edits.png?w=2500&fit=max&auto=format&n=FVYz38sRY-VuoGHA&q=85&s=1f7e1c52919cdfddf295f32a2ec7ae59 2500w" />
+  </Step>
+</Steps>
+
+Pentru mai multe idei despre ce poți face cu Claude Code, consultă [Workflow-uri comune](/docs/common-workflows).
+
+<Tip>
+  Rulează „Claude Code: Open Walkthrough" din Command Palette pentru un tur ghidat al elementelor de bază.
+</Tip>
+
+## Folosește caseta de prompt
+
+Caseta de prompt suportă mai multe feature-uri:
+
+* **Moduri de permisiune**: Click pe indicatorul de mod din partea de jos a casetei de prompt pentru a schimba modul. În modul normal, Claude cere permisiunea înainte de fiecare acțiune. În modul Plan, Claude descrie ce va face și așteaptă aprobarea înainte de a face modificări. În modul auto-accept, Claude face editări fără să întrebe. Setează valoarea implicită în setările VS Code la `claudeCode.initialPermissionMode`.
+* **Meniul de comenzi**: Click pe `/` sau tastează `/` pentru a deschide meniul de comenzi. Opțiunile includ atașarea de fișiere, schimbarea modelului, activarea extended thinking și vizualizarea consumului de plan (`/usage`). Secțiunea Customize oferă acces la servere MCP, hooks, memorie, permisiuni și plugin-uri. Elementele cu iconița de terminal se deschid în terminalul integrat.
+* **Indicatorul de context**: Caseta de prompt arată cât din fereastra de context a lui Claude folosești. Claude compactează automat când e necesar, sau poți rula `/compact` manual.
+* **Extended thinking**: Permite lui Claude să petreacă mai mult timp raționând asupra problemelor complexe. Activează-l prin meniul de comenzi (`/`). Consultă [Extended thinking](/docs/common-workflows#use-extended-thinking-thinking-mode) pentru detalii.
+* **Input multi-linie**: Apasă `Shift+Enter` pentru a adăuga o linie nouă fără a trimite. Funcționează și în input-ul de text liber „Other" din dialogurile cu întrebări.
+
+### Referențiază fișiere și foldere
+
+Folosește @-mentions pentru a-i da lui Claude context despre fișiere sau foldere specifice. Când tastezi `@` urmat de un nume de fișier sau folder, Claude citește conținutul respectiv și poate răspunde la întrebări despre el sau face modificări. Claude Code suportă fuzzy matching, deci poți tasta nume parțiale pentru a găsi ce ai nevoie:
+
+```
+> Explain the logic in @auth (fuzzy matches auth.js, AuthService.ts, etc.)
+> What's in @src/components/ (include a trailing slash for folders)
+```
+
+Pentru PDF-uri mari, poți cere lui Claude să citească pagini specifice în loc de întregul fișier: o singură pagină, un interval precum paginile 1-10 sau un interval deschis precum de la pagina 3 încolo.
+
+Când selectezi text în editor, Claude poate vedea automat codul evidențiat. Footer-ul casetei de prompt arată câte linii sunt selectate. Apasă `Option+K` (Mac) / `Alt+K` (Windows/Linux) pentru a insera un @-mention cu calea fișierului și numerele de linie (de ex. `@app.ts#5-10`). Click pe indicatorul de selecție pentru a comuta dacă Claude poate vedea textul evidențiat — iconița eye-slash înseamnă că selecția e ascunsă de Claude.
+
+Poți de asemenea ține `Shift` apăsat în timp ce tragi fișiere în caseta de prompt pentru a le adăuga ca atașamente. Click pe X de pe orice atașament pentru a-l elimina din context.
+
+### Reia conversații anterioare
+
+Click pe dropdown-ul din partea de sus a panoului Claude Code pentru a accesa istoricul conversațiilor. Poți căuta după cuvinte cheie sau naviga după timp (Astăzi, Ieri, Ultimele 7 zile etc.). Click pe orice conversație pentru a o relua cu întregul istoric de mesaje. Pentru mai multe informații despre reluarea sesiunilor, consultă [Workflow-uri comune](/docs/common-workflows#resume-previous-conversations).
+
+### Reia sesiuni remote de pe Claude.ai
+
+Dacă folosești [Claude Code pe web](/docs/claude-code-on-the-web), poți relua acele sesiuni remote direct în VS Code. Aceasta necesită autentificarea cu **Claude.ai Subscription**, nu cu Anthropic Console.
+
+<Steps>
+  <Step title="Deschide Conversațiile Anterioare">
+    Click pe dropdown-ul **Past Conversations** din partea de sus a panoului Claude Code.
+  </Step>
+
+  <Step title="Selectează tab-ul Remote">
+    Dialogul arată două tab-uri: Local și Remote. Click pe **Remote** pentru a vedea sesiunile de pe claude.ai.
+  </Step>
+
+  <Step title="Selectează o sesiune de reluat">
+    Navighează sau caută în sesiunile remote. Click pe orice sesiune pentru a o descărca și a continua conversația local.
+  </Step>
+</Steps>
+
+<Note>
+  Doar sesiunile web inițiate cu un repository GitHub apar în tab-ul Remote. Reluarea încarcă istoricul conversației local; modificările nu sunt sincronizate înapoi pe claude.ai.
+</Note>
+
+## Personalizează-ți workflow-ul
+
+Odată ce ești configurat, poți repoziționa panoul Claude, rula mai multe sesiuni sau trece la modul terminal.
+
+### Alege unde stă Claude
+
+Poți trage panoul Claude pentru a-l repoziționa oriunde în VS Code. Prinde tab-ul sau bara de titlu a panoului și trage-l către:
+
+* **Sidebar secundar**: Partea dreaptă a ferestrei. Ține Claude vizibil în timp ce programezi.
+* **Sidebar primar**: Sidebar-ul din stânga cu iconițe pentru Explorer, Search etc.
+* **Zona editorului**: Deschide Claude ca tab alături de fișierele tale. Util pentru sarcini secundare.
+
+<Tip>
+  Folosește sidebar-ul pentru sesiunea principală Claude și deschide tab-uri adiționale pentru sarcini secundare. Claude ține minte locația ta preferată. Reține că iconița Spark apare în Activity Bar doar când panoul Claude este ancorat în stânga. Deoarece Claude se deschide implicit în dreapta, folosește iconița din Editor Toolbar pentru a deschide Claude.
+</Tip>
+
+### Rulează mai multe conversații
+
+Folosește **Open in New Tab** sau **Open in New Window** din Command Palette pentru a porni conversații suplimentare. Fiecare conversație își menține propriul istoric și context, permițându-ți să lucrezi la sarcini diferite în paralel.
+
+Când folosești tab-uri, un mic punct colorat pe iconița spark indică statusul: albastru înseamnă că e o cerere de permisiune în așteptare, portocaliu înseamnă că Claude a terminat în timp ce tab-ul era ascuns.
+
+### Treci la modul terminal
+
+Implicit, extensia deschide un panou grafic de chat. Dacă preferi interfața de tip CLI, deschide [setarea Use Terminal](vscode://settings/claudeCode.useTerminal) și bifează caseta.
+
+Poți de asemenea deschide setările VS Code (`Cmd+,` pe Mac sau `Ctrl+,` pe Windows/Linux), naviga la Extensions → Claude Code și bifa **Use Terminal**.
+
+## Administrează plugin-urile
+
+Extensia VS Code include o interfață grafică pentru instalarea și administrarea [plugin-urilor](/docs/plugins). Tastează `/plugins` în caseta de prompt pentru a deschide interfața **Manage plugins**.
+
+### Instalează plugin-uri
+
+Dialogul de plugin-uri arată două tab-uri: **Plugins** și **Marketplaces**.
+
+În tab-ul Plugins:
+
+* **Plugin-urile instalate** apar în partea de sus cu comutatoare pentru activare sau dezactivare
+* **Plugin-urile disponibile** din marketplace-urile configurate apar mai jos
+* Caută pentru a filtra plugin-urile după nume sau descriere
+* Click pe **Install** pe orice plugin disponibil
+
+Când instalezi un plugin, alegi scopul instalării:
+
+* **Install for you**: Disponibil în toate proiectele tale (scop utilizator)
+* **Install for this project**: Partajat cu colaboratorii proiectului (scop proiect)
+* **Install locally**: Doar pentru tine, doar în acest repository (scop local)
+
+### Administrează marketplace-urile
+
+Treci la tab-ul **Marketplaces** pentru a adăuga sau elimina surse de plugin-uri:
+
+* Introdu un repo GitHub, URL sau cale locală pentru a adăuga un marketplace nou
+* Click pe iconița de refresh pentru a actualiza lista de plugin-uri a unui marketplace
+* Click pe iconița de coș de gunoi pentru a elimina un marketplace
+
+După ce faci modificări, un banner te invită să restartezi Claude Code pentru a aplica actualizările.
+
+<Note>
+  Administrarea plugin-urilor în VS Code folosește aceleași comenzi CLI în fundal. Plugin-urile și marketplace-urile pe care le configurezi în extensie sunt disponibile și în CLI, și invers.
+</Note>
+
+Pentru mai multe informații despre sistemul de plugin-uri, consultă [Plugin-uri](/docs/plugins) și [Marketplace-uri de plugin-uri](/docs/plugin-marketplaces).
+
+## Automatizează sarcini de browser cu Chrome
+
+Conectează Claude la browser-ul tău Chrome pentru a testa aplicații web, a face debugging cu console logs și a automatiza workflow-uri de browser fără a părăsi VS Code. Necesită extensia [Claude in Chrome](https://chromewebstore.google.com/detail/claude/fcoeoabgfenejglbffodgkkbkcdhcgfn) versiunea 1.0.36 sau mai nouă.
+
+Tastează `@browser` în caseta de prompt urmat de ce vrei să facă Claude:
+
+```text 
+@browser go to localhost:3000 and check the console for errors
+```
+
+Poți de asemenea deschide meniul de atașamente pentru a selecta tool-uri specifice de browser precum deschiderea unui tab nou sau citirea conținutului paginii.
+
+Claude deschide tab-uri noi pentru sarcinile de browser și partajează starea de autentificare a browser-ului tău, deci poate accesa orice site la care ești deja autentificat.
+
+Pentru instrucțiuni de configurare, lista completă de capabilități și troubleshooting, consultă [Folosește Claude Code cu Chrome](/docs/chrome).
+
+## Comenzi și scurtături VS Code
+
+Deschide Command Palette (`Cmd+Shift+P` pe Mac sau `Ctrl+Shift+P` pe Windows/Linux) și tastează „Claude Code" pentru a vedea toate comenzile VS Code disponibile pentru extensia Claude Code.
+
+Unele scurtături depind de care panou este „focusat" (primește input de la tastatură). Când cursorul tău este într-un fișier de cod, editorul este focusat. Când cursorul tău este în caseta de prompt a lui Claude, Claude este focusat. Folosește `Cmd+Esc` / `Ctrl+Esc` pentru a comuta între ele.
+
+<Note>
+  Acestea sunt comenzi VS Code pentru controlul extensiei. Nu toate comenzile Claude Code built-in sunt disponibile în extensie. Consultă [Extensia VS Code vs. Claude Code CLI](#vs-code-extension-vs-claude-code-cli) pentru detalii.
+</Note>
+
+| Comandă                    | Scurtătură                                                 | Descriere                                                                          |
+| -------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Focus Input                | `Cmd+Esc` (Mac) / `Ctrl+Esc` (Windows/Linux)             | Comută focusul între editor și Claude                                               |
+| Open in Side Bar           | -                                                        | Deschide Claude în sidebar-ul din stânga                                                      |
+| Open in Terminal           | -                                                        | Deschide Claude în modul terminal                                                         |
+| Open in New Tab            | `Cmd+Shift+Esc` (Mac) / `Ctrl+Shift+Esc` (Windows/Linux) | Deschide o conversație nouă ca tab în editor                                             |
+| Open in New Window         | -                                                        | Deschide o conversație nouă într-o fereastră separată                                         |
+| New Conversation           | `Cmd+N` (Mac) / `Ctrl+N` (Windows/Linux)                 | Pornește o conversație nouă (necesită ca Claude să fie focusat)                             |
+| Insert @-Mention Reference | `Option+K` (Mac) / `Alt+K` (Windows/Linux)               | Inserează o referință la fișierul curent și selecție (necesită ca editorul să fie focusat) |
+| Show Logs                  | -                                                        | Vizualizează log-urile de debug ale extensiei                                                            |
+| Logout                     | -                                                        | Deconectează-te din contul Anthropic                                                   |
+
+## Configurează setările
+
+Extensia are două tipuri de setări:
+
+* **Setări extensie** în VS Code: Controlează comportamentul extensiei în VS Code. Deschide cu `Cmd+,` (Mac) sau `Ctrl+,` (Windows/Linux), apoi navighează la Extensions → Claude Code. Poți de asemenea tasta `/` și selecta **General Config** pentru a deschide setările.
+* **Setări Claude Code** în `~/.claude/settings.json`: Partajate între extensie și CLI. Folosește-le pentru comenzi permise, variabile de mediu, hooks și servere MCP. Consultă [Setări](/docs/settings) pentru detalii.
+
+<Tip>
+  Adaugă `"$schema": "https://json.schemastore.org/claude-code-settings.json"` în `settings.json` pentru a obține autocompletare și validare inline pentru toate setările disponibile direct în VS Code.
+</Tip>
+
+### Setări extensie
+
+| Setare                           | Implicit   | Descriere                                                                                           |
+| --------------------------------- | --------- | ----------------------------------------------------------------------------------------------------- |
+| `selectedModel`                   | `default` | Modelul pentru conversații noi. Schimbă per sesiune cu `/model`.                                        |
+| `useTerminal`                     | `false`   | Lansează Claude în modul terminal în loc de panoul grafic                                             |
+| `initialPermissionMode`           | `default` | Controlează prompt-urile de aprobare: `default` (întreabă de fiecare dată), `plan`, `acceptEdits` sau `bypassPermissions`   |
+| `preferredLocation`               | `panel`   | Unde se deschide Claude: `sidebar` (dreapta) sau `panel` (tab nou)                                            |
+| `autosave`                        | `true`    | Salvează automat fișierele înainte ca Claude să le citească sau scrie                                                    |
+| `useCtrlEnterToSend`              | `false`   | Folosește Ctrl/Cmd+Enter în loc de Enter pentru a trimite prompt-uri                                                   |
+| `enableNewConversationShortcut`   | `true`    | Activează Cmd/Ctrl+N pentru a porni o conversație nouă                                                         |
+| `hideOnboarding`                  | `false`   | Ascunde checklist-ul de onboarding (iconița graduation cap)                                                   |
+| `respectGitIgnore`                | `true`    | Exclude pattern-urile din .gitignore din căutările de fișiere                                                        |
+| `environmentVariables`            | `[]`      | Setează variabile de mediu pentru procesul Claude. Folosește setările Claude Code în schimb pentru configurare partajată. |
+| `disableLoginPrompt`              | `false`   | Sari peste prompt-urile de autentificare (pentru configurări cu provideri terți)                                         |
+| `allowDangerouslySkipPermissions` | `false`   | Sari peste toate prompt-urile de permisiune. **Folosește cu extremă precauție.**                                          |
+| `claudeProcessWrapper`            | -         | Calea executabilului folosit pentru a lansa procesul Claude                                                     |
+
+## Extensia VS Code vs. Claude Code CLI
+
+Claude Code este disponibil atât ca extensie VS Code (panou grafic) cât și ca CLI (interfață de linie de comandă în terminal). Unele feature-uri sunt disponibile doar în CLI. Dacă ai nevoie de un feature doar din CLI, rulează `claude` în terminalul integrat al VS Code.
+
+| Feature             | CLI                                           | Extensie VS Code                        |
+| ------------------- | --------------------------------------------- | ---------------------------------------- |
+| Comenzi și skills | [Toate](/docs/interactive-mode#built-in-commands) | Subset (tastează `/` pentru a vedea disponibilele)       |
+| Configurare server MCP   | Da                                           | Nu (configurează prin CLI, folosește în extensie) |
+| Checkpoints         | Da                                           | Da                                      |
+| Scurtătura `!` bash   | Da                                           | Nu                                       |
+| Completare tab      | Da                                           | Nu                                       |
+
+### Derulează înapoi cu checkpoints
+
+Extensia VS Code suportă checkpoints, care urmăresc editările de fișiere ale lui Claude și îți permit să revii la o stare anterioară. Ține cursorul deasupra oricărui mesaj pentru a dezvălui butonul de rewind, apoi alege din trei opțiuni:
+
+* **Fork conversation from here**: pornește o ramură nouă de conversație de la acest mesaj, păstrând toate modificările de cod intacte
+* **Rewind code to here**: revine cu modificările fișierelor la acest punct din conversație, păstrând întregul istoric al conversației
+* **Fork conversation and rewind code**: pornește o ramură nouă de conversație și revine cu modificările fișierelor la acest punct
+
+Pentru detalii complete despre cum funcționează checkpoints și limitările lor, consultă [Checkpointing](/docs/checkpointing).
+
+### Rulează CLI în VS Code
+
+Pentru a folosi CLI-ul rămânând în VS Code, deschide terminalul integrat (`` Ctrl+` `` pe Windows/Linux sau `` Cmd+` `` pe Mac) și rulează `claude`. CLI-ul se integrează automat cu IDE-ul tău pentru feature-uri precum vizualizarea diff-urilor și partajarea diagnosticelor.
+
+Dacă folosești un terminal extern, rulează `/ide` în Claude Code pentru a-l conecta la VS Code.
+
+### Comută între extensie și CLI
+
+Extensia și CLI-ul partajează același istoric de conversații. Pentru a continua o conversație din extensie în CLI, rulează `claude --resume` în terminal. Aceasta deschide un selector interactiv unde poți căuta și selecta conversația ta.
+
+### Include output-ul terminalului în prompt-uri
+
+Referențiază output-ul terminalului în prompt-urile tale folosind `@terminal:name` unde `name` este titlul terminalului. Astfel Claude poate vedea output-ul comenzilor, mesajele de eroare sau log-urile fără să fie nevoie de copy-paste.
+
+### Monitorizează procesele din background
+
+Când Claude rulează comenzi de lungă durată, extensia arată progresul în bara de status. Totuși, vizibilitatea pentru sarcinile din background este limitată comparativ cu CLI-ul. Pentru vizibilitate mai bună, cere-i lui Claude să afișeze comanda ca să o poți rula în terminalul integrat VS Code.
+
+### Conectează-te la tool-uri externe cu MCP
+
+MCP (Model Context Protocol) oferă lui Claude acces la tool-uri externe, baze de date și API-uri. Configurează serverele prin CLI, apoi folosește-le atât în extensie cât și în CLI.
+
+Pentru a adăuga un server MCP, deschide terminalul integrat (`` Ctrl+` `` sau `` Cmd+` ``) și rulează:
+
+```bash 
+claude mcp add --transport http github https://api.githubcopilot.com/mcp/
+```
+
+Odată configurat, cere-i lui Claude să folosească tool-urile (de ex. „Review PR #456"). Unele servere necesită autentificare: rulează `claude` în terminal, apoi tastează `/mcp` pentru autentificare. Consultă [documentația MCP](/docs/mcp) pentru serverele disponibile.
+
+## Lucrează cu git
+
+Claude Code se integrează cu git pentru a ajuta cu workflow-urile de version control direct în VS Code. Cere-i lui Claude să facă commit la modificări, să creeze pull request-uri sau să lucreze pe diferite branch-uri.
+
+### Creează commit-uri și pull request-uri
+
+Claude poate face stage la modificări, scrie mesaje de commit și crea pull request-uri pe baza muncii tale:
+
+```
+> commit my changes with a descriptive message
+> create a pr for this feature
+> summarize the changes I've made to the auth module
+```
+
+Când creează pull request-uri, Claude generează descrieri bazate pe modificările reale de cod și poate adăuga context despre testare sau decizii de implementare.
+
+### Folosește git worktrees pentru sarcini paralele
+
+Folosește flag-ul `--worktree` pentru a porni Claude într-un worktree izolat cu propriile sale fișiere și branch:
+
+```bash 
+claude -w feature-auth
+```
+
+Fiecare worktree menține o stare independentă a fișierelor partajând în același timp istoricul git. Aceasta previne interferența între instanțele Claude când lucrează la sarcini diferite. Pentru mai multe detalii, consultă [Rulează sesiuni paralele cu Git worktrees](/docs/common-workflows#run-parallel-claude-code-sessions-with-git-worktrees).
+
+## Folosește provideri terți
+
+Implicit, Claude Code se conectează direct la API-ul Anthropic. Dacă organizația ta folosește Amazon Bedrock, Google Vertex AI sau Microsoft Foundry pentru a accesa Claude, configurează extensia să folosească provider-ul tău:
+
+<Steps>
+  <Step title="Dezactivează prompt-ul de autentificare">
+    Deschide [setarea Disable Login Prompt](vscode://settings/claudeCode.disableLoginPrompt) și bifează caseta.
+
+    Poți de asemenea deschide setările VS Code (`Cmd+,` pe Mac sau `Ctrl+,` pe Windows/Linux), caută „Claude Code login" și bifează **Disable Login Prompt**.
+  </Step>
+
+  <Step title="Configurează provider-ul tău">
+    Urmează ghidul de configurare pentru provider-ul tău:
+
+    * [Claude Code pe Amazon Bedrock](/docs/amazon-bedrock)
+    * [Claude Code pe Google Vertex AI](/docs/google-vertex-ai)
+    * [Claude Code pe Microsoft Foundry](/docs/microsoft-foundry)
+
+    Aceste ghiduri acoperă configurarea provider-ului tău în `~/.claude/settings.json`, ceea ce asigură că setările tale sunt partajate între extensia VS Code și CLI.
+  </Step>
+</Steps>
+
+## Securitate și confidențialitate
+
+Codul tău rămâne privat. Claude Code procesează codul tău pentru a oferi asistență, dar nu îl folosește pentru antrenarea modelelor. Pentru detalii despre gestionarea datelor și cum poți renunța la logare, consultă [Date și confidențialitate](/docs/data-usage).
+
+Cu permisiunile de auto-edit activate, Claude Code poate modifica fișiere de configurare VS Code (precum `settings.json` sau `tasks.json`) pe care VS Code le poate executa automat. Pentru a reduce riscul când lucrezi cu cod nesigur:
+
+* Activează [VS Code Restricted Mode](https://code.visualstudio.com/docs/editor/workspace-trust#_restricted-mode) pentru workspace-urile nesigure
+* Folosește modul de aprobare manuală în loc de auto-accept pentru editări
+* Revizuiește modificările cu atenție înainte de a le accepta
+
+## Rezolvă probleme frecvente
+
+### Extensia nu se instalează
+
+* Asigură-te că ai o versiune compatibilă de VS Code (1.98.0 sau mai nouă)
+* Verifică dacă VS Code are permisiunea de a instala extensii
+* Încearcă să instalezi direct din [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=anthropic.claude-code)
+
+### Iconița Spark nu e vizibilă
+
+Iconița Spark apare în **Editor Toolbar** (dreapta sus a editorului) când ai un fișier deschis. Dacă nu o vezi:
+
+1. **Deschide un fișier**: Iconița necesită un fișier deschis. Doar un folder deschis nu e suficient.
+2. **Verifică versiunea VS Code**: Necesită 1.98.0 sau mai nouă (Help → About)
+3. **Restartează VS Code**: Rulează „Developer: Reload Window" din Command Palette
+4. **Dezactivează extensii conflictuale**: Dezactivează temporar alte extensii AI (Cline, Continue etc.)
+5. **Verifică trustul workspace-ului**: Extensia nu funcționează în Restricted Mode
+
+Alternativ, click pe „✱ Claude Code" în **Status Bar** (colțul din dreapta jos). Funcționează chiar și fără un fișier deschis. Poți folosi și **Command Palette** (`Cmd+Shift+P` / `Ctrl+Shift+P`) și tasta „Claude Code".
+
+### Claude Code nu răspunde
+
+Dacă Claude Code nu răspunde la prompt-urile tale:
+
+1. **Verifică conexiunea la internet**: Asigură-te că ai o conexiune stabilă la internet
+2. **Pornește o conversație nouă**: Încearcă o conversație nouă pentru a vedea dacă problema persistă
+3. **Încearcă CLI-ul**: Rulează `claude` din terminal pentru a vedea dacă primești mesaje de eroare mai detaliate
+
+Dacă problemele persistă, [raportează o problemă pe GitHub](https://github.com/anthropics/claude-code/issues) cu detalii despre eroare.
+
+## Dezinstalează extensia
+
+Pentru a dezinstala extensia Claude Code:
+
+1. Deschide panoul de extensii (`Cmd+Shift+X` pe Mac sau `Ctrl+Shift+X` pe Windows/Linux)
+2. Caută „Claude Code"
+3. Click pe **Uninstall**
+
+Pentru a elimina și datele extensiei și a reseta toate setările:
+
+```bash 
+rm -rf ~/.vscode/globalStorage/anthropic.claude-code
+```
+
+Pentru ajutor suplimentar, consultă [ghidul de troubleshooting](/docs/troubleshooting).
+
+## Pași următori
+
+Acum că ai Claude Code configurat în VS Code:
+
+* [Explorează workflow-urile comune](/docs/common-workflows) pentru a profita la maximum de Claude Code
+* [Configurează servere MCP](/docs/mcp) pentru a extinde capabilitățile lui Claude cu tool-uri externe. Configurează serverele folosind CLI-ul, apoi folosește-le în extensie.
+* [Configurează setările Claude Code](/docs/settings) pentru a personaliza comenzile permise, hooks-urile și altele. Aceste setări sunt partajate între extensie și CLI.

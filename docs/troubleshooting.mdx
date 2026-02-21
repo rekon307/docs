@@ -1,0 +1,421 @@
+---
+title: "Troubleshooting"
+description: "Descoperă soluții la probleme comune cu instalarea și utilizarea Claude Code."
+---
+
+## Probleme comune de instalare
+
+### Probleme de instalare pe Windows: erori în WSL
+
+S-ar putea să întâmpini următoarele probleme în WSL:
+
+**Probleme de detectare a sistemului de operare/platformei**: Dacă primești o eroare în timpul instalării, WSL ar putea folosi `npm` de Windows. Încearcă:
+
+* Rulează `npm config set os linux` înainte de instalare
+* Instalează cu `npm install -g @anthropic-ai/claude-code --force --no-os-check` (NU folosi `sudo`)
+
+**Erori Node not found**: Dacă vezi `exec: node: not found` când rulezi `claude`, mediul tău WSL s-ar putea să folosească o instalare Node.js de Windows. Poți confirma asta cu `which npm` și `which node`, care ar trebui să indice către căi Linux care încep cu `/usr/` în loc de `/mnt/c/`. Pentru a rezolva, încearcă să instalezi Node prin managerul de pachete al distribuției tale Linux sau prin [`nvm`](https://github.com/nvm-sh/nvm).
+
+**Conflicte de versiune nvm**: Dacă ai nvm instalat atât în WSL cât și în Windows, s-ar putea să ai conflicte de versiune când schimbi versiunile Node în WSL. Acest lucru se întâmplă deoarece WSL importă PATH-ul Windows implicit, făcând ca nvm/npm de Windows să aibă prioritate față de instalarea WSL.
+
+Poți identifica această problemă prin:
+
+* Rularea `which npm` și `which node` - dacă indică către căi Windows (care încep cu `/mnt/c/`), sunt folosite versiunile Windows
+* Funcționalitate defectă după schimbarea versiunilor Node cu nvm în WSL
+
+Pentru a rezolva această problemă, repară PATH-ul Linux pentru a te asigura că versiunile Linux node/npm au prioritate:
+
+**Soluția principală: Asigură-te că nvm este încărcat corect în shell**
+
+Cea mai comună cauză este că nvm nu este încărcat în shell-urile non-interactive. Adaugă următoarele în fișierul de configurare al shell-ului tău (`~/.bashrc`, `~/.zshrc`, etc.):
+
+```bash 
+# Load nvm if it exists
+export NVM_DIR="$HOME/.nvm"
+[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+[ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"
+```
+
+Sau rulează direct în sesiunea curentă:
+
+```bash 
+source ~/.nvm/nvm.sh
+```
+
+**Alternativă: Ajustează ordinea PATH-ului**
+
+Dacă nvm este încărcat corect dar căile Windows au în continuare prioritate, poți adăuga explicit căile Linux la începutul PATH-ului în configurarea shell-ului:
+
+```bash 
+export PATH="$HOME/.nvm/versions/node/$(node -v)/bin:$PATH"
+```
+
+<Warning>
+  Evită dezactivarea importului PATH-ului Windows (`appendWindowsPath = false`) deoarece nu vei mai putea apela executabile Windows din WSL. De asemenea, evită dezinstalarea Node.js din Windows dacă îl folosești pentru development Windows.
+</Warning>
+
+### Setup sandbox WSL2
+
+[Sandboxing-ul](/docs/sandboxing) este suportat pe WSL2 dar necesită instalarea de pachete suplimentare. Dacă vezi o eroare precum "Sandbox requires socat and bubblewrap" când rulezi `/sandbox`, instalează dependențele:
+
+<Tabs>
+  <Tab title="Ubuntu/Debian">
+    ```bash 
+    sudo apt-get install bubblewrap socat
+    ```
+  </Tab>
+
+  <Tab title="Fedora">
+    ```bash 
+    sudo dnf install bubblewrap socat
+    ```
+  </Tab>
+</Tabs>
+
+WSL1 nu suportă sandboxing. Dacă vezi "Sandboxing requires WSL2", trebuie să faci upgrade la WSL2 sau să rulezi Claude Code fără sandboxing.
+
+### Probleme de instalare pe Linux și Mac: erori de permisiuni sau command not found
+
+Când instalezi Claude Code cu npm, probleme de `PATH` pot împiedica accesul la `claude`.
+De asemenea, s-ar putea să întâmpini erori de permisiuni dacă prefixul global npm nu este writable de utilizator (de exemplu, `/usr` sau `/usr/local`).
+
+#### Soluția recomandată: Instalare nativă Claude Code
+
+Claude Code are o instalare nativă care nu depinde de npm sau Node.js.
+
+Folosește următoarea comandă pentru a rula instalatorul nativ.
+
+**macOS, Linux, WSL:**
+
+```bash 
+# Install stable version (default)
+curl -fsSL https://claude.ai/install.sh | bash
+
+# Install latest version
+curl -fsSL https://claude.ai/install.sh | bash -s latest
+
+# Install specific version number
+curl -fsSL https://claude.ai/install.sh | bash -s 1.0.58
+```
+
+**Windows PowerShell:**
+
+```powershell 
+# Install stable version (default)
+irm https://claude.ai/install.ps1 | iex
+
+# Install latest version
+& ([scriptblock]::Create((irm https://claude.ai/install.ps1))) latest
+
+# Install specific version number
+& ([scriptblock]::Create((irm https://claude.ai/install.ps1))) 1.0.58
+
+```
+
+Această comandă instalează build-ul corespunzător de Claude Code pentru sistemul tău de operare și arhitectură și adaugă un symlink către instalare la `~/.local/bin/claude` (sau `%USERPROFILE%\.local\bin\claude.exe` pe Windows).
+
+<Tip>
+  Asigură-te că ai directorul de instalare în PATH-ul sistemului.
+</Tip>
+
+### Windows: "Claude Code on Windows requires git-bash"
+
+Claude Code pe Windows nativ necesită [Git for Windows](https://git-scm.com/downloads/win) care include Git Bash. Dacă Git este instalat dar nu este detectat:
+
+1. Setează calea explicit în PowerShell înainte de a rula Claude:
+   ```powershell 
+   $env:CLAUDE_CODE_GIT_BASH_PATH="C:\Program Files\Git\bin\bash.exe"
+   ```
+
+2. Sau adaugă-l permanent în variabilele de mediu ale sistemului prin System Properties → Environment Variables.
+
+Dacă Git este instalat într-o locație non-standard, ajustează calea corespunzător.
+
+### Windows: "installMethod is native, but claude command not found"
+
+Dacă vezi această eroare după instalare, comanda `claude` nu este în PATH-ul tău. Adaug-o manual:
+
+<Steps>
+  <Step title="Deschide Environment Variables">
+    Apasă `Win + R`, tastează `sysdm.cpl` și apasă Enter. Apasă **Advanced** → **Environment Variables**.
+  </Step>
+
+  <Step title="Editează User PATH">
+    Sub "User variables", selectează **Path** și apasă **Edit**. Apasă **New** și adaugă:
+
+    ```
+    %USERPROFILE%\.local\bin
+    ```
+  </Step>
+
+  <Step title="Repornește terminalul">
+    Închide și redeschide PowerShell sau CMD pentru ca modificările să aibă efect.
+  </Step>
+</Steps>
+
+Verifică instalarea:
+
+```bash 
+claude doctor # Check installation health
+```
+
+## Permisiuni și autentificare
+
+### Prompt-uri repetate de permisiuni
+
+Dacă te trezești aprobând în mod repetat aceleași comenzi, poți permite anumitor tool-uri
+să ruleze fără aprobare folosind comanda `/permissions`. Vezi [documentația Permisiuni](/docs/permissions#manage-permissions).
+
+### Probleme de autentificare
+
+Dacă ai probleme de autentificare:
+
+1. Rulează `/logout` pentru a te deconecta complet
+2. Închide Claude Code
+3. Repornește cu `claude` și completează din nou procesul de autentificare
+
+Dacă browser-ul nu se deschide automat în timpul login-ului, apasă `c` pentru a copia URL-ul OAuth în clipboard, apoi lipește-l manual în browser.
+
+Dacă problemele persistă, încearcă:
+
+```bash 
+rm -rf ~/.config/claude-code/auth.json
+claude
+```
+
+Aceasta elimină informațiile de autentificare stocate și forțează un login curat.
+
+## Locațiile fișierelor de configurare
+
+Claude Code stochează configurația în mai multe locații:
+
+| Fișier                        | Scop                                                     |
+| :---------------------------- | :------------------------------------------------------- |
+| `~/.claude/settings.json`     | Setări utilizator (permisiuni, hook-uri, override-uri model) |
+| `.claude/settings.json`       | Setări proiect (puse în source control)                  |
+| `.claude/settings.local.json` | Setări locale de proiect (care nu sunt commit-uite)                 |
+| `~/.claude.json`              | Stare globală (temă, OAuth, servere MCP)                 |
+| `.mcp.json`                   | Servere MCP de proiect (puse în source control)          |
+| `managed-settings.json`       | [Setări managed](/docs/settings#settings-files)             |
+| `managed-mcp.json`            | [Servere MCP managed](/docs/mcp#managed-mcp-configuration) |
+
+Pe Windows, `~` se referă la directorul home al utilizatorului, precum `C:\Users\YourName`.
+
+**Locațiile fișierelor managed:**
+
+* macOS: `/Library/Application Support/ClaudeCode/`
+* Linux/WSL: `/etc/claude-code/`
+* Windows: `C:\Program Files\ClaudeCode\`
+
+Pentru detalii despre configurarea acestor fișiere, vezi [Setări](/docs/settings) și [MCP](/docs/mcp).
+
+### Resetarea configurației
+
+Pentru a reseta Claude Code la setările implicite, poți elimina fișierele de configurare:
+
+```bash 
+# Reset all user settings and state
+rm ~/.claude.json
+rm -rf ~/.claude/
+
+# Reset project-specific settings
+rm -rf .claude/
+rm .mcp.json
+```
+
+<Warning>
+  Aceasta va elimina toate setările tale, configurațiile serverelor MCP și istoricul sesiunilor.
+</Warning>
+
+## Performanță și stabilitate
+
+### Utilizare ridicată de CPU sau memorie
+
+Claude Code este proiectat să funcționeze cu majoritatea mediilor de development, dar poate consuma resurse semnificative la procesarea codebase-urilor mari. Dacă ai probleme de performanță:
+
+1. Folosește `/compact` regulat pentru a reduce dimensiunea contextului
+2. Închide și repornește Claude Code între task-uri majore
+3. Ia în considerare adăugarea directoarelor mari de build în fișierul `.gitignore`
+
+### Comanda se blochează sau îngheață
+
+Dacă Claude Code pare blocat:
+
+1. Apasă Ctrl+C pentru a încerca să anulezi operațiunea curentă
+2. Dacă nu răspunde, poate fi necesar să închizi terminalul și să repornești
+
+### Probleme de căutare și descoperire
+
+Dacă tool-ul Search, mențiunile `@file`, agenții personalizați și skills-urile personalizate nu funcționează, instalează `ripgrep` de sistem:
+
+```bash 
+# macOS (Homebrew)
+brew install ripgrep
+
+# Windows (winget)
+winget install BurntSushi.ripgrep.MSVC
+
+# Ubuntu/Debian
+sudo apt install ripgrep
+
+# Alpine Linux
+apk add ripgrep
+
+# Arch Linux
+pacman -S ripgrep
+```
+
+Apoi setează `USE_BUILTIN_RIPGREP=0` în [mediul](/docs/settings#environment-variables) tău.
+
+### Rezultate de căutare lente sau incomplete pe WSL
+
+Penalitățile de performanță la citirea discului când [lucrezi între sisteme de fișiere pe WSL](https://learn.microsoft.com/en-us/windows/wsl/filesystems) pot duce la mai puține potriviri decât cele așteptate (dar nu o lipsă completă a funcționalității de căutare) când folosești Claude Code pe WSL.
+
+<Note>
+  `/doctor` va arăta Search ca OK în acest caz.
+</Note>
+
+**Soluții:**
+
+1. **Trimite căutări mai specifice**: Reduce numărul de fișiere căutate specificând directoare sau tipuri de fișiere: "Search for JWT validation logic in the auth-service package" sau "Find use of md5 hash in JS files".
+
+2. **Mută proiectul pe sistemul de fișiere Linux**: Dacă este posibil, asigură-te că proiectul tău este localizat pe sistemul de fișiere Linux (`/home/`) și nu pe cel Windows (`/mnt/c/`).
+
+3. **Folosește Windows nativ în schimb**: Ia în considerare rularea Claude Code nativ pe Windows în loc de prin WSL, pentru o performanță mai bună a sistemului de fișiere.
+
+## Probleme de integrare IDE
+
+### IDE JetBrains nedetectat pe WSL2
+
+Dacă folosești Claude Code pe WSL2 cu IDE-uri JetBrains și primești erori "No available IDEs detected", acest lucru este probabil din cauza configurării rețelei WSL2 sau a Windows Firewall care blochează conexiunea.
+
+#### Moduri de rețea WSL2
+
+WSL2 folosește NAT networking implicit, ceea ce poate preveni detectarea IDE-ului. Ai două opțiuni:
+
+**Opțiunea 1: Configurează Windows Firewall** (recomandat)
+
+1. Găsește adresa IP WSL2:
+   ```bash 
+   wsl hostname -I
+   # Example output: 172.21.123.456
+   ```
+
+2. Deschide PowerShell ca Administrator și creează o regulă de firewall:
+   ```powershell 
+   New-NetFirewallRule -DisplayName "Allow WSL2 Internal Traffic" -Direction Inbound -Protocol TCP -Action Allow -RemoteAddress 172.21.0.0/16 -LocalAddress 172.21.0.0/16
+   ```
+   (Ajustează range-ul IP pe baza subnet-ului tău WSL2 de la pasul 1)
+
+3. Repornește atât IDE-ul cât și Claude Code
+
+**Opțiunea 2: Treci la networking mirrored**
+
+Adaugă în `.wslconfig` din directorul tău de utilizator Windows:
+
+```ini 
+[wsl2]
+networkingMode=mirrored
+```
+
+Apoi repornește WSL cu `wsl --shutdown` din PowerShell.
+
+<Note>
+  Aceste probleme de rețea afectează doar WSL2. WSL1 folosește rețeaua gazdei direct și nu necesită aceste configurări.
+</Note>
+
+Pentru sfaturi suplimentare de configurare JetBrains, vezi [ghidul IDE JetBrains](/docs/jetbrains#plugin-settings).
+
+### Raportarea problemelor de integrare IDE pe Windows (atât nativ cât și WSL)
+
+Dacă ai probleme de integrare IDE pe Windows, [creează un issue](https://github.com/anthropics/claude-code/issues) cu următoarele informații:
+
+* Tipul mediului: Windows nativ (Git Bash) sau WSL1/WSL2
+* Modul de rețea WSL (dacă este cazul): NAT sau mirrored
+* Numele și versiunea IDE-ului
+* Versiunea extensiei/plugin-ului Claude Code
+* Tipul shell-ului: Bash, Zsh, PowerShell, etc.
+
+### Tasta Escape nu funcționează în terminalele JetBrains (IntelliJ, PyCharm, etc.)
+
+Dacă folosești Claude Code în terminalele JetBrains și tasta `Esc` nu întrerupe agentul cum era de așteptat, acest lucru se datorează probabil unui conflict de keybinding cu shortcut-urile implicite JetBrains.
+
+Pentru a rezolva această problemă:
+
+1. Mergi la Settings → Tools → Terminal
+2. Fie:
+   * Debifează "Move focus to the editor with Escape", fie
+   * Apasă "Configure terminal keybindings" și șterge shortcut-ul "Switch focus to Editor"
+3. Aplică modificările
+
+Aceasta permite tastei `Esc` să întrerupă corect operațiunile Claude Code.
+
+## Probleme de formatare Markdown
+
+Claude Code generează uneori fișiere markdown cu tag-uri de limbaj lipsă pe code fence-uri, ceea ce poate afecta syntax highlighting-ul și lizibilitatea în GitHub, editoare și tool-uri de documentație.
+
+### Tag-uri de limbaj lipsă în blocurile de cod
+
+Dacă observi blocuri de cod ca acestea în markdown-ul generat:
+
+````markdown 
+```
+function example() {
+  return "hello";
+}
+```
+````
+
+În loc de blocuri etichetate corect ca:
+
+````markdown 
+```javascript
+function example() {
+  return "hello";
+}
+```
+````
+
+**Soluții:**
+
+1. **Cere-i lui Claude să adauge tag-uri de limbaj**: Solicită "Add appropriate language tags to all code blocks in this markdown file."
+
+2. **Folosește hook-uri de post-procesare**: Configurează hook-uri automate de formatare pentru a detecta și adăuga tag-urile de limbaj lipsă. Vezi [Formatare automată a codului după editări](/docs/hooks-guide#auto-format-code-after-edits) pentru un exemplu de hook de formatare PostToolUse.
+
+3. **Verificare manuală**: După generarea fișierelor markdown, revizuiește-le pentru formatarea corectă a blocurilor de cod și solicită corecții dacă este necesar.
+
+### Spațiere și formatare inconsistentă
+
+Dacă markdown-ul generat are linii goale excesive sau spațiere inconsistentă:
+
+**Soluții:**
+
+1. **Solicită corecții de formatare**: Cere-i lui Claude "Fix spacing and formatting issues in this markdown file."
+
+2. **Folosește tool-uri de formatare**: Configurează hook-uri pentru a rula formatoare markdown precum `prettier` sau scripturi de formatare personalizate pe fișierele markdown generate.
+
+3. **Specifică preferințele de formatare**: Include cerințele de formatare în prompt-urile tale sau fișierele de [memorie](/docs/memory) ale proiectului.
+
+### Bune practici pentru generarea markdown
+
+Pentru a minimiza problemele de formatare:
+
+* **Fii explicit în solicitări**: Cere "properly formatted markdown with language-tagged code blocks"
+* **Folosește convențiile proiectului**: Documentează stilul tău preferat de markdown în [`CLAUDE.md`](/docs/memory)
+* **Configurează hook-uri de validare**: Folosește hook-uri de post-procesare pentru a verifica și repara automat problemele comune de formatare
+
+## Obținerea ajutorului suplimentar
+
+Dacă ai probleme care nu sunt acoperite aici:
+
+1. Folosește comanda `/bug` în Claude Code pentru a raporta probleme direct la Anthropic
+2. Verifică [repository-ul GitHub](https://github.com/anthropics/claude-code) pentru probleme cunoscute
+3. Rulează `/doctor` pentru a diagnostica probleme. Verifică:
+   * Tipul instalării, versiunea și funcționalitatea de căutare
+   * Statusul auto-update și versiunile disponibile
+   * Fișiere de setări invalide (JSON malformat, tipuri incorecte)
+   * Erori de configurare a serverelor MCP
+   * Probleme de configurare a keybinding-urilor
+   * Avertismente de utilizare a contextului (fișiere CLAUDE.md mari, utilizare ridicată de token-uri MCP, reguli de permisiuni inaccesibile)
+   * Erori de încărcare a plugin-urilor și agenților
+4. Întreabă-l direct pe Claude despre capabilitățile și feature-urile sale - Claude are acces built-in la documentația sa

@@ -1,0 +1,93 @@
+---
+title: "Utilizarea datelor"
+description: "Află despre politicile Anthropic privind utilizarea datelor pentru Claude"
+---
+
+## Politici privind datele
+
+### Politica de antrenare cu date
+
+**Utilizatori consumer (planurile Free, Pro și Max)**:
+Îți oferim opțiunea de a permite ca datele tale să fie folosite pentru îmbunătățirea viitoarelor modele Claude. Vom antrena modele noi folosind date din conturile Free, Pro și Max când această setare este activată (inclusiv când folosești Claude Code din aceste conturi).
+
+**Utilizatori comerciali**: (planurile Team și Enterprise, API, platforme terțe și Claude Gov) mențin politicile existente: Anthropic nu antrenează modele generative folosind codul sau prompt-urile trimise către Claude Code în cadrul termenilor comerciali, cu excepția cazului în care clientul a optat să ne ofere datele pentru îmbunătățirea modelelor (de exemplu, [Development Partner Program](https://support.claude.com/en/articles/11174108-about-the-development-partner-program)).
+
+### Development Partner Program
+
+Dacă alegi explicit să participi la metode de a ne furniza materiale pentru antrenare, cum ar fi prin [Development Partner Program](https://support.claude.com/en/articles/11174108-about-the-development-partner-program), putem folosi materialele furnizate pentru a antrena modelele noastre. Un administrator de organizație poate opta explicit pentru Development Partner Program în numele organizației sale. Reține că acest program este disponibil doar pentru API-ul Anthropic first-party, nu pentru utilizatorii Bedrock sau Vertex.
+
+### Feedback folosind comanda `/bug`
+
+Dacă alegi să ne trimiți feedback despre Claude Code folosind comanda `/bug`, putem folosi feedback-ul tău pentru a îmbunătăți produsele și serviciile noastre. Transcrierile partajate prin `/bug` sunt stocate timp de 5 ani.
+
+### Sondaje de calitate a sesiunii
+
+Când vezi prompt-ul "How is Claude doing this session?" în Claude Code, răspunzând la acest sondaj (inclusiv selectarea "Dismiss"), se înregistrează doar evaluarea ta numerică (1, 2, 3 sau dismiss). Nu colectăm și nu stocăm nicio transcriere a conversației, input-uri, output-uri sau alte date ale sesiunii în cadrul acestui sondaj. Spre deosebire de feedback-ul thumbs up/down sau rapoartele `/bug`, acest sondaj de calitate a sesiunii este o metrică simplă de satisfacție a produsului. Răspunsurile tale la acest sondaj nu afectează preferințele tale de antrenare cu date și nu pot fi folosite pentru a antrena modelele noastre AI.
+
+Pentru a dezactiva aceste sondaje, setează `CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY=1`. Sondajul este de asemenea dezactivat automat când folosești provideri terți (Bedrock, Vertex, Foundry) sau când telemetria este dezactivată.
+
+### Stocarea datelor
+
+Anthropic stochează datele Claude Code în funcție de tipul contului și preferințele tale.
+
+**Utilizatori consumer (planurile Free, Pro și Max)**:
+
+* Utilizatorii care permit utilizarea datelor pentru îmbunătățirea modelelor: perioadă de stocare de 5 ani pentru a susține dezvoltarea modelelor și îmbunătățirile de siguranță
+* Utilizatorii care nu permit utilizarea datelor pentru îmbunătățirea modelelor: perioadă de stocare de 30 de zile
+* Setările de confidențialitate pot fi modificate oricând la [claude.ai/settings/data-privacy-controls](https://claude.ai/settings/data-privacy-controls).
+
+**Utilizatori comerciali (Team, Enterprise și API)**:
+
+* Standard: perioadă de stocare de 30 de zile
+* Zero data retention: disponibilă cu chei API configurate corespunzător - Claude Code nu va stoca transcrierile conversațiilor pe servere
+* Cache local: clienții Claude Code pot stoca sesiuni local până la 30 de zile pentru a permite reluarea sesiunilor (configurabil)
+
+Află mai multe despre practicile de stocare a datelor în [Privacy Center](https://privacy.anthropic.com/).
+
+Pentru detalii complete, consultă [Termenii comerciali de serviciu](https://www.anthropic.com/legal/commercial-terms) (pentru utilizatorii Team, Enterprise și API) sau [Termenii consumer](https://www.anthropic.com/legal/consumer-terms) (pentru utilizatorii Free, Pro și Max) și [Politica de confidențialitate](https://www.anthropic.com/legal/privacy).
+
+## Accesul la date
+
+Pentru toți utilizatorii first-party, poți afla mai multe despre ce date sunt logate pentru [Claude Code local](#local-claude-code-data-flow-and-dependencies) și [Claude Code remote](#cloud-execution-data-flow-and-dependencies). Reține că pentru Claude Code remote, Claude accesează repository-ul în care inițiezi sesiunea Claude Code. Claude nu accesează repository-uri pe care le-ai conectat dar în care nu ai început o sesiune.
+
+## Claude Code local: Flux de date și dependențe
+
+Diagrama de mai jos arată cum se conectează Claude Code la serviciile externe în timpul instalării și operării normale. Liniile continue indică conexiuni obligatorii, iar liniile întrerupte reprezintă fluxuri de date opționale sau inițiate de utilizator.
+
+<img src="https://mintcdn.com/claude-code/TBPmHzr19mDCuhZi/images/claude-code-data-flow.svg?fit=max&auto=format&n=TBPmHzr19mDCuhZi&q=85&s=e0239c69a0bbae485b726338e50f1082" alt="Diagram showing Claude Code's external connections: install/update connects to NPM, and user requests connect to Anthropic services including Console auth, public-api, and optionally Statsig, Sentry, and bug reporting" data-og-width="720" width="720" data-og-height="520" height="520" data-path="images/claude-code-data-flow.svg" data-optimize="true" data-opv="3" srcset="https://mintcdn.com/claude-code/TBPmHzr19mDCuhZi/images/claude-code-data-flow.svg?w=280&fit=max&auto=format&n=TBPmHzr19mDCuhZi&q=85&s=06435e080df22e66a454e99af1b6040b 280w, https://mintcdn.com/claude-code/TBPmHzr19mDCuhZi/images/claude-code-data-flow.svg?w=560&fit=max&auto=format&n=TBPmHzr19mDCuhZi&q=85&s=8261c15b4ffc12504e0a6e3f0ccd8c7d 560w, https://mintcdn.com/claude-code/TBPmHzr19mDCuhZi/images/claude-code-data-flow.svg?w=840&fit=max&auto=format&n=TBPmHzr19mDCuhZi&q=85&s=163bfaa8d4727a1bbb492cb086e5f083 840w, https://mintcdn.com/claude-code/TBPmHzr19mDCuhZi/images/claude-code-data-flow.svg?w=1100&fit=max&auto=format&n=TBPmHzr19mDCuhZi&q=85&s=ea3c2f801dfa5ad956b18b5f72df5c50 1100w, https://mintcdn.com/claude-code/TBPmHzr19mDCuhZi/images/claude-code-data-flow.svg?w=1650&fit=max&auto=format&n=TBPmHzr19mDCuhZi&q=85&s=91d743def7a8d074c93001b351f23037 1650w, https://mintcdn.com/claude-code/TBPmHzr19mDCuhZi/images/claude-code-data-flow.svg?w=2500&fit=max&auto=format&n=TBPmHzr19mDCuhZi&q=85&s=df68b2dd6de83316f70fd7f61c3a3bbd 2500w" />
+
+Claude Code se instalează din [NPM](https://www.npmjs.com/package/@anthropic-ai/claude-code). Claude Code rulează local. Pentru a interacționa cu LLM-ul, Claude Code trimite date prin rețea. Aceste date includ toate prompt-urile utilizatorului și output-urile modelului. Datele sunt criptate în tranzit prin TLS și nu sunt criptate în repaus. Claude Code este compatibil cu cele mai populare VPN-uri și proxy-uri LLM.
+
+Claude Code este construit pe API-urile Anthropic. Pentru detalii privind controalele de securitate ale API-ului nostru, inclusiv procedurile de logare ale API-ului, consultă artefactele de compliance oferite în [Anthropic Trust Center](https://trust.anthropic.com).
+
+### Execuție în cloud: Flux de date și dependențe
+
+Când folosești [Claude Code pe web](/docs/claude-code-on-the-web), sesiunile rulează în mașini virtuale gestionate de Anthropic în loc de local. În mediile cloud:
+
+* **Stocarea codului și datelor:** Repository-ul tău este clonat într-un VM izolat. Codul și datele sesiunii sunt supuse politicilor de stocare și utilizare pentru tipul tău de cont (vezi secțiunea Stocarea datelor de mai sus)
+* **Credențiale:** Autentificarea GitHub este gestionată printr-un proxy securizat; credențialele tale GitHub nu intră niciodată în sandbox
+* **Trafic de rețea:** Tot traficul de ieșire trece printr-un proxy de securitate pentru logare de audit și prevenirea abuzurilor
+* **Date de sesiune:** Prompt-urile, modificările de cod și output-urile urmează aceleași politici de date ca utilizarea Claude Code local
+
+Pentru detalii de securitate despre execuția în cloud, vezi [Securitate](/docs/security#cloud-execution-security).
+
+## Servicii de telemetrie
+
+Claude Code se conectează de pe mașinile utilizatorilor la serviciul Statsig pentru a loga metrici operaționale precum latență, fiabilitate și pattern-uri de utilizare. Această logare nu include niciun cod sau căi de fișiere. Datele sunt criptate în tranzit folosind TLS și în repaus folosind criptare AES pe 256 de biți. Citește mai mult în [documentația de securitate Statsig](https://www.statsig.com/trust/security). Pentru a renunța la telemetria Statsig, setează variabila de mediu `DISABLE_TELEMETRY`.
+
+Claude Code se conectează de pe mașinile utilizatorilor la Sentry pentru logarea operațională a erorilor. Datele sunt criptate în tranzit folosind TLS și în repaus folosind criptare AES pe 256 de biți. Citește mai mult în [documentația de securitate Sentry](https://sentry.io/security/). Pentru a renunța la logarea erorilor, setează variabila de mediu `DISABLE_ERROR_REPORTING`.
+
+Când utilizatorii rulează comanda `/bug`, o copie a istoricului complet al conversației, inclusiv codul, este trimisă către Anthropic. Datele sunt criptate în tranzit și în repaus. Opțional, un issue GitHub este creat în repository-ul nostru public. Pentru a dezactiva raportarea de buguri, setează variabila de mediu `DISABLE_BUG_COMMAND`.
+
+## Comportamente implicite per API provider
+
+Implicit, dezactivăm tot traficul non-esențial (inclusiv raportarea erorilor, telemetria, funcționalitatea de raportare a bugurilor și sondajele de calitate a sesiunii) când folosești Bedrock, Vertex sau Foundry. Poți de asemenea renunța la toate acestea simultan setând variabila de mediu `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`. Iată comportamentele implicite complete:
+
+| Serviciu                        | Claude API                                                           | Vertex API                                            | Bedrock API                                            | Foundry API                                            |
+| ------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------ |
+| **Statsig (Metrici)**           | Implicit activ.<br />`DISABLE_TELEMETRY=1` pentru dezactivare.       | Implicit inactiv.<br />`CLAUDE_CODE_USE_VERTEX` trebuie să fie 1. | Implicit inactiv.<br />`CLAUDE_CODE_USE_BEDROCK` trebuie să fie 1. | Implicit inactiv.<br />`CLAUDE_CODE_USE_FOUNDRY` trebuie să fie 1. |
+| **Sentry (Erori)**              | Implicit activ.<br />`DISABLE_ERROR_REPORTING=1` pentru dezactivare. | Implicit inactiv.<br />`CLAUDE_CODE_USE_VERTEX` trebuie să fie 1. | Implicit inactiv.<br />`CLAUDE_CODE_USE_BEDROCK` trebuie să fie 1. | Implicit inactiv.<br />`CLAUDE_CODE_USE_FOUNDRY` trebuie să fie 1. |
+| **Claude API (rapoarte `/bug`)** | Implicit activ.<br />`DISABLE_BUG_COMMAND=1` pentru dezactivare.    | Implicit inactiv.<br />`CLAUDE_CODE_USE_VERTEX` trebuie să fie 1. | Implicit inactiv.<br />`CLAUDE_CODE_USE_BEDROCK` trebuie să fie 1. | Implicit inactiv.<br />`CLAUDE_CODE_USE_FOUNDRY` trebuie să fie 1. |
+| **Sondaje calitate sesiune**    | Implicit activ.<br />`CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY=1` pentru dezactivare. | Implicit inactiv.<br />`CLAUDE_CODE_USE_VERTEX` trebuie să fie 1. | Implicit inactiv.<br />`CLAUDE_CODE_USE_BEDROCK` trebuie să fie 1. | Implicit inactiv.<br />`CLAUDE_CODE_USE_FOUNDRY` trebuie să fie 1. |
+
+Toate variabilele de mediu pot fi adăugate în `settings.json` ([citește mai mult](/docs/settings)).

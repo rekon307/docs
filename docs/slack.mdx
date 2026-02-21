@@ -1,0 +1,232 @@
+---
+title: "Claude Code în Slack"
+description: "Delegă sarcini de programare direct din workspace-ul tău Slack"
+---
+
+Claude Code în Slack îți permite să folosești Claude Code direct în workspace-ul tău Slack. Când menționezi `@Claude` cu o sarcină de programare, Claude detectează automat intenția și creează o sesiune Claude Code pe web, permițându-ți să delegi lucru de development fără a părăsi conversațiile echipei.
+
+Această integrare se bazează pe aplicația Claude for Slack existentă, dar adaugă rutare inteligentă către Claude Code pe web pentru cererile legate de programare.
+
+## Cazuri de utilizare
+
+* **Investigare și reparare de buguri**: Cere-i lui Claude să investigheze și să repare buguri imediat ce sunt raportate în canalele Slack.
+* **Revizuiri rapide de cod și modificări**: Claude poate implementa feature-uri mici sau refactoriza cod pe baza feedback-ului echipei.
+* **Troubleshooting colaborativ**: Când discuțiile de echipă oferă context crucial (de ex. reproduceri de erori sau rapoarte de utilizatori), Claude poate folosi acele informații pentru a-și ghida abordarea de debugging.
+* **Execuție paralelă de sarcini**: Lansează sarcini de programare în Slack în timp ce continui alte lucruri, primind notificări când sunt gata.
+
+## Cerințe preliminare
+
+Înainte de a folosi Claude Code în Slack, asigură-te că ai următoarele:
+
+| Cerință            | Detalii                                                                        |
+| :--------------------- | :----------------------------------------------------------------------------- |
+| Plan Claude            | Pro, Max, Teams sau Enterprise cu acces Claude Code (locuri premium)         |
+| Claude Code pe web | Accesul la [Claude Code pe web](/docs/claude-code-on-the-web) trebuie să fie activat |
+| Cont GitHub         | Conectat la Claude Code pe web cu cel puțin un repository autentificat |
+| Autentificare Slack   | Contul tău Slack asociat cu contul tău Claude prin aplicația Claude            |
+
+## Configurarea Claude Code în Slack
+
+<Steps>
+  <Step title="Instalează aplicația Claude în Slack">
+    Un administrator de workspace trebuie să instaleze aplicația Claude din Slack App Marketplace. Vizitează [Slack App Marketplace](https://slack.com/marketplace/A08SF47R6P4) și click pe „Add to Slack" pentru a începe procesul de instalare.
+  </Step>
+
+  <Step title="Conectează-ți contul Claude">
+    După ce aplicația e instalată, autentifică-ți contul individual Claude:
+
+    1. Deschide aplicația Claude în Slack dând click pe „Claude" în secțiunea Apps
+    2. Navighează la tab-ul App Home
+    3. Click pe „Connect" pentru a asocia contul tău Slack cu contul tău Claude
+    4. Completează fluxul de autentificare în browser
+  </Step>
+
+  <Step title="Configurează Claude Code pe web">
+    Asigură-te că Claude Code pe web este configurat corect:
+
+    * Vizitează [claude.ai/code](https://claude.ai/code) și autentifică-te cu același cont pe care l-ai conectat la Slack
+    * Conectează-ți contul GitHub dacă nu e deja conectat
+    * Autentifică cel puțin un repository cu care vrei ca Claude să lucreze
+  </Step>
+
+  <Step title="Alege modul de rutare">
+    După conectarea conturilor, configurează cum gestionează Claude mesajele tale în Slack. Navighează la Claude App Home în Slack pentru a găsi setarea **Routing Mode**.
+
+    | Mod            | Comportament                                                                                                                                                                                                                                 |
+    | :-------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+    | **Code only**   | Claude rutează toate @mention-urile către sesiuni Claude Code. Ideal pentru echipele care folosesc Claude în Slack exclusiv pentru sarcini de development.                                                                                                             |
+    | **Code + Chat** | Claude analizează fiecare mesaj și rutează inteligent între Claude Code (pentru sarcini de programare) și Claude Chat (pentru scriere, analiză și întrebări generale). Ideal pentru echipele care vor un singur @Claude pentru toate tipurile de lucru. |
+
+    <Note>
+      În modul Code + Chat, dacă Claude rutează un mesaj către Chat dar tu voiai o sesiune de programare, poți da click pe „Retry as Code" pentru a crea o sesiune Claude Code. Similar, dacă e rutat către Code dar voiai o sesiune Chat, poți alege acea opțiune în thread-ul respectiv.
+    </Note>
+  </Step>
+
+  <Step title="Adaugă Claude în canale">
+    Claude nu este adăugat automat în niciun canal după instalare. Pentru a folosi Claude într-un canal, invită-l tastând `/invite @Claude` în acel canal. Claude poate răspunde doar la @mention-uri în canalele unde a fost adăugat.
+  </Step>
+</Steps>
+
+## Cum funcționează
+
+### Detectare automată
+
+Când menționezi @Claude într-un canal sau thread Slack, Claude analizează automat mesajul tău pentru a determina dacă e o sarcină de programare. Dacă Claude detectează intenție de programare, va ruta cererea ta către Claude Code pe web în loc să răspundă ca un asistent de chat obișnuit.
+
+Poți de asemenea să-i spui explicit lui Claude să gestioneze o cerere ca sarcină de programare, chiar dacă nu o detectează automat.
+
+<Note>
+  Claude Code în Slack funcționează doar în canale (publice sau private). Nu funcționează în mesaje directe (DM-uri).
+</Note>
+
+### Colectare de context
+
+**Din thread-uri**: Când menționezi @Claude într-un thread, colectează context din toate mesajele din acel thread pentru a înțelege conversația completă.
+
+**Din canale**: Când e menționat direct într-un canal, Claude se uită la mesajele recente din canal pentru context relevant.
+
+Acest context ajută Claude să înțeleagă problema, să selecteze repository-ul potrivit și să abordeze sarcina corespunzător.
+
+<Warning>
+  Când @Claude este invocat în Slack, Claude primește acces la contextul conversației pentru a-ți înțelege mai bine cererea. Claude poate urma instrucțiuni din alte mesaje din context, deci utilizatorii trebuie să se asigure că folosesc Claude doar în conversații Slack de încredere.
+</Warning>
+
+### Fluxul sesiunii
+
+1. **Inițiere**: Menționezi @Claude cu o cerere de programare
+2. **Detectare**: Claude analizează mesajul tău și detectează intenția de programare
+3. **Creare sesiune**: O nouă sesiune Claude Code este creată pe claude.ai/code
+4. **Actualizări de progres**: Claude postează actualizări de status în thread-ul tău Slack pe măsură ce munca avansează
+5. **Finalizare**: Când termină, Claude te menționează cu @mention cu un rezumat și butoane de acțiune
+6. **Revizuire**: Click pe „View Session" pentru a vedea transcriptul complet, sau „Create PR" pentru a deschide un pull request
+
+## Elemente de interfață
+
+### App Home
+
+Tab-ul App Home arată statusul conexiunii tale și îți permite să conectezi sau deconectezi contul Claude de Slack.
+
+### Acțiuni pe mesaje
+
+* **View Session**: Deschide sesiunea completă Claude Code în browser unde poți vedea tot lucrul efectuat, continua sesiunea sau face cereri suplimentare.
+* **Create PR**: Creează un pull request direct din modificările sesiunii.
+* **Retry as Code**: Dacă Claude a răspuns inițial ca asistent de chat dar tu voiai o sesiune de programare, click pe acest buton pentru a reîncerca cererea ca sarcină Claude Code.
+* **Change Repo**: Îți permite să selectezi un repository diferit dacă Claude a ales incorect.
+
+### Selectarea repository-ului
+
+Claude selectează automat un repository pe baza contextului din conversația ta Slack. Dacă mai multe repository-uri ar putea fi potrivite, Claude poate afișa un dropdown care îți permite să alegi pe cel corect.
+
+## Acces și permisiuni
+
+### Acces la nivel de utilizator
+
+| Tip de acces          | Cerință                                                     |
+| :------------------- | :-------------------------------------------------------------- |
+| Sesiuni Claude Code | Fiecare utilizator rulează sesiuni sub propriul cont Claude          |
+| Utilizare și limite  | Sesiunile se numără la limitele planului individual al utilizatorului        |
+| Acces la repository    | Utilizatorii pot accesa doar repository-urile pe care le-au conectat personal |
+| Istoric sesiuni      | Sesiunile apar în istoricul tău Claude Code pe claude.ai/code   |
+
+### Acces la nivel de workspace
+
+Administratorii workspace-ului Slack controlează dacă aplicația Claude este disponibilă în workspace-ul lor:
+
+| Control                      | Descriere                                                                                                       |
+| :--------------------------- | :---------------------------------------------------------------------------------------------------------------- |
+| Instalare aplicație             | Adminii workspace-ului decid dacă să instaleze aplicația Claude din Slack App Marketplace                          |
+| Distribuție Enterprise Grid | Pentru organizațiile Enterprise Grid, adminii de organizație pot controla ce workspace-uri au acces la aplicația Claude |
+| Eliminare aplicație                  | Eliminarea aplicației din workspace revocă imediat accesul pentru toți utilizatorii din acel workspace                      |
+
+### Control de acces pe bază de canale
+
+Claude nu este adăugat automat în niciun canal după instalare. Utilizatorii trebuie să invite explicit Claude în canalele unde vor să-l folosească:
+
+* **Invitație necesară**: Tastează `/invite @Claude` în orice canal pentru a adăuga Claude
+* **Apartenență la canal controlează accesul**: Claude poate răspunde doar la @mention-uri în canalele unde a fost adăugat
+* **Restricționare acces prin canale**: Adminii pot controla cine folosește Claude Code administrând în ce canale e invitat Claude și cine are acces la acele canale
+* **Suport canale private**: Claude funcționează atât în canale publice cât și private, oferind echipelor flexibilitate în controlul vizibilității
+
+Această abordare bazată pe canale permite echipelor să restricționeze utilizarea Claude Code la canale specifice, oferind un nivel suplimentar de control al accesului dincolo de permisiunile la nivel de workspace.
+
+## Ce e accesibil unde
+
+**În Slack**: Vei vedea actualizări de status, rezumate de finalizare și butoane de acțiune. Transcriptul complet este păstrat și mereu accesibil.
+
+**Pe web**: Sesiunea completă Claude Code cu istoricul complet al conversației, toate modificările de cod, operațiunile pe fișiere și posibilitatea de a continua sesiunea sau crea pull request-uri.
+
+Pentru conturile Enterprise și Teams, sesiunile create din Claude în Slack sunt
+automat vizibile organizației. Consultă [partajarea sesiunilor Claude Code pe web](/docs/claude-code-on-the-web#sharing-sessions)
+pentru mai multe detalii.
+
+## Practici recomandate
+
+### Scrierea cererilor eficiente
+
+* **Fii specific**: Include nume de fișiere, nume de funcții sau mesaje de eroare când e relevant.
+* **Oferă context**: Menționează repository-ul sau proiectul dacă nu e clar din conversație.
+* **Definește succesul**: Explică cum arată „gata" — ar trebui Claude să scrie teste? Să actualizeze documentația? Să creeze un PR?
+* **Folosește thread-uri**: Răspunde în thread-uri când discuți buguri sau feature-uri pentru ca Claude să poată colecta contextul complet.
+
+### Când să folosești Slack vs. web
+
+**Folosește Slack când**: Contextul există deja într-o discuție Slack, vrei să lansezi o sarcină asincron, sau colaborezi cu colegii care au nevoie de vizibilitate.
+
+**Folosește web-ul direct când**: Trebuie să încarci fișiere, vrei interacțiune în timp real în timpul development-ului, sau lucrezi la sarcini mai lungi și complexe.
+
+## Troubleshooting
+
+### Sesiunile nu pornesc
+
+1. Verifică dacă contul tău Claude este conectat în Claude App Home
+2. Verifică dacă ai acces la Claude Code pe web activat
+3. Asigură-te că ai cel puțin un repository GitHub conectat la Claude Code
+
+### Repository-ul nu apare
+
+1. Conectează repository-ul în Claude Code pe web la [claude.ai/code](https://claude.ai/code)
+2. Verifică permisiunile tale GitHub pentru acel repository
+3. Încearcă să deconectezi și reconectezi contul tău GitHub
+
+### Repository greșit selectat
+
+1. Click pe butonul „Change Repo" pentru a selecta un repository diferit
+2. Include numele repository-ului în cererea ta pentru o selecție mai precisă
+
+### Erori de autentificare
+
+1. Deconectează și reconectează contul tău Claude în App Home
+2. Asigură-te că ești autentificat în contul Claude corect în browser
+3. Verifică dacă planul tău Claude include acces Claude Code
+
+### Expirarea sesiunii
+
+1. Sesiunile rămân accesibile în istoricul tău Claude Code pe web
+2. Poți continua sau referenția sesiuni trecute de pe [claude.ai/code](https://claude.ai/code)
+
+## Limitări actuale
+
+* **Doar GitHub**: Suportă momentan doar repository-uri pe GitHub.
+* **Un PR pe sesiune**: Fiecare sesiune poate crea un singur pull request.
+* **Se aplică limitele de rată**: Sesiunile consumă din limitele de rată ale planului tău individual Claude.
+* **Acces web necesar**: Utilizatorii trebuie să aibă acces Claude Code pe web; cei fără acces vor primi doar răspunsuri standard de chat Claude.
+
+## Resurse conexe
+
+<CardGroup>
+  <Card title="Claude Code pe web" icon="globe" href="/en/claude-code-on-the-web">
+    Află mai multe despre Claude Code pe web
+  </Card>
+
+  <Card title="Claude for Slack" icon="slack" href="https://claude.com/claude-and-slack">
+    Documentația generală Claude for Slack
+  </Card>
+
+  <Card title="Slack App Marketplace" icon="store" href="https://slack.com/marketplace/A08SF47R6P4">
+    Instalează aplicația Claude din Slack Marketplace
+  </Card>
+
+  <Card title="Centrul de ajutor Claude" icon="circle-question" href="https://support.claude.com">
+    Obține suport suplimentar
+  </Card>
+</CardGroup>

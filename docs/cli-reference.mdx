@@ -1,0 +1,159 @@
+---
+title: "Referință CLI"
+description: "Referință completă pentru interfața de linie de comandă Claude Code, inclusiv comenzi și flag-uri."
+---
+
+## Comenzi CLI
+
+| Comandă                         | Descriere                                                  | Exemplu                                           |
+| :------------------------------ | :--------------------------------------------------------- | :------------------------------------------------ |
+| `claude`                        | Pornește REPL-ul interactiv                                | `claude`                                          |
+| `claude "query"`                | Pornește REPL-ul cu un prompt inițial                      | `claude "explain this project"`                   |
+| `claude -p "query"`             | Rulează un query prin SDK și iese                           | `claude -p "explain this function"`               |
+| `cat file \| claude -p "query"` | Procesează conținut trimis prin pipe                       | `cat logs.txt \| claude -p "explain"`             |
+| `claude -c`                     | Continuă cea mai recentă conversație din directorul curent | `claude -c`                                       |
+| `claude -c -p "query"`          | Continuă prin SDK                                          | `claude -c -p "Check for type errors"`            |
+| `claude -r "<session>" "query"` | Reia o sesiune după ID sau nume                            | `claude -r "auth-refactor" "Finish this PR"`      |
+| `claude update`                 | Actualizează la ultima versiune                            | `claude update`                                   |
+| `claude mcp`                    | Configurează servere Model Context Protocol (MCP)          | Vezi [documentația MCP Claude Code](/docs/mcp). |
+
+## Flag-uri CLI
+
+Personalizează comportamentul Claude Code cu aceste flag-uri de linie de comandă:
+
+| Flag                                   | Descriere                                                                                                                                                                                                     | Exemplu                                                                                            |
+| :------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------- |
+| `--add-dir`                            | Adaugă directoare de lucru suplimentare pe care Claude să le poată accesa (validează că fiecare cale există ca director)                                                                                      | `claude --add-dir ../apps ../lib`                                                                  |
+| `--agent`                              | Specifică un agent pentru sesiunea curentă (suprascrie setarea `agent`)                                                                                                                                       | `claude --agent my-custom-agent`                                                                   |
+| `--agents`                             | Definește [subagenți](/docs/sub-agents) personalizați dinamic prin JSON (vezi formatul mai jos)                                                                                                                  | `claude --agents '{"reviewer":{"description":"Reviews code","prompt":"You are a code reviewer"}}'` |
+| `--allow-dangerously-skip-permissions` | Activează opțiunea de a ocoli permisiunile fără a o activa imediat. Permite compunerea cu `--permission-mode` (a se folosi cu precauție)                                                                      | `claude --permission-mode plan --allow-dangerously-skip-permissions`                               |
+| `--allowedTools`                       | Tool-uri care se execută fără a cere permisiune. Vezi [sintaxa regulilor de permisiuni](/docs/settings#permission-rule-syntax) pentru potrivirea pattern-urilor. Pentru a restricționa tool-urile disponibile, folosește `--tools` | `"Bash(git log *)" "Bash(git diff *)" "Read"`                                                      |
+| `--append-system-prompt`               | Adaugă text personalizat la sfârșitul system prompt-ului implicit (funcționează atât în modul interactiv, cât și în modul print)                                                                               | `claude --append-system-prompt "Always use TypeScript"`                                            |
+| `--append-system-prompt-file`          | Încarcă text suplimentar pentru system prompt dintr-un fișier și îl adaugă la prompt-ul implicit (doar modul print)                                                                                            | `claude -p --append-system-prompt-file ./extra-rules.txt "query"`                                  |
+| `--betas`                              | Header-e beta de inclus în request-urile API (doar utilizatori cu cheie API)                                                                                                                                  | `claude --betas interleaved-thinking`                                                              |
+| `--chrome`                             | Activează [integrarea cu browser-ul Chrome](/docs/chrome) pentru automatizare web și testare                                                                                                                     | `claude --chrome`                                                                                  |
+| `--continue`, `-c`                     | Încarcă cea mai recentă conversație din directorul curent                                                                                                                                                     | `claude --continue`                                                                                |
+| `--dangerously-skip-permissions`       | Sare peste toate prompt-urile de permisiuni (a se folosi cu precauție)                                                                                                                                         | `claude --dangerously-skip-permissions`                                                            |
+| `--debug`                              | Activează modul debug cu filtrare opțională pe categorii (de exemplu, `"api,hooks"` sau `"!statsig,!file"`)                                                                                                   | `claude --debug "api,mcp"`                                                                         |
+| `--disable-slash-commands`             | Dezactivează toate skill-urile și comenzile slash pentru această sesiune                                                                                                                                       | `claude --disable-slash-commands`                                                                  |
+| `--disallowedTools`                    | Tool-uri care sunt eliminate din contextul modelului și nu pot fi folosite                                                                                                                                     | `"Bash(git log *)" "Bash(git diff *)" "Edit"`                                                      |
+| `--fallback-model`                     | Activează fallback automat la modelul specificat când modelul implicit este supraîncărcat (doar modul print)                                                                                                   | `claude -p --fallback-model sonnet "query"`                                                        |
+| `--fork-session`                       | La reluare, creează un ID de sesiune nou în loc să-l refolosească pe cel original (folosește cu `--resume` sau `--continue`)                                                                                  | `claude --resume abc123 --fork-session`                                                            |
+| `--from-pr`                            | Reia sesiunile legate de un PR GitHub specific. Acceptă un număr de PR sau URL. Sesiunile sunt legate automat când sunt create prin `gh pr create`                                                             | `claude --from-pr 123`                                                                             |
+| `--ide`                                | Se conectează automat la IDE la pornire dacă există exact un IDE valid disponibil                                                                                                                              | `claude --ide`                                                                                     |
+| `--init`                               | Rulează hook-urile de inițializare și pornește modul interactiv                                                                                                                                                | `claude --init`                                                                                    |
+| `--init-only`                          | Rulează hook-urile de inițializare și iese (fără sesiune interactivă)                                                                                                                                         | `claude --init-only`                                                                               |
+| `--include-partial-messages`           | Include evenimente de streaming parțiale în output (necesită `--print` și `--output-format=stream-json`)                                                                                                       | `claude -p --output-format stream-json --include-partial-messages "query"`                         |
+| `--input-format`                       | Specifică formatul de input pentru modul print (opțiuni: `text`, `stream-json`)                                                                                                                                | `claude -p --output-format json --input-format stream-json`                                        |
+| `--json-schema`                        | Obține output JSON validat conform unei JSON Schema după ce agentul își finalizează workflow-ul (doar modul print, vezi [output-uri structurate](https://platform.claude.com/docs/en/agent-sdk/structured-outputs)) | `claude -p --json-schema '{"type":"object","properties":{...}}' "query"`                           |
+| `--maintenance`                        | Rulează hook-urile de mentenanță și iese                                                                                                                                                                      | `claude --maintenance`                                                                             |
+| `--max-budget-usd`                     | Suma maximă în dolari de cheltuit pe apeluri API înainte de oprire (doar modul print)                                                                                                                         | `claude -p --max-budget-usd 5.00 "query"`                                                          |
+| `--max-turns`                          | Limitează numărul de tururi agentice (doar modul print). Iese cu eroare când se atinge limita. Fără limită implicit                                                                                            | `claude -p --max-turns 3 "query"`                                                                  |
+| `--mcp-config`                         | Încarcă servere MCP din fișiere JSON sau șiruri de caractere (separate prin spații)                                                                                                                             | `claude --mcp-config ./mcp.json`                                                                   |
+| `--model`                              | Setează modelul pentru sesiunea curentă cu un alias pentru cel mai recent model (`sonnet` sau `opus`) sau numele complet al modelului                                                                           | `claude --model claude-sonnet-4-6`                                                                 |
+| `--no-chrome`                          | Dezactivează [integrarea cu browser-ul Chrome](/docs/chrome) pentru această sesiune                                                                                                                               | `claude --no-chrome`                                                                               |
+| `--no-session-persistence`             | Dezactivează persistența sesiunilor astfel încât sesiunile nu sunt salvate pe disc și nu pot fi reluate (doar modul print)                                                                                      | `claude -p --no-session-persistence "query"`                                                       |
+| `--output-format`                      | Specifică formatul de output pentru modul print (opțiuni: `text`, `json`, `stream-json`)                                                                                                                       | `claude -p "query" --output-format json`                                                           |
+| `--permission-mode`                    | Pornește într-un [mod de permisiuni](/docs/permissions#permission-modes) specificat                                                                                                                               | `claude --permission-mode plan`                                                                    |
+| `--permission-prompt-tool`             | Specifică un tool MCP pentru gestionarea prompt-urilor de permisiuni în modul non-interactiv                                                                                                                    | `claude -p --permission-prompt-tool mcp_auth_tool "query"`                                         |
+| `--plugin-dir`                         | Încarcă plugin-uri din directoare doar pentru această sesiune (repetabil)                                                                                                                                       | `claude --plugin-dir ./my-plugins`                                                                 |
+| `--print`, `-p`                        | Afișează răspunsul fără modul interactiv (vezi [documentația Agent SDK](https://platform.claude.com/docs/en/agent-sdk/overview) pentru detalii despre utilizarea programatică)                                  | `claude -p "query"`                                                                                |
+| `--remote`                             | Creează o nouă [sesiune web](/docs/claude-code-on-the-web) pe claude.ai cu descrierea task-ului furnizat                                                                                                          | `claude --remote "Fix the login bug"`                                                              |
+| `--resume`, `-r`                       | Reia o sesiune specifică după ID sau nume, sau arată un picker interactiv pentru a alege o sesiune                                                                                                              | `claude --resume auth-refactor`                                                                    |
+| `--worktree`, `-w`                     | Pornește Claude într-un [git worktree](/docs/common-workflows#run-parallel-claude-code-sessions-with-git-worktrees) izolat la `<repo>/.claude/worktrees/<name>`. Dacă nu se dă un nume, se generează automat      | `claude -w feature-auth`                                                                           |
+| `--session-id`                         | Folosește un ID de sesiune specific pentru conversație (trebuie să fie un UUID valid)                                                                                                                           | `claude --session-id "550e8400-e29b-41d4-a716-446655440000"`                                       |
+| `--setting-sources`                    | Listă de surse de setări de încărcat, separate prin virgulă (`user`, `project`, `local`)                                                                                                                        | `claude --setting-sources user,project`                                                            |
+| `--settings`                           | Calea către un fișier JSON de setări sau un șir JSON din care să se încarce setări suplimentare                                                                                                                 | `claude --settings ./settings.json`                                                                |
+| `--strict-mcp-config`                  | Folosește doar serverele MCP din `--mcp-config`, ignorând toate celelalte configurații MCP                                                                                                                      | `claude --strict-mcp-config --mcp-config ./mcp.json`                                               |
+| `--system-prompt`                      | Înlocuiește întregul system prompt cu text personalizat (funcționează atât în modul interactiv, cât și în modul print)                                                                                          | `claude --system-prompt "You are a Python expert"`                                                 |
+| `--system-prompt-file`                 | Încarcă system prompt-ul dintr-un fișier, înlocuind prompt-ul implicit (doar modul print)                                                                                                                      | `claude -p --system-prompt-file ./custom-prompt.txt "query"`                                       |
+| `--teleport`                           | Reia o [sesiune web](/docs/claude-code-on-the-web) în terminalul tău local                                                                                                                                       | `claude --teleport`                                                                                |
+| `--teammate-mode`                      | Setează cum se afișează coechiperii [echipei de agenți](/docs/agent-teams): `auto` (implicit), `in-process` sau `tmux`. Vezi [configurarea echipelor de agenți](/docs/agent-teams#set-up-agent-teams)                | `claude --teammate-mode in-process`                                                                |
+| `--tools`                              | Restricționează ce tool-uri built-in poate folosi Claude (funcționează atât în modul interactiv, cât și print). Folosește `""` pentru dezactivare totală, `"default"` pentru toate, sau nume de tool-uri ca `"Bash,Edit,Read"` | `claude --tools "Bash,Edit,Read"`                                                                  |
+| `--verbose`                            | Activează logarea detaliată, arată output-ul complet turn cu turn (util pentru debugging atât în modul print, cât și interactiv)                                                                               | `claude --verbose`                                                                                 |
+| `--version`, `-v`                      | Afișează numărul versiunii                                                                                                                                                                                     | `claude -v`                                                                                        |
+
+<Tip>
+  Flag-ul `--output-format json` este deosebit de util pentru scripting și
+  automatizare, permițându-ți să parsezi răspunsurile lui Claude programatic.
+</Tip>
+
+### Formatul flag-ului agents
+
+Flag-ul `--agents` acceptă un obiect JSON care definește unul sau mai mulți subagenți personalizați. Fiecare subagent necesită un nume unic (ca și cheie) și un obiect de definiție cu următoarele câmpuri:
+
+| Câmp              | Obligatoriu | Descriere                                                                                                                                                                                                             |
+| :---------------- | :---------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `description`     | Da          | Descriere în limbaj natural a momentului în care subagentul ar trebui invocat                                                                                                                                          |
+| `prompt`          | Da          | System prompt-ul care ghidează comportamentul subagentului                                                                                                                                                             |
+| `tools`           | Nu          | Array de tool-uri specifice pe care subagentul le poate folosi, de exemplu `["Read", "Edit", "Bash"]`. Dacă e omis, moștenește toate tool-urile. Suportă sintaxa [`Task(agent_type)`](/docs/sub-agents#restrict-which-subagents-can-be-spawned) |
+| `disallowedTools` | Nu          | Array de nume de tool-uri interzise explicit pentru acest subagent                                                                                                                                                     |
+| `model`           | Nu          | Alias de model: `sonnet`, `opus`, `haiku` sau `inherit`. Dacă e omis, implicit e `inherit`                                                                                                                            |
+| `skills`          | Nu          | Array de nume de [skill-uri](/docs/skills) de preîncărcat în contextul subagentului                                                                                                                                      |
+| `mcpServers`      | Nu          | Array de [servere MCP](/docs/mcp) pentru acest subagent. Fiecare intrare este un șir cu numele serverului sau un obiect `{name: config}`                                                                                  |
+| `maxTurns`        | Nu          | Numărul maxim de tururi agentice înainte ca subagentul să se oprească                                                                                                                                                  |
+
+Exemplu:
+
+```bash 
+claude --agents '{
+  "code-reviewer": {
+    "description": "Expert code reviewer. Use proactively after code changes.",
+    "prompt": "You are a senior code reviewer. Focus on code quality, security, and best practices.",
+    "tools": ["Read", "Grep", "Glob", "Bash"],
+    "model": "sonnet"
+  },
+  "debugger": {
+    "description": "Debugging specialist for errors and test failures.",
+    "prompt": "You are an expert debugger. Analyze errors, identify root causes, and provide fixes."
+  }
+}'
+```
+
+Pentru mai multe detalii despre crearea și utilizarea subagenților, vezi [documentația subagenților](/docs/sub-agents).
+
+### Flag-uri pentru system prompt
+
+Claude Code oferă patru flag-uri pentru personalizarea system prompt-ului, fiecare cu un scop diferit:
+
+| Flag                          | Comportament                                    | Moduri              | Caz de utilizare                                                             |
+| :---------------------------- | :---------------------------------------------- | :------------------ | :--------------------------------------------------------------------------- |
+| `--system-prompt`             | **Înlocuiește** întregul prompt implicit         | Interactiv + Print  | Control complet asupra comportamentului și instrucțiunilor lui Claude         |
+| `--system-prompt-file`        | **Înlocuiește** cu conținutul fișierului         | Doar Print          | Încarcă prompt-uri din fișiere pentru reproductibilitate și control versiuni  |
+| `--append-system-prompt`      | **Adaugă** la prompt-ul implicit                | Interactiv + Print  | Adaugă instrucțiuni specifice păstrând comportamentul implicit Claude Code    |
+| `--append-system-prompt-file` | **Adaugă** conținutul fișierului la prompt-ul implicit | Doar Print    | Încarcă instrucțiuni suplimentare din fișiere păstrând valorile implicite     |
+
+**Când să folosești fiecare:**
+
+* **`--system-prompt`**: Folosește când ai nevoie de control complet asupra system prompt-ului lui Claude. Aceasta elimină toate instrucțiunile implicite Claude Code, oferindu-ți o pagină albă.
+  ```bash 
+  claude --system-prompt "You are a Python expert who only writes type-annotated code"
+  ```
+
+* **`--system-prompt-file`**: Folosește când vrei să încarci un prompt personalizat dintr-un fișier, util pentru consistența în echipă sau template-uri de prompt-uri controlate prin versionare.
+  ```bash 
+  claude -p --system-prompt-file ./prompts/code-review.txt "Review this PR"
+  ```
+
+* **`--append-system-prompt`**: Folosește când vrei să adaugi instrucțiuni specifice păstrând intacte capabilitățile implicite ale Claude Code. Aceasta este opțiunea cea mai sigură pentru majoritatea cazurilor de utilizare.
+  ```bash 
+  claude --append-system-prompt "Always use TypeScript and include JSDoc comments"
+  ```
+
+* **`--append-system-prompt-file`**: Folosește când vrei să adaugi instrucțiuni dintr-un fișier păstrând valorile implicite ale Claude Code. Util pentru adăugiri controlate prin versionare.
+  ```bash 
+  claude -p --append-system-prompt-file ./prompts/style-rules.txt "Review this PR"
+  ```
+
+`--system-prompt` și `--system-prompt-file` se exclud reciproc. Flag-urile de adăugare pot fi folosite împreună cu oricare flag de înlocuire.
+
+Pentru majoritatea cazurilor de utilizare, `--append-system-prompt` sau `--append-system-prompt-file` sunt recomandate deoarece păstrează capabilitățile built-in ale Claude Code adăugând cerințele tale personalizate. Folosește `--system-prompt` sau `--system-prompt-file` doar când ai nevoie de control complet asupra system prompt-ului.
+
+## Vezi și
+
+* [Extensie Chrome](/docs/chrome) - Automatizare browser și testare web
+* [Mod interactiv](/docs/interactive-mode) - Scurtături, moduri de input și funcții interactive
+* [Ghid de pornire rapidă](/docs/quickstart) - Primii pași cu Claude Code
+* [Workflow-uri comune](/docs/common-workflows) - Workflow-uri și pattern-uri avansate
+* [Setări](/docs/settings) - Opțiuni de configurare
+* [Documentația Agent SDK](https://platform.claude.com/docs/en/agent-sdk/overview) - Utilizare programatică și integrări

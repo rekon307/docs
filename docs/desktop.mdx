@@ -1,0 +1,543 @@
+---
+title: "Folosește Claude Code Desktop"
+description: "Profită la maximum de Claude Code Desktop: sesiuni paralele cu izolare Git, revizuire vizuală de diff-uri, previzualizare aplicații, monitorizare PR-uri, moduri de permisiune, conectori și configurare enterprise."
+---
+
+Tab-ul Code din aplicația Claude Desktop îți permite să folosești Claude Code printr-o interfață grafică în loc de terminal.
+
+Desktop adaugă aceste capabilități peste experiența standard Claude Code:
+
+* Revizuire vizuală de diff-uri cu comentarii inline
+* Previzualizare live a aplicației cu servere de development
+* Monitorizare PR-uri GitHub cu auto-fix și auto-merge
+* Sesiuni paralele cu izolare automată prin Git worktree
+* Conectori pentru GitHub, Slack, Linear și altele
+* Medii locale, [SSH](#ssh-sessions) și [cloud](#run-long-running-tasks-remotely)
+
+<Tip>
+  Ești nou la Desktop? Începe cu [Primii pași](/docs/desktop-quickstart) pentru a instala aplicația și a face prima ta editare.
+</Tip>
+
+Această pagină acoperă [lucrul cu cod](#work-with-code), [administrarea sesiunilor](#manage-sessions), [extinderea Claude Code](#extend-claude-code) și [configurarea](#environment-configuration). Include de asemenea o [comparație cu CLI](#coming-from-the-cli) și [troubleshooting](#troubleshooting).
+
+## Pornește o sesiune
+
+Înainte de a trimite primul mesaj, configurează patru lucruri în zona de prompt:
+
+* **Mediu**: alege unde rulează Claude. Selectează **Local** pentru mașina ta, **Remote** pentru sesiuni cloud găzduite de Anthropic sau o [**conexiune SSH**](#ssh-sessions) pentru o mașină remotă pe care o administrezi. Consultă [configurarea mediului](#environment-configuration).
+* **Folderul proiectului**: selectează folderul sau repository-ul în care lucrează Claude. Pentru sesiuni remote, poți adăuga [mai multe repository-uri](#run-long-running-tasks-remotely).
+* **Modelul**: alege un [model](/docs/model-config#available-models) din dropdown-ul de lângă butonul de trimitere. Modelul este blocat odată ce sesiunea pornește.
+* **Modul de permisiune**: alege câtă autonomie are Claude din [selectorul de mod](#choose-a-permission-mode). Poți schimba acest lucru în timpul sesiunii.
+
+Tastează sarcina ta și apasă **Enter** pentru a porni. Fiecare sesiune își menține propriul context și propriile modificări independent.
+
+## Lucrează cu cod
+
+Oferă-i lui Claude contextul potrivit, controlează cât face de unul singur și revizuiește ce a modificat.
+
+### Folosește caseta de prompt
+
+Tastează ce vrei să facă Claude și apasă **Enter** pentru a trimite. Claude citește fișierele proiectului tău, face modificări și rulează comenzi în funcție de [modul de permisiune](#choose-a-permission-mode). Poți întrerupe Claude în orice moment: click pe butonul de stop sau tastează corecția ta și apasă **Enter**. Claude oprește ce face și se ajustează pe baza input-ului tău.
+
+Butonul **+** de lângă caseta de prompt îți oferă acces la atașamente de fișiere, [skills](#use-skills), [conectori](#connect-external-tools) și [plugin-uri](#install-plugins).
+
+### Adaugă fișiere și context la prompt-uri
+
+Caseta de prompt suportă două modalități de a aduce context extern:
+
+* **@mention fișiere**: tastează `@` urmat de un nume de fișier pentru a adăuga un fișier la contextul conversației. Claude poate apoi citi și referenția acel fișier.
+* **Atașează fișiere**: atașează imagini, PDF-uri și alte fișiere la prompt-ul tău folosind butonul de atașare, sau trage și plasează fișiere direct în prompt. Util pentru a partaja capturi de ecran cu buguri, mockup-uri de design sau documente de referință.
+
+### Alege un mod de permisiune
+
+Modurile de permisiune controlează câtă autonomie are Claude în timpul unei sesiuni: dacă întreabă înainte de a edita fișiere, rula comenzi sau ambele. Poți schimba modul oricând folosind selectorul de mod de lângă butonul de trimitere. Începe cu Ask permissions pentru a vedea exact ce face Claude, apoi treci la Auto accept edits sau Plan mode pe măsură ce te obișnuiești.
+
+| Mod                   | Cheie setări        | Comportament                                                                                                                                                                                                                                                                     |
+| ---------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Ask permissions**    | `default`           | Claude întreabă înainte de a edita fișiere sau rula comenzi. Vezi un diff și poți accepta sau respinge fiecare modificare. Recomandat pentru utilizatorii noi.                                                                                                                        |
+| **Auto accept edits**  | `acceptEdits`       | Claude acceptă automat editările de fișiere, dar întreabă totuși înainte de a rula comenzi de terminal. Folosește când ai încredere în modificările de fișiere și vrei iterație mai rapidă.                                                                                                                              |
+| **Plan mode**          | `plan`              | Claude analizează codul tău și creează un plan fără a modifica fișiere sau rula comenzi. Bun pentru sarcini complexe unde vrei să revizuiești abordarea mai întâi.                                                                                                                |
+| **Bypass permissions** | `bypassPermissions` | Claude rulează fără niciun prompt de permisiune, echivalent cu `--dangerously-skip-permissions` în CLI. Activează în Settings → Claude Code la „Allow bypass permissions mode". Folosește doar în containere sau VM-uri sandboxed. Adminii enterprise pot dezactiva această opțiune. |
+
+Modul de permisiune `dontAsk` este disponibil doar în [CLI](/docs/permissions#permission-modes).
+
+<Tip title="Practică recomandată">
+  Începe sarcinile complexe în Plan mode ca Claude să schieze o abordare înainte de a face modificări. Odată ce aprobi planul, treci la Auto accept edits sau Ask permissions pentru a-l executa. Consultă [explorează mai întâi, apoi planifică, apoi codează](/docs/best-practices#explore-first-then-plan-then-code) pentru mai multe despre acest workflow.
+</Tip>
+
+Sesiunile remote suportă Auto accept edits și Plan mode. Ask permissions nu este disponibil deoarece sesiunile remote acceptă automat editările de fișiere implicit, iar Bypass permissions nu este disponibil deoarece mediul remote este deja sandboxed.
+
+Adminii enterprise pot restricționa ce moduri de permisiune sunt disponibile. Consultă [configurare enterprise](#enterprise-configuration) pentru detalii.
+
+### Previzualizează aplicația ta
+
+Claude poate porni un server de development și deschide un browser încorporat pentru a-și verifica modificările. Funcționează atât pentru aplicații web frontend cât și pentru servere backend: Claude poate testa endpoint-uri API, vizualiza log-uri de server și itera pe problemele pe care le găsește. În cele mai multe cazuri, Claude pornește serverul automat după editarea fișierelor de proiect. Poți de asemenea cere lui Claude să previzualizeze oricând. Implicit, Claude [auto-verifică](#auto-verify-changes) modificările după fiecare editare.
+
+Din panoul de previzualizare, poți:
+
+* Interacționa cu aplicația ta direct în browser-ul încorporat
+* Urmări cum Claude își verifică propriile modificări automat: face capturi de ecran, inspectează DOM-ul, dă click pe elemente, completează formulare și repară problemele pe care le găsește
+* Porni sau opri servere din dropdown-ul **Preview** din toolbar-ul sesiunii
+* Persista cookie-urile și local storage-ul între restartări de server selectând **Persist sessions** din dropdown, pentru a nu trebui să te reautentifici în timpul development-ului
+* Edita configurația serverului sau opri toate serverele deodată
+
+Claude creează configurația inițială a serverului pe baza proiectului tău. Dacă aplicația ta folosește o comandă de dev personalizată, editează `.claude/launch.json` pentru a se potrivi cu setup-ul tău. Consultă [Configurează serverele de previzualizare](#configure-preview-servers) pentru referința completă.
+
+Pentru a șterge datele salvate ale sesiunii, dezactivează **Persist preview sessions** în Settings → Claude Code. Pentru a dezactiva complet previzualizarea, dezactivează **Preview** în Settings → Claude Code.
+
+### Revizuiește modificările cu vizualizarea diff
+
+După ce Claude face modificări la codul tău, vizualizarea diff îți permite să revizuiești modificările fișier cu fișier înainte de a crea un pull request.
+
+Când Claude modifică fișiere, apare un indicator de statistici diff care arată numărul de linii adăugate și eliminate, precum `+12 -1`. Click pe acest indicator pentru a deschide vizualizatorul de diff, care afișează o listă de fișiere în stânga și modificările pentru fiecare fișier în dreapta.
+
+Pentru a comenta pe linii specifice, click pe orice linie din diff pentru a deschide o casetă de comentarii. Tastează feedback-ul tău și apasă **Enter** pentru a adăuga comentariul. După ce adaugi comentarii pe mai multe linii, trimite toate comentariile deodată:
+
+* **macOS**: apasă **Cmd+Enter**
+* **Windows**: apasă **Ctrl+Enter**
+
+Claude citește comentariile tale și face modificările solicitate, care apar ca un diff nou pe care îl poți revizui.
+
+### Revizuiește-ți codul
+
+În vizualizarea diff, click pe **Review code** din toolbar-ul din dreapta sus pentru a-i cere lui Claude să evalueze modificările înainte de a face commit. Claude examinează diff-urile curente și lasă comentarii direct în vizualizarea diff. Poți răspunde la orice comentariu sau cere lui Claude să revizuiască.
+
+Revizuirea se concentrează pe probleme cu impact major: erori de compilare, erori logice clare, vulnerabilități de securitate și buguri evidente. Nu semnalează stil, formatare, probleme pre-existente sau orice ar prinde un linter.
+
+### Monitorizează statusul pull request-ului
+
+După ce deschizi un pull request, apare o bară de status CI în sesiune. Claude Code folosește GitHub CLI pentru a verifica rezultatele check-urilor și a evidenția eșecurile.
+
+* **Auto-fix**: când e activat, Claude încearcă automat să repare check-urile CI care eșuează citind output-ul de eșec și iterând.
+* **Auto-merge**: când e activat, Claude face merge la PR odată ce toate check-urile trec. Metoda de merge este squash. Auto-merge trebuie [activat în setările repository-ului GitHub](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-auto-merge-for-pull-requests-in-your-repository) pentru a funcționa.
+
+Folosește comutatoarele **Auto-fix** și **Auto-merge** din bara de status CI pentru a activa oricare opțiune. Claude Code trimite și o notificare desktop când CI-ul termină.
+
+<Note>
+  Monitorizarea PR-urilor necesită [GitHub CLI (`gh`)](https://cli.github.com/) instalat și autentificat pe mașina ta. Dacă `gh` nu este instalat, Desktop te invită să-l instalezi prima dată când încerci să creezi un PR.
+</Note>
+
+## Administrează sesiunile
+
+Fiecare sesiune este o conversație independentă cu propriul context și propriile modificări. Poți rula mai multe sesiuni în paralel sau trimite lucrul în cloud.
+
+### Lucrează în paralel cu sesiuni
+
+Click pe **+ New session** din sidebar pentru a lucra la mai multe sarcini în paralel. Pentru repository-uri Git, fiecare sesiune primește propria copie izolată a proiectului tău folosind [Git worktrees](/docs/common-workflows#run-parallel-claude-code-sessions-with-git-worktrees), deci modificările dintr-o sesiune nu le afectează pe celelalte până nu faci commit.
+
+Worktree-urile sunt stocate în `<project-root>/.claude/worktrees/` implicit. Poți schimba la un director personalizat în Settings → Claude Code la „Worktree location". Poți de asemenea seta un prefix de branch care se adaugă la fiecare nume de branch worktree, util pentru a organiza branch-urile create de Claude. Pentru a elimina un worktree când ai terminat, ține cursorul deasupra sesiunii din sidebar și click pe iconița de arhivare.
+
+<Note>
+  Izolarea sesiunilor necesită [Git](https://git-scm.com/downloads). Cele mai multe Mac-uri includ Git implicit. Rulează `git --version` în Terminal pentru a verifica. Pe Windows, Git este necesar pentru funcționarea tab-ului Code: [descarcă Git pentru Windows](https://git-scm.com/downloads/win), instalează-l și restartează aplicația. Dacă întâmpini erori Git, încearcă o sesiune Cowork pentru a ajuta la troubleshooting-ul setup-ului tău.
+</Note>
+
+Folosește iconița de filtru din partea de sus a sidebar-ului pentru a filtra sesiunile după status (Active, Archived) și mediu (Local, Cloud). Pentru a redenumi o sesiune sau a verifica consumul de context, click pe titlul sesiunii din toolbar-ul din partea de sus a sesiunii active. Când contextul se umple, Claude sumarizează automat conversația și continuă lucrul. Poți de asemenea tasta `/compact` pentru a declanșa sumarizarea mai devreme și a elibera spațiu de context. Consultă [fereastra de context](/docs/how-claude-code-works#the-context-window) pentru detalii despre cum funcționează compactarea.
+
+### Rulează sarcini de lungă durată remote
+
+Pentru refactorizări mari, suite de teste, migrări sau alte sarcini de lungă durată, selectează **Remote** în loc de **Local** când pornești o sesiune. Sesiunile remote rulează pe infrastructura cloud Anthropic și continuă chiar dacă închizi aplicația sau oprești computerul. Verifică oricând progresul sau redirectează Claude într-o altă direcție. Poți de asemenea monitoriza sesiunile remote de pe [claude.ai/code](https://claude.ai/code) sau aplicația Claude iOS.
+
+Sesiunile remote suportă și mai multe repository-uri. După ce selectezi un mediu cloud, click pe butonul **+** de lângă pastila repo pentru a adăuga repository-uri suplimentare la sesiune. Fiecare repo are propriul selector de branch. Util pentru sarcini care acoperă mai multe codebase-uri, precum actualizarea unei library partajate și a consumatorilor săi.
+
+Consultă [Claude Code pe web](/docs/claude-code-on-the-web) pentru mai multe despre cum funcționează sesiunile remote.
+
+### Continuă în altă suprafață
+
+Meniul **Continue in**, accesibil din iconița VS Code din dreapta jos a toolbar-ului sesiunii, îți permite să muți sesiunea în altă suprafață:
+
+* **Claude Code on the Web**: trimite sesiunea locală să continue rulând remote. Desktop face push la branch-ul tău, generează un rezumat al conversației și creează o nouă sesiune remotă cu contextul complet. Poți apoi alege să arhivezi sesiunea locală sau s-o păstrezi. Necesită un working tree curat și nu este disponibil pentru sesiuni SSH.
+* **IDE-ul tău**: deschide proiectul într-un IDE suportat la directorul de lucru curent.
+
+## Extinde Claude Code
+
+Conectează servicii externe, adaugă workflow-uri reutilizabile, personalizează comportamentul lui Claude și configurează serverele de previzualizare.
+
+### Conectează tool-uri externe
+
+Pentru sesiuni locale și [SSH](#ssh-sessions), click pe butonul **+** de lângă caseta de prompt și selectează **Connectors** pentru a adăuga integrări precum Google Calendar, Slack, GitHub, Linear, Notion și altele. Poți adăuga conectori înainte sau în timpul unei sesiuni. Conectorii nu sunt disponibili pentru sesiuni remote.
+
+Pentru a administra sau deconecta conectori, navighează la Settings → Connectors în aplicația desktop sau selectează **Manage connectors** din meniul Connectors în caseta de prompt.
+
+Odată conectat, Claude poate citi calendarul, trimite mesaje, crea issue-uri și interacționa cu tool-urile tale direct. Poți întreba Claude ce conectori sunt configurați în sesiunea ta.
+
+Conectorii sunt [servere MCP](/docs/mcp) cu un flux de configurare grafic. Folosește-i pentru integrare rapidă cu serviciile suportate. Pentru integrări care nu apar în Connectors, adaugă servere MCP manual prin [fișierele de setări](/docs/mcp#installing-mcp-servers). Poți de asemenea [crea conectori personalizați](https://support.claude.com/en/articles/11175166-getting-started-with-custom-connectors-using-remote-mcp).
+
+### Folosește skills
+
+[Skills](/docs/skills) extind ce poate face Claude. Claude le încarcă automat când sunt relevante, sau poți invoca una direct: tastează `/` în caseta de prompt sau click pe butonul **+** și selectează **Slash commands** pentru a naviga prin ce e disponibil. Aceasta include [comenzi built-in](/docs/interactive-mode#built-in-commands), [skills-urile tale personalizate](/docs/skills#create-custom-skills), skills de proiect din codebase-ul tău și skills din orice [plugin-uri instalate](/docs/plugins). Selectează una și apare evidențiată în câmpul de input. Tastează sarcina după ea și trimite ca de obicei.
+
+### Instalează plugin-uri
+
+[Plugin-urile](/docs/plugins) sunt pachete reutilizabile care adaugă skills, agenți, hooks, servere MCP și configurații LSP la Claude Code. Poți instala plugin-uri din aplicația desktop fără a folosi terminalul.
+
+Pentru sesiuni locale și [SSH](#ssh-sessions), click pe butonul **+** de lângă caseta de prompt și selectează **Plugins** pentru a vedea plugin-urile instalate și comenzile lor. Pentru a adăuga un plugin, selectează **Add plugin** din submeniu pentru a deschide browser-ul de plugin-uri, care arată plugin-urile disponibile din [marketplace-urile](/docs/plugin-marketplaces) configurate, inclusiv marketplace-ul oficial Anthropic. Selectează **Manage plugins** pentru a activa, dezactiva sau dezinstala plugin-uri.
+
+Plugin-urile pot fi definite la nivel de cont utilizator, proiect specific sau doar local. Plugin-urile nu sunt disponibile pentru sesiuni remote. Pentru referința completă a plugin-urilor, inclusiv crearea propriilor plugin-uri, consultă [plugin-uri](/docs/plugins).
+
+### Configurează serverele de previzualizare
+
+Claude detectează automat configurarea serverului tău de dev și stochează configurarea în `.claude/launch.json` la rădăcina folderului selectat la pornirea sesiunii. Preview folosește acest folder ca director de lucru, deci dacă ai selectat un folder părinte, subfolderele cu propriile servere de dev nu vor fi detectate automat. Pentru a lucra cu serverul unui subfolder, fie pornește o sesiune în acel folder direct, fie adaugă o configurare manual.
+
+Pentru a personaliza cum pornește serverul tău, de exemplu pentru a folosi `yarn dev` în loc de `npm run dev` sau pentru a schimba portul, editează fișierul manual sau click pe **Edit configuration** din dropdown-ul Preview pentru a-l deschide în editorul de cod. Fișierul suportă JSON cu comentarii.
+
+```json 
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "my-app",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev"],
+      "port": 3000
+    }
+  ]
+}
+```
+
+Poți defini mai multe configurări pentru a rula servere diferite din același proiect, precum un frontend și un API. Consultă [exemplele](#examples) de mai jos.
+
+#### Auto-verificare modificări
+
+Când `autoVerify` este activat, Claude verifică automat modificările de cod după editarea fișierelor. Face capturi de ecran, verifică erori și confirmă că modificările funcționează înainte de a-și finaliza răspunsul.
+
+Auto-verify este activat implicit. Dezactivează-l per proiect adăugând `"autoVerify": false` în `.claude/launch.json`, sau comută-l din meniul dropdown **Preview**.
+
+```json 
+{
+  "version": "0.0.1",
+  "autoVerify": false,
+  "configurations": [...]
+}
+```
+
+Când este dezactivat, tool-urile de previzualizare sunt în continuare disponibile și poți cere lui Claude să verifice oricând. Auto-verify face asta automat după fiecare editare.
+
+#### Câmpuri de configurare
+
+Fiecare intrare din array-ul `configurations` acceptă următoarele câmpuri:
+
+| Câmp               | Tip      | Descriere                                                                                                                                                                                                                    |
+| ------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`              | string    | Un identificator unic pentru acest server                                                                                                                                                                                            |
+| `runtimeExecutable` | string    | Comanda de rulat, precum `npm`, `yarn` sau `node`                                                                                                                                                                           |
+| `runtimeArgs`       | string\[] | Argumente transmise la `runtimeExecutable`, precum `["run", "dev"]`                                                                                                                                                              |
+| `port`              | number    | Portul pe care ascultă serverul tău. Implicit 3000                                                                                                                                              |
+| `cwd`               | string    | Directorul de lucru relativ la rădăcina proiectului. Implicit rădăcina proiectului. Folosește `${workspaceFolder}` pentru a referenția explicit rădăcina proiectului                                                                               |
+| `env`               | object    | Variabile de mediu suplimentare ca perechi cheie-valoare, precum `{ "NODE_ENV": "development" }`. Nu pune secrete aici deoarece acest fișier e comis în repo. Secretele setate în profilul shell-ului tău sunt moștenite automat. |
+| `autoPort`          | boolean   | Cum să gestioneze conflictele de porturi. Consultă mai jos                                                                                                                                                                                        |
+| `program`           | string    | Un script de rulat cu `node`. Consultă [când să folosești `program` vs `runtimeExecutable`](#when-to-use-program-vs-runtimeexecutable)                                                                                                     |
+| `args`              | string\[] | Argumente transmise la `program`. Folosit doar când `program` este setat                                                                                                                                                                 |
+
+##### Când să folosești `program` vs `runtimeExecutable`
+
+Folosește `runtimeExecutable` cu `runtimeArgs` pentru a porni un server de dev printr-un package manager. De exemplu, `"runtimeExecutable": "npm"` cu `"runtimeArgs": ["run", "dev"]` rulează `npm run dev`.
+
+Folosește `program` când ai un script standalone pe care vrei să-l rulezi cu `node` direct. De exemplu, `"program": "server.js"` rulează `node server.js`. Transmite flag-uri adiționale cu `args`.
+
+#### Conflicte de porturi
+
+Câmpul `autoPort` controlează ce se întâmplă când portul preferat este deja în uz:
+
+* **`true`**: Claude găsește și folosește un port liber automat. Potrivit pentru cele mai multe servere de dev.
+* **`false`**: Claude eșuează cu o eroare. Folosește când serverul tău trebuie să folosească un port specific, precum pentru callback-uri OAuth sau allowlist-uri CORS.
+* **Nesetat (implicit)**: Claude întreabă dacă serverul are nevoie de acel port exact, apoi salvează răspunsul tău.
+
+Când Claude alege un port diferit, transmite portul asignat serverului tău prin variabila de mediu `PORT`.
+
+#### Exemple
+
+Aceste configurări arată setup-uri comune pentru diferite tipuri de proiecte:
+
+<Tabs>
+  <Tab title="Next.js">
+    Această configurare rulează o aplicație Next.js folosind Yarn pe portul 3000:
+
+    ```json 
+    {
+      "version": "0.0.1",
+      "configurations": [
+        {
+          "name": "web",
+          "runtimeExecutable": "yarn",
+          "runtimeArgs": ["dev"],
+          "port": 3000
+        }
+      ]
+    }
+    ```
+  </Tab>
+
+  <Tab title="Mai multe servere">
+    Pentru un monorepo cu un frontend și un server API, definește mai multe configurări. Frontend-ul folosește `autoPort: true` deci alege un port liber dacă 3000 e ocupat, în timp ce serverul API necesită exact portul 8080:
+
+    ```json 
+    {
+      "version": "0.0.1",
+      "configurations": [
+        {
+          "name": "frontend",
+          "runtimeExecutable": "npm",
+          "runtimeArgs": ["run", "dev"],
+          "cwd": "apps/web",
+          "port": 3000,
+          "autoPort": true
+        },
+        {
+          "name": "api",
+          "runtimeExecutable": "npm",
+          "runtimeArgs": ["run", "start"],
+          "cwd": "server",
+          "port": 8080,
+          "env": { "NODE_ENV": "development" },
+          "autoPort": false
+        }
+      ]
+    }
+    ```
+  </Tab>
+
+  <Tab title="Script Node.js">
+    Pentru a rula un script Node.js direct în loc de a folosi o comandă de package manager, folosește câmpul `program`:
+
+    ```json 
+    {
+      "version": "0.0.1",
+      "configurations": [
+        {
+          "name": "server",
+          "program": "server.js",
+          "args": ["--verbose"],
+          "port": 4000
+        }
+      ]
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Configurarea mediului
+
+Când pornești o sesiune, alegi între trei medii:
+
+* **Local**: rulează pe mașina ta cu acces direct la fișierele tale
+* **Remote**: rulează pe infrastructura cloud Anthropic. Sesiunile continuă chiar dacă închizi aplicația.
+* **SSH**: rulează pe o mașină remotă la care te conectezi prin SSH, precum serverele tale, VM-uri cloud sau containere de dev
+
+### Sesiuni locale
+
+Sesiunile locale moștenesc variabilele de mediu din shell-ul tău. Dacă ai nevoie de variabile suplimentare, setează-le în profilul shell-ului tău, precum `~/.zshrc` sau `~/.bashrc`, și restartează aplicația desktop. Consultă [variabile de mediu](/docs/settings#environment-variables) pentru lista completă de variabile suportate.
+
+[Extended thinking](/docs/common-workflows#use-extended-thinking-thinking-mode) este activat implicit, ceea ce îmbunătățește performanța la sarcini de raționament complex, dar consumă token-uri suplimentare. Pentru a dezactiva complet thinking-ul, setează `MAX_THINKING_TOKENS=0` în profilul shell-ului tău. Pe Opus, `MAX_THINKING_TOKENS` este ignorat cu excepția valorii `0` deoarece raționamentul adaptiv controlează adâncimea thinking-ului.
+
+### Sesiuni remote
+
+Sesiunile remote continuă în background chiar dacă închizi aplicația. Consumul se numără la [limitele planului tău de abonament](/docs/costs) fără taxe separate de calcul.
+
+Poți crea medii cloud personalizate cu diferite niveluri de acces la rețea și variabile de mediu. Selectează dropdown-ul de mediu când pornești o sesiune remotă și alege **Add environment**. Consultă [medii cloud](/docs/claude-code-on-the-web#cloud-environment) pentru detalii despre configurarea accesului la rețea și variabilele de mediu.
+
+### Sesiuni SSH
+
+Sesiunile SSH îți permit să rulezi Claude Code pe o mașină remotă folosind aplicația desktop ca interfață. Util pentru a lucra cu codebase-uri care se află pe VM-uri cloud, containere de dev sau servere cu hardware sau dependențe specifice.
+
+Pentru a adăuga o conexiune SSH, click pe dropdown-ul de mediu înainte de a porni o sesiune și selectează **+ Add SSH connection**. Dialogul cere:
+
+* **Name**: o etichetă prietenoasă pentru această conexiune
+* **SSH Host**: `user@hostname` sau un host definit în `~/.ssh/config`
+* **SSH Port**: implicit 22 dacă e lăsat gol, sau folosește portul din configurarea SSH
+* **Identity File**: calea către cheia ta privată, precum `~/.ssh/id_rsa`. Lasă gol pentru a folosi cheia implicită sau configurarea SSH.
+
+Odată adăugată, conexiunea apare în dropdown-ul de mediu. Selecteaz-o pentru a porni o sesiune pe acea mașină. Claude rulează pe mașina remotă cu acces la fișierele și tool-urile ei.
+
+Claude Code trebuie instalat pe mașina remotă. Odată conectate, sesiunile SSH suportă moduri de permisiune, conectori, plugin-uri și servere MCP.
+
+## Configurare enterprise
+
+Organizațiile cu planuri Teams sau Enterprise pot administra comportamentul aplicației desktop prin controale în consola de admin, fișiere de setări managed și politici de administrare a dispozitivelor.
+
+### Controale consola de admin
+
+Aceste setări sunt configurate prin [consola de setări admin](https://claude.ai/admin-settings/claude-code):
+
+* **Activează sau dezactivează tab-ul Code**: controlează dacă utilizatorii din organizația ta pot accesa Claude Code în aplicația desktop
+* **Dezactivează modul Bypass permissions**: previne utilizatorii din organizația ta de la activarea modului bypass permissions
+* **Dezactivează Claude Code pe web**: activează sau dezactivează sesiunile remote pentru organizația ta
+
+### Setări managed
+
+Setările managed suprascriu setările de proiect și utilizator și se aplică când Desktop lansează sesiuni CLI. Poți seta aceste chei în fișierul de [setări managed](/docs/settings#settings-precedence) al organizației tale sau le poți distribui remote prin consola de admin.
+
+| Cheie                            | Descriere                                                                                                                     |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `disableBypassPermissionsMode` | setează la `"disable"` pentru a preveni utilizatorii de la activarea modului Bypass permissions. Consultă [permisiuni](/docs/permissions#managed-settings). |
+
+Pentru lista completă de setări managed-only inclusiv `allowManagedPermissionRulesOnly` și `allowManagedHooksOnly`, consultă [setări managed-only](/docs/permissions#managed-only-settings).
+
+Setările managed remote încărcate prin consola de admin se aplică momentan doar sesiunilor CLI și IDE. Pentru restricții specifice Desktop, folosește controalele consolei de admin de mai sus.
+
+### Politici de administrare a dispozitivelor
+
+Echipele IT pot administra aplicația desktop prin MDM pe macOS sau group policy pe Windows. Politicile disponibile includ activarea sau dezactivarea feature-ului Claude Code, controlul auto-update-urilor și setarea unui URL de deployment personalizat.
+
+* **macOS**: configurează prin domeniul de preferințe `com.anthropic.Claude` folosind tool-uri precum Jamf sau Kandji
+* **Windows**: configurează prin registry la `SOFTWARE\Policies\Claude`
+
+### Autentificare și SSO
+
+Organizațiile enterprise pot necesita SSO pentru toți utilizatorii. Consultă [autentificare](/docs/authentication) pentru detalii la nivel de plan și [Configurarea SSO](https://support.claude.com/en/articles/13132885-setting-up-single-sign-on-sso) pentru configurare SAML și OIDC.
+
+### Gestionarea datelor
+
+Claude Code procesează codul tău local în sesiunile locale sau pe infrastructura cloud Anthropic în sesiunile remote. Conversațiile și contextul de cod sunt trimise la API-ul Anthropic pentru procesare. Consultă [gestionarea datelor](/docs/data-usage) pentru detalii despre retenția datelor, confidențialitate și conformitate.
+
+### Deployment
+
+Desktop poate fi distribuit prin tool-uri de deployment enterprise:
+
+* **macOS**: distribuie prin MDM precum Jamf sau Kandji folosind installerul `.dmg`
+* **Windows**: distribuie prin pachet MSIX sau installer `.exe`. Consultă [Deploy Claude Desktop pentru Windows](https://support.claude.com/en/articles/12622703-deploy-claude-desktop-for-windows) pentru opțiuni de deployment enterprise inclusiv instalare silențioasă
+
+Pentru configurarea rețelei precum setări proxy, allowlisting firewall și gateway-uri LLM, consultă [configurare rețea](/docs/network-config).
+
+Pentru referința completă de configurare enterprise, consultă [ghidul de configurare enterprise](https://support.claude.com/en/articles/12622667-enterprise-configuration).
+
+## Vii de la CLI?
+
+Dacă folosești deja CLI-ul Claude Code, Desktop rulează același motor de bază cu o interfață grafică. Poți rula ambele simultan pe aceeași mașină, chiar și pe același proiect. Fiecare menține un istoric de sesiuni separat, dar partajează configurarea și memoria de proiect prin fișierele CLAUDE.md.
+
+Pentru a muta o sesiune CLI în Desktop, rulează `/desktop` în terminal. Claude salvează sesiunea ta și o deschide în aplicația desktop, apoi iese din CLI. Această comandă este disponibilă doar pe macOS și Windows.
+
+<Tip>
+  Când să folosești Desktop vs CLI: folosește Desktop când vrei revizuire vizuală de diff-uri, atașamente de fișiere sau administrare de sesiuni într-un sidebar. Folosește CLI-ul când ai nevoie de scripting, automatizare, provideri terți sau preferi un workflow de terminal.
+</Tip>
+
+### Echivalențe flag-uri CLI
+
+Acest tabel arată echivalentul din aplicația desktop pentru flag-urile comune CLI. Flag-urile nelistate nu au echivalent desktop deoarece sunt concepute pentru scripting sau automatizare.
+
+| CLI                                   | Echivalent Desktop                                                                                                                       |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `--model sonnet`                      | dropdown-ul de model de lângă butonul de trimitere, înainte de a porni o sesiune                                                                        |
+| `--resume`, `--continue`              | click pe o sesiune din sidebar                                                                                                           |
+| `--permission-mode`                   | selectorul de mod de lângă butonul de trimitere                                                                                                    |
+| `--dangerously-skip-permissions`      | Modul Bypass permissions. Activează în Settings → Claude Code → „Allow bypass permissions mode". Adminii enterprise pot dezactiva această setare. |
+| `--add-dir`                           | adaugă mai multe repo-uri cu butonul **+** în sesiunile remote                                                                              |
+| `--allowedTools`, `--disallowedTools` | nu este disponibil în Desktop                                                                                                                 |
+| `--verbose`                           | nu este disponibil. Verifică log-urile de sistem: Console.app pe macOS, Event Viewer → Windows Logs → Application pe Windows                             |
+| `--print`, `--output-format`          | nu este disponibil. Desktop este doar interactiv.                                                                                              |
+| Variabila de mediu `ANTHROPIC_MODEL`             | dropdown-ul de model de lângă butonul de trimitere                                                                                                   |
+| Variabila de mediu `MAX_THINKING_TOKENS`         | setează în profilul shell-ului; se aplică sesiunilor locale. Consultă [configurarea mediului](#environment-configuration).                            |
+
+### Configurare partajată
+
+Desktop și CLI citesc aceleași fișiere de configurare, deci setup-ul tău se transferă:
+
+* Fișierele **[CLAUDE.md](/docs/memory)** și **CLAUDE.local.md** din proiectul tău sunt folosite de ambele
+* **[Serverele MCP](/docs/mcp)** configurate în `~/.claude.json` sau `.mcp.json` funcționează în ambele
+* **[Hooks](/docs/hooks)** și **[skills](/docs/skills)** definite în setări se aplică la ambele
+* **[Setările](/docs/settings)** din `~/.claude.json` și `~/.claude/settings.json` sunt partajate. Regulile de permisiune, tool-urile permise și alte setări din `settings.json` se aplică sesiunilor Desktop.
+* **Modele**: Sonnet, Opus și Haiku sunt disponibile în ambele. În Desktop, selectează modelul din dropdown-ul de lângă butonul de trimitere înainte de a porni o sesiune. Nu poți schimba modelul în timpul unei sesiuni active.
+
+<Note>
+  **Servere MCP: aplicația de chat desktop vs Claude Code**: Serverele MCP configurate pentru aplicația de chat Claude Desktop în `claude_desktop_config.json` sunt separate de Claude Code și nu vor apărea în tab-ul Code. Pentru a folosi servere MCP în Claude Code, configurează-le în `~/.claude.json` sau în fișierul `.mcp.json` al proiectului tău. Consultă [configurare MCP](/docs/mcp#installing-mcp-servers) pentru detalii.
+</Note>
+
+### Comparație feature-uri
+
+Acest tabel compară capabilitățile de bază între CLI și Desktop. Pentru lista completă de flag-uri CLI, consultă [referința CLI](/docs/cli-reference).
+
+| Feature                                               | CLI                                                       | Desktop                                                                                     |
+| ----------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Moduri de permisiune                                      | toate modurile inclusiv `dontAsk`                             | Ask permissions, Auto accept edits, Plan mode și Bypass permissions prin Settings          |
+| `--dangerously-skip-permissions`                      | flag CLI                                                  | Modul Bypass permissions. Activează în Settings → Claude Code → „Allow bypass permissions mode" |
+| [Provideri terți](/docs/third-party-integrations) | Bedrock, Vertex, Foundry                                  | nu este disponibil. Desktop se conectează direct la API-ul Anthropic.                                |
+| [Servere MCP](/docs/mcp)                                | configurează în fișierele de setări                               | Interfața Connectors pentru sesiuni locale și SSH, sau fișiere de setări                                 |
+| [Plugin-uri](/docs/plugins)                                | comanda `/plugin`                                         | interfața de administrare plugin-uri                                                           |
+| @mention fișiere                                        | bazat pe text                                                | cu autocompletare                                                                           |
+| Atașamente de fișiere                                      | nu este disponibil                                             | imagini, PDF-uri                                                                                |
+| Izolarea sesiunilor                                     | flag-ul [`--worktree`](/docs/cli-reference)                    | worktrees automate                                                                         |
+| Sesiuni multiple                                     | terminale separate                                        | tab-uri în sidebar                                                                                |
+| Scripting și automatizare                              | [`--print`](/docs/cli-reference), [Agent SDK](/docs/headless) | nu este disponibil                                                                               |
+
+### Ce nu e disponibil în Desktop
+
+* **Provideri terți**: Desktop se conectează direct la API-ul Anthropic. Folosește [CLI-ul](/docs/quickstart) cu Bedrock, Vertex sau Foundry.
+* **Linux**: aplicația desktop este disponibilă doar pe macOS și Windows.
+* **Sugestii inline de cod**: Desktop nu oferă sugestii de tip autocompletare. Funcționează prin prompt-uri conversaționale și modificări explicite de cod.
+* **Agent teams**: orchestrarea multi-agent este disponibilă prin [CLI](/docs/agent-teams) și [Agent SDK](/docs/headless), nu în Desktop.
+
+## Troubleshooting
+
+### Verifică versiunea ta
+
+Pentru a vedea ce versiune de aplicație desktop rulezi:
+
+* **macOS**: click pe **Claude** în bara de meniu, apoi **About Claude**
+* **Windows**: click pe **Help**, apoi **About**
+
+Click pe numărul versiunii pentru a-l copia în clipboard.
+
+### Erori 403 sau de autentificare în tab-ul Code
+
+Dacă vezi `Error 403: Forbidden` sau alte erori de autentificare când folosești tab-ul Code:
+
+1. Deconectează-te și reconectează-te din meniul aplicației. Aceasta este rezolvarea cea mai comună.
+2. Verifică dacă ai un abonament activ plătit: Pro, Max, Teams sau Enterprise.
+3. Dacă CLI-ul funcționează dar Desktop-ul nu, închide complet aplicația desktop — nu doar fereastra — apoi redeschide și autentifică-te din nou.
+4. Verifică conexiunea la internet și setările proxy.
+
+### Ecran gol sau blocat la lansare
+
+Dacă aplicația se deschide dar arată un ecran gol sau care nu răspunde:
+
+1. Restartează aplicația.
+2. Verifică dacă sunt actualizări în așteptare. Aplicația se actualizează automat la lansare.
+3. Pe Windows, verifică Event Viewer pentru log-uri de crash la **Windows Logs → Application**.
+
+### „Failed to load session"
+
+Dacă vezi `Failed to load session`, folderul selectat poate să nu mai existe, un repository Git poate necesita Git LFS care nu e instalat, sau permisiunile de fișiere pot preveni accesul. Încearcă să selectezi un folder diferit sau restartează aplicația.
+
+### Sesiunea nu găsește tool-urile instalate
+
+Dacă Claude nu poate găsi tool-uri precum `npm`, `node` sau alte comenzi CLI, verifică dacă tool-urile funcționează în terminalul tău obișnuit, verifică dacă profilul shell-ului tău setează corect PATH-ul și restartează aplicația desktop pentru a reîncărca variabilele de mediu.
+
+### Erori Git și Git LFS
+
+Pe Windows, Git este necesar pentru ca tab-ul Code să pornească sesiuni locale. Dacă vezi „Git is required", instalează [Git pentru Windows](https://git-scm.com/downloads/win) și restartează aplicația.
+
+Dacă vezi „Git LFS is required by this repository but is not installed", instalează Git LFS de pe [git-lfs.com](https://git-lfs.com/), rulează `git lfs install` și restartează aplicația.
+
+### Serverele MCP nu funcționează pe Windows
+
+Dacă comutatoarele serverelor MCP nu răspund sau serverele eșuează la conectare pe Windows, verifică dacă serverul este configurat corect în setări, restartează aplicația, verifică dacă procesul serverului rulează în Task Manager și revizuiește log-urile serverului pentru erori de conexiune.
+
+### Aplicația nu se închide
+
+* **macOS**: apasă Cmd+Q. Dacă aplicația nu răspunde, folosește Force Quit cu Cmd+Option+Esc, selectează Claude și click pe Force Quit.
+* **Windows**: folosește Task Manager cu Ctrl+Shift+Esc pentru a termina procesul Claude.
+
+### Probleme specifice Windows
+
+* **PATH neactualizat după instalare**: deschide o fereastră nouă de terminal. Actualizările PATH se aplică doar sesiunilor noi de terminal.
+* **Eroare de instalare concurentă**: dacă vezi o eroare despre altă instalare în curs dar nu există una, încearcă să rulezi installerul ca Administrator.
+* **ARM64**: dispozitivele Windows ARM64 sunt complet suportate.
+
+### Tab-ul Cowork indisponibil pe Mac-uri Intel
+
+Tab-ul Cowork necesită Apple Silicon (M1 sau mai nou) pe macOS. Pe Windows, Cowork este disponibil pe tot hardware-ul suportat. Tab-urile Chat și Code funcționează normal pe Mac-urile Intel.
+
+### „Branch doesn't exist yet" la deschiderea în CLI
+
+Sesiunile remote pot crea branch-uri care nu există pe mașina ta locală. Click pe numele branch-ului din toolbar-ul sesiunii pentru a-l copia, apoi preia-l local:
+
+```bash 
+git fetch origin <branch-name>
+git checkout <branch-name>
+```
+
+### Tot blocat?
+
+* Caută sau raportează un bug pe [GitHub Issues](https://github.com/anthropics/claude-code/issues)
+* Vizitează [centrul de suport Claude](https://support.claude.com/)
+
+Când raportezi un bug, include versiunea aplicației desktop, sistemul tău de operare, mesajul exact de eroare și log-urile relevante. Pe macOS, verifică Console.app. Pe Windows, verifică Event Viewer → Windows Logs → Application.

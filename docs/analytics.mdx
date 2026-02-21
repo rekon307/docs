@@ -1,0 +1,221 @@
+---
+title: "Urmărirea utilizării echipei cu analytics"
+description: "Vizualizează metricile de utilizare Claude Code, urmărește adopția și măsoară viteza de engineering în dashboard-ul de analytics."
+---
+
+Claude Code oferă dashboard-uri de analytics pentru a ajuta organizațiile să înțeleagă pattern-urile de utilizare ale developerilor, să urmărească metricile de contribuție și să măsoare cum afectează Claude Code viteza de engineering. Accesează dashboard-ul pentru planul tău:
+
+| Plan                          | URL dashboard                                                                      | Include                                                                              | Citește mai mult                                      |
+| ----------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------- |
+| Claude for Teams / Enterprise | [claude.ai/analytics/claude-code](https://claude.ai/analytics/claude-code)         | Metrici de utilizare, metrici de contribuție cu integrare GitHub, leaderboard, export date | [Detalii](#access-analytics-for-teams-and-enterprise) |
+| API (Claude Console)          | [platform.claude.com/claude-code](https://platform.claude.com/claude-code)         | Metrici de utilizare, urmărirea cheltuielilor, informații despre echipă               | [Detalii](#access-analytics-for-api-customers)        |
+
+## Accesarea analytics pentru Teams și Enterprise
+
+Navighează la [claude.ai/analytics/claude-code](https://claude.ai/analytics/claude-code). Administratorii și Proprietarii pot vizualiza dashboard-ul.
+
+Dashboard-ul pentru Teams și Enterprise include:
+
+* **Metrici de utilizare**: linii de cod acceptate, rata de acceptare a sugestiilor, utilizatori activi zilnic și sesiuni
+* **Metrici de contribuție**: PR-uri și linii de cod livrate cu asistența Claude Code, cu [integrare GitHub](#enable-contribution-metrics)
+* **Leaderboard**: top contribuitori clasați după utilizarea Claude Code
+* **Export de date**: descarcă datele de contribuție ca CSV pentru raportare personalizată
+
+### Activarea metricilor de contribuție
+
+<Note>
+  Metricile de contribuție sunt în public beta și disponibile pe planurile Claude for Teams și Claude for Enterprise. Aceste metrici acoperă doar utilizatorii din cadrul organizației tale claude.ai. Utilizarea prin Claude Console API sau integrări terțe nu este inclusă.
+</Note>
+
+Datele de utilizare și adopție sunt disponibile pentru toate conturile Claude for Teams și Claude for Enterprise. Metricile de contribuție necesită configurare suplimentară pentru conectarea organizației tale GitHub.
+
+Ai nevoie de rolul Owner pentru a configura setările de analytics. Un administrator GitHub trebuie să instaleze aplicația GitHub.
+
+<Warning>
+  Metricile de contribuție nu sunt disponibile pentru organizațiile cu [Zero Data Retention](/docs/data-usage#data-retention) activat. Dashboard-ul de analytics va afișa doar metricile de utilizare.
+</Warning>
+
+<Steps>
+  <Step title="Instalează aplicația GitHub">
+    Un administrator GitHub instalează aplicația Claude GitHub pe contul GitHub al organizației tale la [github.com/apps/claude](https://github.com/apps/claude).
+  </Step>
+
+  <Step title="Activează analytics-ul Claude Code">
+    Un Owner Claude navighează la [claude.ai/admin-settings/claude-code](https://claude.ai/admin-settings/claude-code) și activează funcția de analytics Claude Code.
+  </Step>
+
+  <Step title="Activează analytics-ul GitHub">
+    Pe aceeași pagină, activează toggle-ul "GitHub analytics".
+  </Step>
+
+  <Step title="Autentifică-te cu GitHub">
+    Completează fluxul de autentificare GitHub și selectează ce organizații GitHub să includă în analiză.
+  </Step>
+</Steps>
+
+Datele apar de obicei în termen de 24 de ore după activare, cu actualizări zilnice. Dacă nu apar date, s-ar putea să vezi unul din aceste mesaje:
+
+* **"GitHub app required"**: instalează aplicația GitHub pentru a vedea metricile de contribuție
+* **"Data processing in progress"**: verifică din nou peste câteva zile și confirmă că aplicația GitHub este instalată dacă datele nu apar
+
+Metricile de contribuție suportă GitHub Cloud și GitHub Enterprise Server.
+
+### Revizuirea metricilor sumare
+
+<Note>
+  Aceste metrici sunt intenționat conservative și reprezintă o estimare minimă a impactului real al Claude Code. Sunt numărate doar liniile și PR-urile în care există încredere ridicată în implicarea Claude Code.
+</Note>
+
+Dashboard-ul afișează aceste metrici sumare în partea de sus:
+
+* **PRs with CC**: numărul total de pull request-uri merge-uite care conțin cel puțin o linie de cod scrisă cu Claude Code
+* **Lines of code with CC**: totalul liniilor de cod din toate PR-urile merge-uite care au fost scrise cu asistența Claude Code. Sunt numărate doar "liniile efective": linii cu mai mult de 3 caractere după normalizare, excluzând liniile goale și liniile cu doar paranteze sau punctuație trivială.
+* **PRs with Claude Code (%)**: procentul tuturor PR-urilor merge-uite care conțin cod asistat de Claude Code
+* **Suggestion accept rate**: procentul în care utilizatorii acceptă sugestiile de editare ale Claude Code, inclusiv utilizarea tool-urilor Edit, Write și NotebookEdit
+* **Lines of code accepted**: totalul liniilor de cod scrise de Claude Code pe care utilizatorii le-au acceptat în sesiunile lor. Aceasta exclude sugestiile respinse și nu urmărește ștergerile ulterioare.
+
+### Explorarea graficelor
+
+Dashboard-ul include mai multe grafice pentru a vizualiza tendințele în timp.
+
+#### Urmărirea adopției
+
+Graficul de adopție arată tendințele zilnice de utilizare:
+
+* **users**: utilizatori activi zilnic
+* **sessions**: numărul de sesiuni active Claude Code pe zi
+
+#### Măsurarea PR-urilor per utilizator
+
+Acest grafic afișează activitatea individuală a developerilor în timp:
+
+* **PRs per user**: numărul total de PR-uri merge-uite pe zi împărțit la utilizatorii activi zilnic
+* **users**: utilizatori activi zilnic
+
+Folosește-l pentru a înțelege cum se schimbă productivitatea individuală pe măsură ce adopția Claude Code crește.
+
+#### Vizualizarea defalcării pull request-urilor
+
+Graficul Pull requests arată o defalcare zilnică a PR-urilor merge-uite:
+
+* **PRs with CC**: pull request-uri conținând cod asistat de Claude Code
+* **PRs without CC**: pull request-uri fără cod asistat de Claude Code
+
+Comută la vizualizarea **Lines of code** pentru a vedea aceeași defalcare pe linii de cod în loc de număr de PR-uri.
+
+#### Găsirea celor mai activi contribuitori
+
+Leaderboard-ul arată top 10 utilizatori clasați după volumul de contribuții. Comută între:
+
+* **Pull requests**: arată PR-urile cu Claude Code vs toate PR-urile pentru fiecare utilizator
+* **Lines of code**: arată liniile cu Claude Code vs toate liniile pentru fiecare utilizator
+
+Apasă **Export all users** pentru a descărca datele complete de contribuție pentru toți utilizatorii ca fișier CSV. Exportul include toți utilizatorii, nu doar top 10 afișat.
+
+### Atribuirea PR-urilor
+
+Când metricile de contribuție sunt activate, Claude Code analizează pull request-urile merge-uite pentru a determina ce cod a fost scris cu asistența Claude Code. Aceasta se face prin potrivirea activității sesiunilor Claude Code cu codul din fiecare PR.
+
+#### Criterii de etichetare
+
+PR-urile sunt etichetate ca "with Claude Code" dacă conțin cel puțin o linie de cod scrisă în timpul unei sesiuni Claude Code. Sistemul folosește potrivire conservatoare: doar codul în care există încredere ridicată în implicarea Claude Code este numărat ca asistat.
+
+#### Procesul de atribuire
+
+Când un pull request este merge-uit:
+
+1. Liniile adăugate sunt extrase din diff-ul PR-ului
+2. Sesiunile Claude Code care au editat fișiere potrivite într-un interval de timp sunt identificate
+3. Liniile PR-ului sunt potrivite cu output-ul Claude Code folosind strategii multiple
+4. Metricile sunt calculate pentru liniile asistate de AI și totalul liniilor
+
+Înainte de comparare, liniile sunt normalizate: spațiile sunt eliminate, spațiile multiple sunt reduse la unul singur, ghilimelele sunt standardizate și textul este convertit la minuscule.
+
+Pull request-urile merge-uite care conțin linii asistate de Claude Code sunt etichetate ca `claude-code-assisted` în GitHub.
+
+#### Intervalul de timp
+
+Sesiunile din cele 21 de zile dinaintea și cele 2 zile de după data merge-ului PR-ului sunt considerate pentru potrivirea atribuirii.
+
+#### Fișiere excluse
+
+Anumite fișiere sunt excluse automat din analiză deoarece sunt generate automat:
+
+* Fișiere lock: package-lock.json, yarn.lock, Cargo.lock și similare
+* Cod generat: output-uri Protobuf, artefacte de build, fișiere minificate
+* Directoare de build: dist/, build/, node\_modules/, target/
+* Fixture-uri de test: snapshots, cassettes, date mock
+* Linii de peste 1.000 de caractere, care sunt probabil minificate sau generate
+
+#### Note despre atribuire
+
+Ține cont de aceste detalii suplimentare când interpretezi datele de atribuire:
+
+* Codul rescris substanțial de developeri, cu mai mult de 20% diferență, nu este atribuit Claude Code
+* Sesiunile din afara ferestrei de 21 de zile nu sunt luate în considerare
+* Algoritmul nu ia în considerare branch-ul sursă sau destinație al PR-ului când efectuează atribuirea
+
+### Cum să profiți la maximum de analytics
+
+Folosește metricile de contribuție pentru a demonstra ROI, a identifica pattern-uri de adopție și a găsi membrii echipei care pot ajuta pe alții să înceapă.
+
+#### Monitorizarea adopției
+
+Urmărește graficul de adopție și numerele de utilizatori pentru a identifica:
+
+* Utilizatori activi care pot partaja bune practici
+* Tendințe generale de adopție în organizație
+* Scăderi în utilizare care pot indica fricțiune sau probleme
+
+#### Măsurarea ROI
+
+Metricile de contribuție ajută la răspunsul la "Merită să investești în acest tool?" cu date din propriul tău codebase:
+
+* Urmărește schimbările în PR-uri per utilizator în timp pe măsură ce adopția crește
+* Compară PR-urile și liniile de cod livrate cu vs. fără Claude Code
+* Folosește alături de [metrici DORA](https://dora.dev/), velocitatea sprint-ului sau alți KPI-uri de engineering pentru a înțelege schimbările generate de adoptarea Claude Code
+
+#### Identificarea power user-ilor
+
+Leaderboard-ul te ajută să găsești membrii echipei cu adopție ridicată a Claude Code care pot:
+
+* Partaja tehnici de prompting și fluxuri de lucru cu echipa
+* Oferi feedback despre ce funcționează bine
+* Ajuta la onboarding-ul utilizatorilor noi
+
+#### Accesarea datelor programatic
+
+Pentru a interoga aceste date prin GitHub, caută PR-urile etichetate cu `claude-code-assisted`.
+
+## Accesarea analytics pentru clienți API
+
+Clienții API care folosesc Claude Console pot accesa analytics la [platform.claude.com/claude-code](https://platform.claude.com/claude-code). Ai nevoie de permisiunea UsageView pentru a accesa dashboard-ul, care este acordată rolurilor Developer, Billing, Admin, Owner și Primary Owner.
+
+<Note>
+  Metricile de contribuție cu integrare GitHub nu sunt disponibile momentan pentru clienții API. Dashboard-ul Console afișează doar metrici de utilizare și cheltuieli.
+</Note>
+
+Dashboard-ul Console afișează:
+
+* **Lines of code accepted**: totalul liniilor de cod scrise de Claude Code pe care utilizatorii le-au acceptat în sesiunile lor. Aceasta exclude sugestiile respinse și nu urmărește ștergerile ulterioare.
+* **Suggestion accept rate**: procentul în care utilizatorii acceptă utilizarea tool-urilor de editare a codului, inclusiv tool-urile Edit, Write și NotebookEdit.
+* **Activity**: utilizatori activi zilnic și sesiuni afișate pe un grafic.
+* **Spend**: costuri zilnice API în dolari alături de numărul de utilizatori.
+
+### Vizualizarea informațiilor despre echipă
+
+Tabelul de informații despre echipă arată metrici per utilizator:
+
+* **Members**: toți utilizatorii care s-au autentificat în Claude Code. Utilizatorii cu cheie API se afișează după identificatorul cheii, utilizatorii OAuth se afișează după adresa de email.
+* **Spend this month**: costurile API totale per utilizator pentru luna curentă.
+* **Lines this month**: totalul liniilor de cod acceptate per utilizator pentru luna curentă.
+
+<Note>
+  Cifrele de cheltuieli din dashboard-ul Console sunt estimări pentru scopuri de analytics. Pentru costurile reale, consultă pagina de facturare.
+</Note>
+
+## Resurse asociate
+
+* [Monitorizare cu OpenTelemetry](/docs/monitoring-usage): exportă metrici și evenimente în timp real către stack-ul tău de observabilitate
+* [Gestionarea eficientă a costurilor](/docs/costs): setează limite de cheltuieli și optimizează consumul de token-uri
+* [Permisiuni](/docs/permissions): configurează roluri și permisiuni

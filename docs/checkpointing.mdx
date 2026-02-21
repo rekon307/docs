@@ -1,0 +1,86 @@
+---
+title: "Checkpoint-uri"
+description: "Urmărește, derulează înapoi și rezumă editările și conversația lui Claude pentru a gestiona starea sesiunii."
+---
+
+Claude Code urmărește automat editările de fișiere ale lui Claude pe măsură ce lucrezi, permițându-ți să anulezi rapid modificările și să te întorci la stări anterioare dacă ceva nu merge bine.
+
+## Cum funcționează checkpoint-urile
+
+Pe măsură ce lucrezi cu Claude, checkpoint-urile capturează automat starea codului tău înainte de fiecare editare. Această protecție îți permite să abordezi task-uri ambițioase, de amploare, știind că te poți întoarce oricând la o stare anterioară a codului.
+
+### Urmărire automată
+
+Claude Code urmărește toate modificările făcute de tool-urile sale de editare a fișierelor:
+
+* Fiecare prompt al utilizatorului creează un checkpoint nou
+* Checkpoint-urile persistă între sesiuni, deci le poți accesa în conversațiile reluate
+* Sunt curățate automat împreună cu sesiunile după 30 de zile (configurabil)
+
+### Derulare înapoi și rezumare
+
+Apasă `Esc` de două ori (`Esc` + `Esc`) sau folosește comanda `/rewind` pentru a deschide meniul de derulare înapoi. O listă derulabilă arată fiecare prompt al tău din sesiune. Selectează punctul la care vrei să acționezi, apoi alege o acțiune:
+
+* **Restore code and conversation**: revert-uiește atât codul cât și conversația la acel punct
+* **Restore conversation**: derulează înapoi la acel mesaj păstrând codul curent
+* **Restore code**: revert-uiește modificările fișierelor păstrând conversația
+* **Summarize from here**: comprimă conversația de la acest punct înainte într-un rezumat, eliberând spațiu în fereastra de context
+* **Never mind**: întoarce-te la lista de mesaje fără a face modificări
+
+După restaurarea conversației sau rezumare, prompt-ul original din mesajul selectat este restaurat în câmpul de input pentru a-l retrimite sau edita.
+
+#### Restaurare vs. rezumare
+
+Cele trei opțiuni de restaurare revert-uiesc starea: anulează modificările de cod, istoricul conversației sau ambele. "Summarize from here" funcționează diferit:
+
+* Mesajele dinaintea mesajului selectat rămân intacte
+* Mesajul selectat și toate mesajele ulterioare sunt înlocuite cu un rezumat compact generat de AI
+* Niciun fișier de pe disc nu este modificat
+* Mesajele originale sunt păstrate în transcriptul sesiunii, deci Claude le poate referenția dacă este necesar
+
+Este similar cu `/compact`, dar punctual: în loc să rezumi întreaga conversație, păstrezi contextul timpuriu în detaliu complet și comprimi doar părțile care ocupă spațiu. Poți tasta instrucțiuni opționale pentru a ghida pe ce se concentrează rezumatul.
+
+<Note>
+  Rezumarea te păstrează în aceeași sesiune și comprimă contextul. Dacă vrei să faci un fork și să încerci o abordare diferită păstrând sesiunea originală intactă, folosește [fork](/docs/how-claude-code-works#resume-or-fork-sessions) în schimb (`claude --continue --fork-session`).
+</Note>
+
+## Cazuri comune de utilizare
+
+Checkpoint-urile sunt deosebit de utile când:
+
+* **Explorezi alternative**: încerci diferite abordări de implementare fără a-ți pierde punctul de plecare
+* **Recuperezi din greșeli**: anulezi rapid modificări care au introdus buguri sau au afectat funcționalitatea
+* **Iterezi pe feature-uri**: experimentezi cu variații știind că poți reveni la stări funcționale
+* **Eliberezi spațiu de context**: rezumi o sesiune verbosă de debugging de la jumătate înainte, păstrând instrucțiunile inițiale intacte
+
+## Limitări
+
+### Modificările prin comenzi bash nu sunt urmărite
+
+Checkpoint-urile nu urmăresc fișierele modificate prin comenzi bash. De exemplu, dacă Claude Code rulează:
+
+```bash 
+rm file.txt
+mv old.txt new.txt
+cp source.txt dest.txt
+```
+
+Aceste modificări de fișiere nu pot fi anulate prin derulare înapoi. Doar editările directe de fișiere făcute prin tool-urile de editare ale lui Claude sunt urmărite.
+
+### Modificările externe nu sunt urmărite
+
+Checkpoint-urile urmăresc doar fișierele care au fost editate în cadrul sesiunii curente. Modificările manuale pe care le faci fișierelor în afara Claude Code și editările din alte sesiuni concurente nu sunt de obicei capturate, cu excepția cazului în care modifică întâmplător aceleași fișiere ca sesiunea curentă.
+
+### Nu înlocuiește controlul versiunilor
+
+Checkpoint-urile sunt concepute pentru recuperare rapidă la nivel de sesiune. Pentru istoric permanent al versiunilor și colaborare:
+
+* Continuă să folosești controlul versiunilor (ex. Git) pentru commit-uri, branch-uri și istoric pe termen lung
+* Checkpoint-urile complementează dar nu înlocuiesc controlul corect al versiunilor
+* Gândește-te la checkpoint-uri ca "undo local" și la Git ca "istoric permanent"
+
+## Vezi și
+
+* [Mod interactiv](/docs/interactive-mode) - Scurtături de tastatură și controale de sesiune
+* [Comenzi built-in](/docs/interactive-mode#built-in-commands) - Accesarea checkpoint-urilor folosind `/rewind`
+* [Referință CLI](/docs/cli-reference) - Opțiuni linie de comandă

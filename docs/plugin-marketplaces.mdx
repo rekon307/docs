@@ -1,0 +1,743 @@
+---
+title: "Creează și distribuie un marketplace de plugin-uri"
+description: "Construiește și găzduiește marketplace-uri de plugin-uri pentru a distribui extensii Claude Code în echipe și comunități."
+---
+
+Un **marketplace de plugin-uri** este un catalog care îți permite să distribui plugin-uri altora. Marketplace-urile oferă descoperire centralizată, urmărirea versiunilor, actualizări automate și suport pentru mai multe tipuri de surse (repository-uri git, căi locale și altele). Acest ghid îți arată cum să creezi propriul marketplace pentru a distribui plugin-uri echipei sau comunității tale.
+
+Vrei să instalezi plugin-uri dintr-un marketplace existent? Vezi [Descoperă și instalează plugin-uri prebuilt](/docs/discover-plugins).
+
+## Prezentare generală
+
+Crearea și distribuirea unui marketplace implică:
+
+1. **Crearea plugin-urilor**: construiește unul sau mai multe plugin-uri cu comenzi, agenți, hook-uri, servere MCP sau servere LSP. Acest ghid presupune că ai deja plugin-uri de distribuit; vezi [Creează plugin-uri](/docs/plugins) pentru detalii despre cum să le creezi.
+2. **Crearea unui fișier marketplace**: definește un `marketplace.json` care listează plugin-urile tale și unde se găsesc (vezi [Creează fișierul marketplace](#create-the-marketplace-file)).
+3. **Găzduirea marketplace-ului**: push pe GitHub, GitLab sau alt host git (vezi [Găzduiește și distribuie marketplace-uri](#host-and-distribute-marketplaces)).
+4. **Distribuirea către utilizatori**: utilizatorii adaugă marketplace-ul tău cu `/plugin marketplace add` și instalează plugin-uri individual (vezi [Descoperă și instalează plugin-uri](/docs/discover-plugins)).
+
+Odată ce marketplace-ul tău este live, îl poți actualiza făcând push la modificări în repository. Utilizatorii își actualizează copia locală cu `/plugin marketplace update`.
+
+## Ghid pas cu pas: creează un marketplace local
+
+Acest exemplu creează un marketplace cu un plugin: un skill `/review` pentru recenzii de cod. Vei crea structura de directoare, vei adăuga un skill, vei crea manifestul plugin-ului și catalogul marketplace-ului, apoi îl vei instala și testa.
+
+<Steps>
+  <Step title="Creează structura de directoare">
+    ```bash 
+    mkdir -p my-marketplace/.claude-plugin
+    mkdir -p my-marketplace/plugins/review-plugin/.claude-plugin
+    mkdir -p my-marketplace/plugins/review-plugin/skills/review
+    ```
+  </Step>
+
+  <Step title="Creează skill-ul">
+    Creează un fișier `SKILL.md` care definește ce face skill-ul `/review`.
+
+    ```markdown my-marketplace/plugins/review-plugin/skills/review/SKILL.md
+    ---
+    description: Review code for bugs, security, and performance
+    disable-model-invocation: true
+    ---
+
+    Review the code I've selected or the recent changes for:
+    - Potential bugs or edge cases
+    - Security concerns
+    - Performance issues
+    - Readability improvements
+
+    Be concise and actionable.
+    ```
+  </Step>
+
+  <Step title="Creează manifestul plugin-ului">
+    Creează un fișier `plugin.json` care descrie plugin-ul. Manifestul intră în directorul `.claude-plugin/`.
+
+    ```json my-marketplace/plugins/review-plugin/.claude-plugin/plugin.json
+    {
+      "name": "review-plugin",
+      "description": "Adds a /review skill for quick code reviews",
+      "version": "1.0.0"
+    }
+    ```
+  </Step>
+
+  <Step title="Creează fișierul marketplace">
+    Creează catalogul marketplace-ului care listează plugin-ul tău.
+
+    ```json my-marketplace/.claude-plugin/marketplace.json
+    {
+      "name": "my-plugins",
+      "owner": {
+        "name": "Your Name"
+      },
+      "plugins": [
+        {
+          "name": "review-plugin",
+          "source": "./plugins/review-plugin",
+          "description": "Adds a /review skill for quick code reviews"
+        }
+      ]
+    }
+    ```
+  </Step>
+
+  <Step title="Adaugă și instalează">
+    Adaugă marketplace-ul și instalează plugin-ul.
+
+    ```shell 
+    /plugin marketplace add ./my-marketplace
+    /plugin install review-plugin@my-plugins
+    ```
+  </Step>
+
+  <Step title="Încearcă-l">
+    Selectează cod în editorul tău și rulează noua ta comandă.
+
+    ```shell 
+    /review
+    ```
+  </Step>
+</Steps>
+
+Pentru a afla mai multe despre ce pot face plugin-urile, inclusiv hook-uri, agenți, servere MCP și servere LSP, vezi [Plugin-uri](/docs/plugins).
+
+<Note>
+  **Cum sunt instalate plugin-urile**: Când utilizatorii instalează un plugin, Claude Code copiază directorul plugin-ului într-o locație cache. Asta înseamnă că plugin-urile nu pot referenția fișiere din afara directorului lor folosind căi precum `../shared-utils`, deoarece acele fișiere nu vor fi copiate.
+
+  Dacă trebuie să distribui fișiere între plugin-uri, folosește link-uri simbolice (care sunt urmate în timpul copierii). Vezi [Cache-ul plugin-urilor și rezolvarea fișierelor](/docs/plugins-reference#plugin-caching-and-file-resolution) pentru detalii.
+</Note>
+
+## Creează fișierul marketplace
+
+Creează `.claude-plugin/marketplace.json` la rădăcina repository-ului. Acest fișier definește numele marketplace-ului, informațiile despre proprietar și o listă de plugin-uri cu sursele lor.
+
+Fiecare intrare de plugin are nevoie cel puțin de un `name` și `source` (de unde să fie descărcat). Vezi [schema completă](#marketplace-schema) mai jos pentru toate câmpurile disponibile.
+
+```json 
+{
+  "name": "company-tools",
+  "owner": {
+    "name": "DevTools Team",
+    "email": "devtools@example.com"
+  },
+  "plugins": [
+    {
+      "name": "code-formatter",
+      "source": "./plugins/formatter",
+      "description": "Automatic code formatting on save",
+      "version": "2.1.0",
+      "author": {
+        "name": "DevTools Team"
+      }
+    },
+    {
+      "name": "deployment-tools",
+      "source": {
+        "source": "github",
+        "repo": "company/deploy-plugin"
+      },
+      "description": "Deployment automation tools"
+    }
+  ]
+}
+```
+
+## Schema marketplace-ului
+
+### Câmpuri obligatorii
+
+| Câmp      | Tip    | Descriere                                                                                                                                                          | Exemplu        |
+| :-------- | :----- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------- |
+| `name`    | string | Identificatorul marketplace-ului (kebab-case, fără spații). Este vizibil public: utilizatorii îl văd la instalarea plugin-urilor (de exemplu, `/plugin install my-tool@your-marketplace`). | `"acme-tools"` |
+| `owner`   | object | Informații despre administratorul marketplace-ului ([vezi câmpurile mai jos](#owner-fields))                                                                        |                |
+| `plugins` | array  | Lista plugin-urilor disponibile                                                                                                                                    | Vezi mai jos   |
+
+<Note>
+  **Nume rezervate**: Următoarele nume de marketplace sunt rezervate pentru utilizarea oficială Anthropic și nu pot fi folosite de marketplace-uri terțe: `claude-code-marketplace`, `claude-code-plugins`, `claude-plugins-official`, `anthropic-marketplace`, `anthropic-plugins`, `agent-skills`, `life-sciences`. Numele care impersonează marketplace-uri oficiale (precum `official-claude-plugins` sau `anthropic-tools-v2`) sunt de asemenea blocate.
+</Note>
+
+### Câmpurile owner
+
+| Câmp    | Tip    | Obligatoriu | Descriere                            |
+| :------ | :----- | :---------- | :----------------------------------- |
+| `name`  | string | Da          | Numele administratorului sau echipei |
+| `email` | string | Nu          | Email de contact pentru administrator |
+
+### Metadate opționale
+
+| Câmp                   | Tip    | Descriere                                                                                                                                                                 |
+| :--------------------- | :----- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `metadata.description` | string | Descriere scurtă a marketplace-ului                                                                                                                                       |
+| `metadata.version`     | string | Versiunea marketplace-ului                                                                                                                                                |
+| `metadata.pluginRoot`  | string | Director de bază prepended la căile relative ale surselor de plugin (de exemplu, `"./plugins"` îți permite să scrii `"source": "formatter"` în loc de `"source": "./plugins/formatter"`) |
+
+## Intrări plugin
+
+Fiecare intrare de plugin din array-ul `plugins` descrie un plugin și unde să-l găsești. Poți include orice câmp din [schema manifestului plugin-ului](/docs/plugins-reference#plugin-manifest-schema) (precum `description`, `version`, `author`, `commands`, `hooks`, etc.), plus aceste câmpuri specifice marketplace-ului: `source`, `category`, `tags` și `strict`.
+
+### Câmpuri obligatorii
+
+| Câmp     | Tip            | Descriere                                                                                                                                      |
+| :------- | :------------- | :--------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`   | string         | Identificatorul plugin-ului (kebab-case, fără spații). Este vizibil public: utilizatorii îl văd la instalare (de exemplu, `/plugin install my-plugin@marketplace`). |
+| `source` | string\|object | De unde să fie descărcat plugin-ul (vezi [Surse plugin](#plugin-sources) mai jos)                                                              |
+
+### Câmpuri opționale ale plugin-ului
+
+**Câmpuri standard de metadate:**
+
+| Câmp          | Tip     | Descriere                                                                                                                     |
+| :------------ | :------ | :---------------------------------------------------------------------------------------------------------------------------- |
+| `description` | string  | Descriere scurtă a plugin-ului                                                                                                |
+| `version`     | string  | Versiunea plugin-ului                                                                                                         |
+| `author`      | object  | Informații despre autorul plugin-ului (`name` obligatoriu, `email` opțional)                                                   |
+| `homepage`    | string  | URL-ul paginii de start sau documentației plugin-ului                                                                         |
+| `repository`  | string  | URL-ul repository-ului de cod sursă                                                                                           |
+| `license`     | string  | Identificator licență SPDX (de exemplu, MIT, Apache-2.0)                                                                     |
+| `keywords`    | array   | Etichete pentru descoperirea și categorizarea plugin-ului                                                                      |
+| `category`    | string  | Categoria plugin-ului pentru organizare                                                                                        |
+| `tags`        | array   | Etichete pentru căutare                                                                                                       |
+| `strict`      | boolean | Controlează dacă `plugin.json` este autoritatea pentru definițiile componentelor (implicit: true). Vezi [Modul strict](#strict-mode) mai jos. |
+
+**Câmpuri de configurare a componentelor:**
+
+| Câmp         | Tip            | Descriere                                        |
+| :----------- | :------------- | :----------------------------------------------- |
+| `commands`   | string\|array  | Căi personalizate pentru fișiere sau directoare de comenzi |
+| `agents`     | string\|array  | Căi personalizate pentru fișiere de agenți       |
+| `hooks`      | string\|object | Configurare personalizată de hook-uri sau calea către fișierul de hook-uri |
+| `mcpServers` | string\|object | Configurări de servere MCP sau calea către configurarea MCP |
+| `lspServers` | string\|object | Configurări de servere LSP sau calea către configurarea LSP |
+
+## Surse plugin
+
+Sursele plugin-ului spun lui Claude Code de unde să descarce fiecare plugin individual listat în marketplace-ul tău. Acestea sunt setate în câmpul `source` al fiecărei intrări de plugin din `marketplace.json`.
+
+Odată ce un plugin este clonat sau copiat pe mașina locală, este copiat în cache-ul local versionat de plugin-uri la `~/.claude/plugins/cache`.
+
+| Sursă         | Tip                             | Câmpuri                               | Note                                                              |
+| ------------- | ------------------------------- | ------------------------------------- | ----------------------------------------------------------------- |
+| Cale relativă | `string` (ex. `"./my-plugin"`) | —                                     | Director local din repository-ul marketplace-ului. Trebuie să înceapă cu `./` |
+| `github`      | object                          | `repo`, `ref?`, `sha?`                |                                                                   |
+| `url`         | object                          | `url` (trebuie să se termine cu .git), `ref?`, `sha?` | Sursă URL Git                                                     |
+| `npm`         | object                          | `package`, `version?`, `registry?`    | Instalat prin `npm install`                                       |
+| `pip`         | object                          | `package`, `version?`, `registry?`    | Instalat prin pip                                                 |
+
+<Note>
+  **Surse marketplace vs surse plugin**: Acestea sunt concepte diferite care controlează lucruri diferite.
+
+  * **Sursa marketplace** — de unde să fie descărcat catalogul `marketplace.json` în sine. Setată când utilizatorii rulează `/plugin marketplace add` sau în setările `extraKnownMarketplaces`. Suportă `ref` (branch/tag) dar nu `sha`.
+  * **Sursa plugin** — de unde să fie descărcat un plugin individual listat în marketplace. Setată în câmpul `source` al fiecărei intrări de plugin din `marketplace.json`. Suportă atât `ref` (branch/tag) cât și `sha` (commit exact).
+
+  De exemplu, un marketplace găzduit la `acme-corp/plugin-catalog` (sursa marketplace) poate lista un plugin descărcat de la `acme-corp/code-formatter` (sursa plugin). Sursa marketplace și sursa plugin indică repository-uri diferite și sunt fixate independent.
+</Note>
+
+### Căi relative
+
+Pentru plugin-uri din același repository:
+
+```json 
+{
+  "name": "my-plugin",
+  "source": "./plugins/my-plugin"
+}
+```
+
+<Note>
+  Căile relative funcționează doar când utilizatorii adaugă marketplace-ul tău prin Git (GitHub, GitLab sau URL git). Dacă utilizatorii adaugă marketplace-ul prin un URL direct către fișierul `marketplace.json`, căile relative nu se vor rezolva corect. Pentru distribuție bazată pe URL, folosește surse GitHub, npm sau URL git. Vezi [Troubleshooting](#plugins-with-relative-paths-fail-in-url-based-marketplaces) pentru detalii.
+</Note>
+
+### Repository-uri GitHub
+
+```json 
+{
+  "name": "github-plugin",
+  "source": {
+    "source": "github",
+    "repo": "owner/plugin-repo"
+  }
+}
+```
+
+Poți fixa la un branch, tag sau commit specific:
+
+```json 
+{
+  "name": "github-plugin",
+  "source": {
+    "source": "github",
+    "repo": "owner/plugin-repo",
+    "ref": "v2.0.0",
+    "sha": "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0"
+  }
+}
+```
+
+| Câmp   | Tip    | Descriere                                                             |
+| :----- | :----- | :-------------------------------------------------------------------- |
+| `repo` | string | Obligatoriu. Repository GitHub în format `owner/repo`                 |
+| `ref`  | string | Opțional. Branch sau tag Git (implicit branch-ul default al repository-ului) |
+| `sha`  | string | Opțional. SHA complet de 40 de caractere al commit-ului Git pentru fixarea la o versiune exactă |
+
+### Repository-uri Git
+
+```json 
+{
+  "name": "git-plugin",
+  "source": {
+    "source": "url",
+    "url": "https://gitlab.com/team/plugin.git"
+  }
+}
+```
+
+Poți fixa la un branch, tag sau commit specific:
+
+```json 
+{
+  "name": "git-plugin",
+  "source": {
+    "source": "url",
+    "url": "https://gitlab.com/team/plugin.git",
+    "ref": "main",
+    "sha": "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0"
+  }
+}
+```
+
+| Câmp  | Tip    | Descriere                                                             |
+| :---- | :----- | :-------------------------------------------------------------------- |
+| `url` | string | Obligatoriu. URL complet al repository-ului Git (trebuie să se termine cu `.git`) |
+| `ref` | string | Opțional. Branch sau tag Git (implicit branch-ul default al repository-ului) |
+| `sha` | string | Opțional. SHA complet de 40 de caractere al commit-ului Git pentru fixarea la o versiune exactă |
+
+### Intrări avansate de plugin
+
+Acest exemplu arată o intrare de plugin care folosește multe câmpuri opționale, inclusiv căi personalizate pentru comenzi, agenți, hook-uri și servere MCP:
+
+```json 
+{
+  "name": "enterprise-tools",
+  "source": {
+    "source": "github",
+    "repo": "company/enterprise-plugin"
+  },
+  "description": "Enterprise workflow automation tools",
+  "version": "2.1.0",
+  "author": {
+    "name": "Enterprise Team",
+    "email": "enterprise@example.com"
+  },
+  "homepage": "https://docs.example.com/plugins/enterprise-tools",
+  "repository": "https://github.com/company/enterprise-plugin",
+  "license": "MIT",
+  "keywords": ["enterprise", "workflow", "automation"],
+  "category": "productivity",
+  "commands": [
+    "./commands/core/",
+    "./commands/enterprise/",
+    "./commands/experimental/preview.md"
+  ],
+  "agents": ["./agents/security-reviewer.md", "./agents/compliance-checker.md"],
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/scripts/validate.sh"
+          }
+        ]
+      }
+    ]
+  },
+  "mcpServers": {
+    "enterprise-db": {
+      "command": "${CLAUDE_PLUGIN_ROOT}/servers/db-server",
+      "args": ["--config", "${CLAUDE_PLUGIN_ROOT}/config.json"]
+    }
+  },
+  "strict": false
+}
+```
+
+Lucruri cheie de observat:
+
+* **`commands` și `agents`**: Poți specifica mai multe directoare sau fișiere individuale. Căile sunt relative la rădăcina plugin-ului.
+* **`${CLAUDE_PLUGIN_ROOT}`**: Folosește această variabilă în configurările hook-urilor și serverelor MCP pentru a referenția fișiere din directorul de instalare al plugin-ului. Acest lucru este necesar deoarece plugin-urile sunt copiate într-o locație cache la instalare.
+* **`strict: false`**: Deoarece este setat pe false, plugin-ul nu are nevoie de propriul `plugin.json`. Intrarea din marketplace definește totul. Vezi [Modul strict](#strict-mode) mai jos.
+
+### Modul strict
+
+Câmpul `strict` controlează dacă `plugin.json` este autoritatea pentru definițiile componentelor (comenzi, agenți, hook-uri, skill-uri, servere MCP, stiluri de output).
+
+| Valoare          | Comportament                                                                                                                                                     |
+| :--------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `true` (implicit) | `plugin.json` este autoritatea. Intrarea din marketplace îl poate suplimenta cu componente adiționale, ambele surse fiind unite.                                 |
+| `false`          | Intrarea din marketplace este definiția completă. Dacă plugin-ul are și un `plugin.json` care declară componente, acesta este un conflict și plugin-ul nu se încarcă. |
+
+**Când să folosești fiecare mod:**
+
+* **`strict: true`**: plugin-ul are propriul `plugin.json` și își gestionează propriile componente. Intrarea din marketplace poate adăuga comenzi sau hook-uri extra pe deasupra. Acesta este modul implicit și funcționează pentru majoritatea plugin-urilor.
+* **`strict: false`**: operatorul marketplace-ului vrea control total. Repository-ul plugin-ului furnizează fișiere brute, iar intrarea din marketplace definește care dintre acele fișiere sunt expuse ca comenzi, agenți, hook-uri etc. Util când marketplace-ul restructurează sau selectează componentele unui plugin diferit de cum a intenționat autorul.
+
+## Găzduiește și distribuie marketplace-uri
+
+### Găzduiește pe GitHub (recomandat)
+
+GitHub oferă cea mai ușoară metodă de distribuție:
+
+1. **Creează un repository**: Configurează un nou repository pentru marketplace-ul tău
+2. **Adaugă fișierul marketplace**: Creează `.claude-plugin/marketplace.json` cu definițiile plugin-urilor tale
+3. **Distribuie echipelor**: Utilizatorii adaugă marketplace-ul tău cu `/plugin marketplace add owner/repo`
+
+**Beneficii**: Control de versiune built-in, urmărirea problemelor și feature-uri de colaborare în echipă.
+
+### Găzduiește pe alte servicii git
+
+Orice serviciu de găzduire git funcționează, inclusiv GitLab, Bitbucket și servere self-hosted. Utilizatorii adaugă cu URL-ul complet al repository-ului:
+
+```shell 
+/plugin marketplace add https://gitlab.com/company/plugins.git
+```
+
+### Repository-uri private
+
+Claude Code suportă instalarea plugin-urilor din repository-uri private. Pentru instalare și actualizări manuale, Claude Code folosește credential helpers-ul tău git existent. Dacă `git clone` funcționează pentru un repository privat în terminalul tău, funcționează și în Claude Code. Credential helpers comuni includ `gh auth login` pentru GitHub, macOS Keychain și `git-credential-store`.
+
+Auto-actualizările din background rulează la pornire fără credential helpers, deoarece prompt-urile interactive ar bloca pornirea Claude Code. Pentru a activa auto-actualizările pentru marketplace-uri private, setează token-ul de autentificare corespunzător în mediul tău:
+
+| Provider  | Variabile de mediu             | Note                                      |
+| :-------- | :--------------------------- | :---------------------------------------- |
+| GitHub    | `GITHUB_TOKEN` sau `GH_TOKEN` | Personal access token sau GitHub App token |
+| GitLab    | `GITLAB_TOKEN` sau `GL_TOKEN` | Personal access token sau project token    |
+| Bitbucket | `BITBUCKET_TOKEN`            | App password sau repository access token   |
+
+Setează token-ul în configurarea shell-ului tău (de exemplu, `.bashrc`, `.zshrc`) sau transmite-l la rularea Claude Code:
+
+```bash 
+export GITHUB_TOKEN=ghp_xxxxxxxxxxxxxxxxxxxx
+```
+
+<Note>
+  Pentru medii CI/CD, configurează token-ul ca variabilă de mediu secretă. GitHub Actions furnizează automat `GITHUB_TOKEN` pentru repository-urile din aceeași organizație.
+</Note>
+
+### Testează local înainte de distribuție
+
+Testează marketplace-ul local înainte de a-l distribui:
+
+```shell 
+/plugin marketplace add ./my-local-marketplace
+/plugin install test-plugin@my-local-marketplace
+```
+
+Pentru gama completă de comenzi de adăugare (GitHub, URL-uri Git, căi locale, URL-uri remote), vezi [Adaugă marketplace-uri](/docs/discover-plugins#add-marketplaces).
+
+### Impune marketplace-uri pentru echipa ta
+
+Poți configura repository-ul ca membrii echipei să fie prompt-ați automat să instaleze marketplace-ul tău când au încredere în folderul proiectului. Adaugă marketplace-ul în `.claude/settings.json`:
+
+```json 
+{
+  "extraKnownMarketplaces": {
+    "company-tools": {
+      "source": {
+        "source": "github",
+        "repo": "your-org/claude-plugins"
+      }
+    }
+  }
+}
+```
+
+Poți specifica de asemenea ce plugin-uri să fie activate implicit:
+
+```json 
+{
+  "enabledPlugins": {
+    "code-formatter@company-tools": true,
+    "deployment-tools@company-tools": true
+  }
+}
+```
+
+Pentru opțiuni complete de configurare, vezi [Setări plugin](/docs/settings#plugin-settings).
+
+### Restricții marketplace administrat
+
+Pentru organizațiile care necesită control strict asupra surselor de plugin-uri, administratorii pot restricționa ce marketplace-uri de plugin-uri au voie utilizatorii să adauge folosind setarea [`strictKnownMarketplaces`](/docs/settings#strictknownmarketplaces) din setările administrate.
+
+Când `strictKnownMarketplaces` este configurat în setările administrate, comportamentul restricției depinde de valoare:
+
+| Valoare             | Comportament                                                     |
+| ------------------- | ---------------------------------------------------------------- |
+| Nedefinit (implicit) | Fără restricții. Utilizatorii pot adăuga orice marketplace      |
+| Array gol `[]`      | Blocare completă. Utilizatorii nu pot adăuga marketplace-uri noi |
+| Listă de surse       | Utilizatorii pot adăuga doar marketplace-uri care se potrivesc exact cu lista permisă |
+
+#### Configurări comune
+
+Dezactivează toate adăugirile de marketplace:
+
+```json 
+{
+  "strictKnownMarketplaces": []
+}
+```
+
+Permite doar marketplace-uri specifice:
+
+```json 
+{
+  "strictKnownMarketplaces": [
+    {
+      "source": "github",
+      "repo": "acme-corp/approved-plugins"
+    },
+    {
+      "source": "github",
+      "repo": "acme-corp/security-tools",
+      "ref": "v2.0"
+    },
+    {
+      "source": "url",
+      "url": "https://plugins.example.com/marketplace.json"
+    }
+  ]
+}
+```
+
+Permite toate marketplace-urile de pe un server git intern folosind potrivire cu pattern regex:
+
+```json 
+{
+  "strictKnownMarketplaces": [
+    {
+      "source": "hostPattern",
+      "hostPattern": "^github\\.example\\.com$"
+    }
+  ]
+}
+```
+
+#### Cum funcționează restricțiile
+
+Restricțiile sunt validate devreme în procesul de instalare a plugin-ului, înainte de orice cereri de rețea sau operații pe sistemul de fișiere. Aceasta previne încercările neautorizate de acces la marketplace.
+
+Lista permisă folosește potrivire exactă pentru majoritatea tipurilor de surse. Pentru ca un marketplace să fie permis, toate câmpurile specificate trebuie să se potrivească exact:
+
+* Pentru surse GitHub: `repo` este obligatoriu, iar `ref` sau `path` trebuie să se potrivească de asemenea dacă sunt specificate în lista permisă
+* Pentru surse URL: URL-ul complet trebuie să se potrivească exact
+* Pentru surse `hostPattern`: host-ul marketplace-ului este potrivit cu pattern-ul regex
+
+Deoarece `strictKnownMarketplaces` este setat în [setări administrate](/docs/settings#settings-files), utilizatorii individuali și configurările de proiect nu pot suprascrie aceste restricții.
+
+Pentru detalii complete de configurare inclusiv toate tipurile de surse suportate și comparație cu `extraKnownMarketplaces`, vezi [referința strictKnownMarketplaces](/docs/settings#strictknownmarketplaces).
+
+### Rezolvarea versiunilor și canale de release
+
+Versiunile plugin-urilor determină căile cache-ului și detectarea actualizărilor. Poți specifica versiunea în manifestul plugin-ului (`plugin.json`) sau în intrarea marketplace-ului (`marketplace.json`).
+
+<Warning>
+  Când este posibil, evită să setezi versiunea în ambele locuri. Manifestul plugin-ului câștigă întotdeauna silențios, ceea ce poate face ca versiunea din marketplace să fie ignorată. Pentru plugin-uri cu cale relativă, setează versiunea în intrarea marketplace-ului. Pentru toate celelalte surse de plugin-uri, setează-o în manifestul plugin-ului.
+</Warning>
+
+#### Configurează canale de release
+
+Pentru a suporta canale de release „stable" și „latest" pentru plugin-urile tale, poți configura două marketplace-uri care indică ref-uri sau SHA-uri diferite ale aceluiași repository. Poți apoi atribui cele două marketplace-uri unor grupuri diferite de utilizatori prin [setări administrate](/docs/settings#settings-files).
+
+<Warning>
+  `plugin.json`-ul plugin-ului trebuie să declare o `version` diferită la fiecare ref sau commit fixat. Dacă două ref-uri sau commit-uri au aceeași versiune de manifest, Claude Code le tratează ca identice și sare peste actualizare.
+</Warning>
+
+##### Exemplu
+
+```json 
+{
+  "name": "stable-tools",
+  "plugins": [
+    {
+      "name": "code-formatter",
+      "source": {
+        "source": "github",
+        "repo": "acme-corp/code-formatter",
+        "ref": "stable"
+      }
+    }
+  ]
+}
+```
+
+```json 
+{
+  "name": "latest-tools",
+  "plugins": [
+    {
+      "name": "code-formatter",
+      "source": {
+        "source": "github",
+        "repo": "acme-corp/code-formatter",
+        "ref": "latest"
+      }
+    }
+  ]
+}
+```
+
+##### Atribuie canale grupurilor de utilizatori
+
+Atribuie fiecare marketplace grupului corespunzător de utilizatori prin setări administrate. De exemplu, grupul stable primește:
+
+```json 
+{
+  "extraKnownMarketplaces": {
+    "stable-tools": {
+      "source": {
+        "source": "github",
+        "repo": "acme-corp/stable-tools"
+      }
+    }
+  }
+}
+```
+
+Grupul cu acces anticipat primește în schimb `latest-tools`:
+
+```json 
+{
+  "extraKnownMarketplaces": {
+    "latest-tools": {
+      "source": {
+        "source": "github",
+        "repo": "acme-corp/latest-tools"
+      }
+    }
+  }
+}
+```
+
+## Validare și testare
+
+Testează marketplace-ul înainte de a-l distribui.
+
+Validează sintaxa JSON a marketplace-ului:
+
+```bash 
+claude plugin validate .
+```
+
+Sau din interiorul Claude Code:
+
+```shell 
+/plugin validate .
+```
+
+Adaugă marketplace-ul pentru testare:
+
+```shell 
+/plugin marketplace add ./path/to/marketplace
+```
+
+Instalează un plugin de test pentru a verifica că totul funcționează:
+
+```shell 
+/plugin install test-plugin@marketplace-name
+```
+
+Pentru workflow-uri complete de testare a plugin-urilor, vezi [Testează plugin-urile local](/docs/plugins#test-your-plugins-locally). Pentru troubleshooting tehnic, vezi [Referință plugin-uri](/docs/plugins-reference).
+
+## Troubleshooting
+
+### Marketplace-ul nu se încarcă
+
+**Simptome**: Nu se poate adăuga marketplace-ul sau vedea plugin-urile din el
+
+**Soluții**:
+
+* Verifică dacă URL-ul marketplace-ului este accesibil
+* Verifică dacă `.claude-plugin/marketplace.json` există la calea specificată
+* Asigură-te că sintaxa JSON este validă folosind `claude plugin validate` sau `/plugin validate`
+* Pentru repository-uri private, confirmă că ai permisiuni de acces
+
+### Erori de validare a marketplace-ului
+
+Rulează `claude plugin validate .` sau `/plugin validate .` din directorul marketplace-ului pentru a verifica problemele. Erori comune:
+
+| Eroare                                            | Cauză                           | Soluție                                                       |
+| :------------------------------------------------ | :------------------------------ | :------------------------------------------------------------ |
+| `File not found: .claude-plugin/marketplace.json` | Manifest lipsă                  | Creează `.claude-plugin/marketplace.json` cu câmpurile obligatorii |
+| `Invalid JSON syntax: Unexpected token...`        | Eroare de sintaxă JSON          | Verifică virgulele lipsă, virgulele în plus sau string-urile fără ghilimele |
+| `Duplicate plugin name "x" found in marketplace`  | Două plugin-uri au același nume | Dă fiecărui plugin o valoare `name` unică                     |
+| `plugins[0].source: Path traversal not allowed`   | Calea sursei conține `..`       | Folosește căi relative la rădăcina marketplace-ului fără `..` |
+
+**Avertismente** (non-blocante):
+
+* `Marketplace has no plugins defined`: adaugă cel puțin un plugin în array-ul `plugins`
+* `No marketplace description provided`: adaugă `metadata.description` pentru a ajuta utilizatorii să înțeleagă marketplace-ul tău
+* `Plugin "x" uses npm source which is not yet fully implemented`: folosește surse `github` sau cale locală
+
+### Eșecuri la instalarea plugin-urilor
+
+**Simptome**: Marketplace-ul apare dar instalarea plugin-ului eșuează
+
+**Soluții**:
+
+* Verifică dacă URL-urile surselor plugin-urilor sunt accesibile
+* Verifică dacă directoarele plugin-urilor conțin fișierele necesare
+* Pentru surse GitHub, asigură-te că repository-urile sunt publice sau ai acces
+* Testează manual sursele plugin-urilor prin clonare/descărcare
+
+### Autentificarea la repository privat eșuează
+
+**Simptome**: Erori de autentificare la instalarea plugin-urilor din repository-uri private
+
+**Soluții**:
+
+Pentru instalare și actualizări manuale:
+
+* Verifică dacă ești autentificat la provider-ul tău git (de exemplu, rulează `gh auth status` pentru GitHub)
+* Verifică dacă credential helper-ul este configurat corect: `git config --global credential.helper`
+* Încearcă să clonezi repository-ul manual pentru a verifica credențialele
+
+Pentru auto-actualizări din background:
+
+* Setează token-ul corespunzător în mediul tău: `echo $GITHUB_TOKEN`
+* Verifică dacă token-ul are permisiunile necesare (acces de citire la repository)
+* Pentru GitHub, asigură-te că token-ul are scope-ul `repo` pentru repository-uri private
+* Pentru GitLab, asigură-te că token-ul are cel puțin scope-ul `read_repository`
+* Verifică dacă token-ul nu a expirat
+
+### Plugin-urile cu căi relative eșuează în marketplace-uri bazate pe URL
+
+**Simptome**: Ai adăugat un marketplace prin URL (precum `https://example.com/marketplace.json`), dar plugin-urile cu surse de cale relativă precum `"./plugins/my-plugin"` eșuează la instalare cu erori „path not found".
+
+**Cauză**: Marketplace-urile bazate pe URL descarcă doar fișierul `marketplace.json` în sine. Nu descarcă fișierele plugin-ului de pe server. Căile relative din intrarea marketplace-ului referențiază fișiere de pe serverul remote care nu au fost descărcate.
+
+**Soluții**:
+
+* **Folosește surse externe**: Schimbă intrările plugin-urilor pentru a folosi surse GitHub, npm sau URL git în loc de căi relative:
+  ```json 
+  { "name": "my-plugin", "source": { "source": "github", "repo": "owner/repo" } }
+  ```
+* **Folosește un marketplace bazat pe Git**: Găzduiește marketplace-ul într-un repository Git și adaugă-l cu URL-ul git. Marketplace-urile bazate pe Git clonează întregul repository, făcând căile relative să funcționeze corect.
+
+### Fișiere negăsite după instalare
+
+**Simptome**: Plugin-ul se instalează dar referințele către fișiere eșuează, în special fișiere din afara directorului plugin-ului
+
+**Cauză**: Plugin-urile sunt copiate într-un director cache în loc să fie folosite direct. Căile care referențiază fișiere din afara directorului plugin-ului (precum `../shared-utils`) nu vor funcționa deoarece acele fișiere nu sunt copiate.
+
+**Soluții**: Vezi [Cache-ul plugin-urilor și rezolvarea fișierelor](/docs/plugins-reference#plugin-caching-and-file-resolution) pentru soluții alternative inclusiv link-uri simbolice și restructurarea directoarelor.
+
+Pentru instrumente suplimentare de troubleshooting și probleme frecvente, vezi [Instrumente de troubleshooting și development](/docs/plugins-reference#debugging-and-development-tools).
+
+## Vezi și
+
+* [Descoperă și instalează plugin-uri prebuilt](/docs/discover-plugins) - Instalarea plugin-urilor din marketplace-uri existente
+* [Plugin-uri](/docs/plugins) - Crearea propriilor plugin-uri
+* [Referință plugin-uri](/docs/plugins-reference) - Specificații tehnice complete
+* [Setări plugin](/docs/settings#plugin-settings) - Opțiuni de configurare pentru plugin-uri
+* [Referința strictKnownMarketplaces](/docs/settings#strictknownmarketplaces) - Restricții marketplace administrat

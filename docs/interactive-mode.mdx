@@ -1,0 +1,325 @@
+---
+title: "Modul interactiv"
+description: "Referință completă pentru shortcut-uri de tastatură, moduri de input și feature-uri interactive în sesiunile Claude Code."
+---
+
+## Shortcut-uri de tastatură
+
+<Note>
+  Shortcut-urile de tastatură pot varia în funcție de platformă și terminal. Apasă `?` pentru a vedea shortcut-urile disponibile pentru mediul tău.
+
+  **Utilizatori macOS**: Shortcut-urile cu tasta Option/Alt (`Alt+B`, `Alt+F`, `Alt+Y`, `Alt+M`, `Alt+P`) necesită configurarea Option ca Meta în terminal:
+
+  * **iTerm2**: Settings → Profiles → Keys → Set Left/Right Option key to "Esc+"
+  * **Terminal.app**: Settings → Profiles → Keyboard → Check "Use Option as Meta Key"
+  * **VS Code**: Settings → Profiles → Keys → Set Left/Right Option key to "Esc+"
+
+  Vezi [Configurarea terminalului](/docs/terminal-config) pentru detalii.
+</Note>
+
+### Controale generale
+
+| Shortcut                                          | Descriere                                                           | Context                                                                                       |
+| :------------------------------------------------ | :------------------------------------------------------------------ | :-------------------------------------------------------------------------------------------- |
+| `Ctrl+C`                                          | Anulează input-ul sau generarea curentă                            | Întrerupere standard                                                                          |
+| `Ctrl+F`                                          | Oprește toți agenții din fundal. Apasă de două ori în 3 secunde pentru confirmare | Control agenți de fundal                                                              |
+| `Ctrl+D`                                          | Ieși din sesiunea Claude Code                                      | Semnal EOF                                                                                    |
+| `Ctrl+G`                                          | Deschide în editorul de text implicit                              | Editează prompt-ul sau răspunsul personalizat în editorul de text implicit                     |
+| `Ctrl+L`                                          | Curăță ecranul terminalului                                        | Păstrează istoricul conversației                                                              |
+| `Ctrl+O`                                          | Comută output-ul verbose                                           | Arată utilizarea detaliată a tool-urilor și execuția                                          |
+| `Ctrl+R`                                          | Căutare inversă în istoricul comenzilor                            | Caută interactiv prin comenzile anterioare                                                     |
+| `Ctrl+V` sau `Cmd+V` (iTerm2) sau `Alt+V` (Windows) | Lipește imagine din clipboard                                   | Lipește o imagine sau calea către un fișier imagine                                            |
+| `Ctrl+B`                                          | Pune în fundal task-urile care rulează                             | Pune în fundal comenzile bash și agenții. Utilizatorii tmux apasă de două ori                  |
+| `Ctrl+T`                                          | Comută lista de task-uri                                           | Arată sau ascunde [lista de task-uri](#task-list) în zona de status a terminalului             |
+| `Săgeți stânga/dreapta`                           | Ciclează prin tab-urile de dialog                                  | Navighează între tab-uri în dialogurile de permisiuni și meniuri                               |
+| `Săgeți sus/jos`                                  | Navighează istoricul comenzilor                                    | Rechemă input-uri anterioare                                                                   |
+| `Esc` + `Esc`                                     | Revino sau sumarizează                                             | Restaurează codul și/sau conversația la un punct anterior, sau sumarizează de la un mesaj selectat |
+| `Shift+Tab` sau `Alt+M` (unele configurări)       | Comută modurile de permisiuni                                      | Comută între Auto-Accept Mode, Plan Mode și modul normal                                       |
+| `Option+P` (macOS) sau `Alt+P` (Windows/Linux)    | Schimbă modelul                                                    | Schimbă modelele fără a șterge prompt-ul                                                       |
+| `Option+T` (macOS) sau `Alt+T` (Windows/Linux)    | Comută extended thinking                                           | Activează sau dezactivează modul extended thinking. Rulează `/terminal-setup` mai întâi pentru a activa acest shortcut |
+
+### Editare text
+
+| Shortcut                 | Descriere                    | Context                                                                                                       |
+| :----------------------- | :--------------------------- | :------------------------------------------------------------------------------------------------------------ |
+| `Ctrl+K`                 | Șterge până la sfârșitul liniei | Stochează textul șters pentru lipire                                                                        |
+| `Ctrl+U`                 | Șterge întreaga linie        | Stochează textul șters pentru lipire                                                                          |
+| `Ctrl+Y`                 | Lipește textul șters         | Lipește textul șters cu `Ctrl+K` sau `Ctrl+U`                                                                 |
+| `Alt+Y` (după `Ctrl+Y`)  | Ciclează istoricul de lipire | După lipire, ciclează prin textele șterse anterior. Necesită [Option ca Meta](#keyboard-shortcuts) pe macOS    |
+| `Alt+B`                  | Mută cursorul un cuvânt înapoi | Navigare pe cuvinte. Necesită [Option ca Meta](#keyboard-shortcuts) pe macOS                                |
+| `Alt+F`                  | Mută cursorul un cuvânt înainte | Navigare pe cuvinte. Necesită [Option ca Meta](#keyboard-shortcuts) pe macOS                               |
+
+### Temă și afișare
+
+| Shortcut | Descriere                                          | Context                                                                                                      |
+| :------- | :------------------------------------------------- | :----------------------------------------------------------------------------------------------------------- |
+| `Ctrl+T` | Comută evidențierea sintaxei pentru blocurile de cod | Funcționează doar în meniul `/theme`. Controlează dacă codul din răspunsurile lui Claude folosește colorare de sintaxă |
+
+<Note>
+  Evidențierea sintaxei este disponibilă doar în build-ul nativ al Claude Code.
+</Note>
+
+### Input multilinie
+
+| Metodă           | Shortcut       | Context                                                 |
+| :--------------- | :------------- | :------------------------------------------------------ |
+| Escapare rapidă  | `\` + `Enter`  | Funcționează în toate terminalele                       |
+| Implicit macOS   | `Option+Enter` | Implicit pe macOS                                       |
+| Shift+Enter      | `Shift+Enter`  | Funcționează direct în iTerm2, WezTerm, Ghostty, Kitty  |
+| Secvență control | `Ctrl+J`       | Caracter line feed pentru multilinie                     |
+| Mod lipire       | Lipește direct | Pentru blocuri de cod, log-uri                          |
+
+<Tip>
+  Shift+Enter funcționează fără configurare în iTerm2, WezTerm, Ghostty și Kitty. Pentru alte terminale (VS Code, Alacritty, Zed, Warp), rulează `/terminal-setup` pentru a instala binding-ul.
+</Tip>
+
+### Comenzi rapide
+
+| Shortcut       | Descriere         | Note                                                                 |
+| :------------- | :---------------- | :------------------------------------------------------------------- |
+| `/` la început | Comandă sau skill | Vezi [comenzi integrate](#built-in-commands) și [skill-uri](/docs/skills) |
+| `!` la început | Mod Bash          | Rulează comenzi direct și adaugă output-ul execuției la sesiune       |
+| `@`            | Menționare cale fișier | Declanșează autocompletarea căii de fișier                       |
+
+## Comenzi integrate
+
+Comenzile integrate sunt shortcut-uri pentru acțiuni comune. Tabelul de mai jos acoperă comenzile frecvent utilizate dar nu toate opțiunile disponibile. Scrie `/` în Claude Code pentru a vedea lista completă, sau scrie `/` urmat de orice litere pentru a filtra.
+
+Pentru a crea propriile comenzi pe care le poți invoca cu `/`, vezi [skill-uri](/docs/skills).
+
+| Comandă                   | Scop                                                                                                                                                                                                                       |
+| :------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/clear`                  | Șterge istoricul conversației                                                                                                                                                                                              |
+| `/compact [instructions]` | Compactează conversația cu instrucțiuni opționale de focus                                                                                                                                                                 |
+| `/config`                 | Deschide interfața de Setări (tab-ul Config)                                                                                                                                                                               |
+| `/context`                | Vizualizează utilizarea curentă a contextului ca o grilă colorată                                                                                                                                                          |
+| `/cost`                   | Arată statisticile de utilizare a tokenilor. Vezi [ghidul de urmărire a costurilor](/docs/costs#using-the-cost-command) pentru detalii specifice abonamentului.                                                               |
+| `/debug [description]`    | Face debugging la sesiunea curentă citind log-ul de debug al sesiunii. Descrie opțional problema                                                                                                                                   |
+| `/doctor`                 | Verifică sănătatea instalării tale Claude Code                                                                                                                                                                             |
+| `/exit`                   | Ieși din REPL                                                                                                                                                                                                              |
+| `/export [filename]`      | Exportă conversația curentă într-un fișier sau clipboard                                                                                                                                                                   |
+| `/help`                   | Obține ajutor de utilizare                                                                                                                                                                                                 |
+| `/init`                   | Inițializează proiectul cu ghidul `CLAUDE.md`                                                                                                                                                                              |
+| `/mcp`                    | Gestionează conexiunile serverelor MCP și autentificarea OAuth                                                                                                                                                              |
+| `/memory`                 | Editează fișierele de memorie `CLAUDE.md`                                                                                                                                                                                  |
+| `/model`                  | Selectează sau schimbă modelul AI. Cu Opus 4.6, folosește săgețile stânga/dreapta pentru a [ajusta nivelul de efort](/docs/model-config#adjust-effort-level). Schimbarea intră în vigoare imediat fără a aștepta finalizarea răspunsului curent |
+| `/permissions`            | Vizualizează sau actualizează [permisiunile](/docs/permissions#manage-permissions)                                                                                                                                            |
+| `/plan`                   | Intră în plan mode direct din prompt                                                                                                                                                                                       |
+| `/rename <name>`          | Redenumește sesiunea curentă pentru identificare mai ușoară                                                                                                                                                                |
+| `/resume [session]`       | Reia o conversație după ID sau nume, sau deschide selectorul de sesiuni                                                                                                                                                    |
+| `/rewind`                 | Derulează înapoi conversația și/sau codul, sau sumarizează de la un mesaj selectat                                                                                                                                         |
+| `/stats`                  | Vizualizează utilizarea zilnică, istoricul sesiunilor, streak-urile și preferințele de model                                                                                                                                |
+| `/status`                 | Deschide interfața de Setări (tab-ul Status) care arată versiunea, modelul, contul și conectivitatea                                                                                                                       |
+| `/statusline`             | Configurează interfața status line a Claude Code                                                                                                                                                                           |
+| `/copy`                   | Copiază ultimul răspuns al asistentului în clipboard                                                                                                                                                                       |
+| `/tasks`                  | Listează și gestionează task-urile din fundal                                                                                                                                                                              |
+| `/teleport`               | Reia o sesiune remotă de pe claude.ai (doar abonați)                                                                                                                                                                       |
+| `/desktop`                | Transferă sesiunea CLI curentă în aplicația Claude Code Desktop (doar macOS și Windows)                                                                                                                                    |
+| `/theme`                  | Schimbă tema de culori                                                                                                                                                                                                     |
+| `/todos`                  | Listează elementele TODO curente                                                                                                                                                                                           |
+| `/usage`                  | Doar pentru planuri de abonament: arată limitele de utilizare ale planului și statusul rate limit-ului                                                                                                                      |
+
+### Prompt-uri MCP
+
+Serverele MCP pot expune prompt-uri care apar ca comenzi. Acestea folosesc formatul `/mcp__<server>__<prompt>` și sunt descoperite dinamic de la serverele conectate. Vezi [prompt-uri MCP](/docs/mcp#use-mcp-prompts-as-commands) pentru detalii.
+
+## Modul editor Vim
+
+Activează editarea stil vim cu comanda `/vim` sau configurează permanent prin `/config`.
+
+### Schimbarea modurilor
+
+| Comandă | Acțiune                     | Din modul |
+| :------ | :-------------------------- | :-------- |
+| `Esc`   | Intră în modul NORMAL       | INSERT    |
+| `i`     | Inserează înaintea cursorului | NORMAL   |
+| `I`     | Inserează la începutul liniei | NORMAL   |
+| `a`     | Inserează după cursor       | NORMAL    |
+| `A`     | Inserează la sfârșitul liniei | NORMAL   |
+| `o`     | Deschide linie dedesubt     | NORMAL    |
+| `O`     | Deschide linie deasupra     | NORMAL    |
+
+### Navigare (modul NORMAL)
+
+| Comandă         | Acțiune                                              |
+| :-------------- | :--------------------------------------------------- |
+| `h`/`j`/`k`/`l` | Mută stânga/jos/sus/dreapta                         |
+| `w`             | Cuvântul următor                                     |
+| `e`             | Sfârșitul cuvântului                                  |
+| `b`             | Cuvântul anterior                                    |
+| `0`             | Începutul liniei                                     |
+| `$`             | Sfârșitul liniei                                      |
+| `^`             | Primul caracter non-blank                            |
+| `gg`            | Începutul input-ului                                 |
+| `G`             | Sfârșitul input-ului                                  |
+| `f{char}`       | Salt la următoarea apariție a caracterului           |
+| `F{char}`       | Salt la apariția anterioară a caracterului           |
+| `t{char}`       | Salt chiar înainte de următoarea apariție a caracterului |
+| `T{char}`       | Salt chiar după apariția anterioară a caracterului   |
+| `;`             | Repetă ultima mișcare f/F/t/T                       |
+| `,`             | Repetă ultima mișcare f/F/t/T în sens invers        |
+
+<Note>
+  În modul normal vim, dacă cursorul este la începutul sau sfârșitul input-ului și nu se poate muta mai departe, tastele săgeți navighează în schimb istoricul comenzilor.
+</Note>
+
+### Editare (modul NORMAL)
+
+| Comandă        | Acțiune                 |
+| :------------- | :---------------------- |
+| `x`            | Șterge caracter         |
+| `dd`           | Șterge linie            |
+| `D`            | Șterge până la sfârșitul liniei |
+| `dw`/`de`/`db` | Șterge cuvânt/la final/înapoi |
+| `cc`           | Schimbă linia           |
+| `C`            | Schimbă până la sfârșitul liniei |
+| `cw`/`ce`/`cb` | Schimbă cuvânt/la final/înapoi |
+| `yy`/`Y`       | Copiază (yank) linia    |
+| `yw`/`ye`/`yb` | Copiază cuvânt/la final/înapoi |
+| `p`            | Lipește după cursor     |
+| `P`            | Lipește înaintea cursorului |
+| `>>`           | Indentează linia        |
+| `<<`           | Dedentează linia        |
+| `J`            | Unește liniile          |
+| `.`            | Repetă ultima schimbare |
+
+### Obiecte text (modul NORMAL)
+
+Obiectele text funcționează cu operatori precum `d`, `c` și `y`:
+
+| Comandă   | Acțiune                                  |
+| :-------- | :--------------------------------------- |
+| `iw`/`aw` | Interior/în jurul cuvântului             |
+| `iW`/`aW` | Interior/în jurul CUVÂNTULUI (delimitat de spații) |
+| `i"`/`a"` | Interior/în jurul ghilimelelor duble     |
+| `i'`/`a'` | Interior/în jurul ghilimelelor simple    |
+| `i(`/`a(` | Interior/în jurul parantezelor          |
+| `i[`/`a[` | Interior/în jurul parantezelor pătrate  |
+| `i{`/`a{` | Interior/în jurul acoladelor            |
+
+## Istoricul comenzilor
+
+Claude Code menține istoricul comenzilor pentru sesiunea curentă:
+
+* Istoricul este stocat per director de lucru
+* Se șterge cu comanda `/clear`
+* Folosește săgețile Sus/Jos pentru a naviga (vezi shortcut-urile de tastatură de mai sus)
+* **Notă**: Expandarea istoricului (`!`) este dezactivată implicit
+
+### Căutare inversă cu Ctrl+R
+
+Apasă `Ctrl+R` pentru a căuta interactiv prin istoricul comenzilor:
+
+1. **Pornește căutarea**: Apasă `Ctrl+R` pentru a activa căutarea inversă în istoric
+2. **Scrie query-ul**: Introdu text pentru a căuta în comenzile anterioare - termenul de căutare va fi evidențiat în rezultatele potrivite
+3. **Navighează prin potriviri**: Apasă `Ctrl+R` din nou pentru a cicla prin potrivirile mai vechi
+4. **Acceptă potrivirea**:
+   * Apasă `Tab` sau `Esc` pentru a accepta potrivirea curentă și a continua editarea
+   * Apasă `Enter` pentru a accepta și executa comanda imediat
+5. **Anulează căutarea**:
+   * Apasă `Ctrl+C` pentru a anula și a restaura input-ul original
+   * Apasă `Backspace` pe căutare goală pentru a anula
+
+Căutarea afișează comenzile potrivite cu termenul de căutare evidențiat, facilitând găsirea și reutilizarea input-urilor anterioare.
+
+## Comenzi bash în fundal
+
+Claude Code suportă rularea comenzilor bash în fundal, permițându-ți să continui lucrul în timp ce procesele de lungă durată se execută.
+
+### Cum funcționează punerea în fundal
+
+Când Claude Code rulează o comandă în fundal, rulează comanda în background și îți dă imediat un task ID. Claude Code poate răspunde la prompt-uri noi în timp ce comanda continuă să se execute în fundal.
+
+Pentru a rula comenzi în fundal, poți fie:
+
+* Cere-i lui Claude Code să ruleze o comandă în fundal
+* Apasă Ctrl+B pentru a muta o invocare obișnuită a tool-ului Bash în fundal. (Utilizatorii tmux trebuie să apese Ctrl+B de două ori din cauza tastei prefix a tmux-ului.)
+
+**Feature-uri cheie:**
+
+* Output-ul este bufferat și Claude îl poate prelua folosind tool-ul TaskOutput
+* Task-urile din fundal au ID-uri unice pentru urmărire și preluarea output-ului
+* Task-urile din fundal sunt curățate automat când Claude Code se închide
+
+Pentru a dezactiva complet funcționalitatea task-urilor din fundal, setează variabila de mediu `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` la `1`. Vezi [Variabile de mediu](/docs/settings#environment-variables) pentru detalii.
+
+**Comenzi frecvent puse în fundal:**
+
+* Tool-uri de build (webpack, vite, make)
+* Managere de pachete (npm, yarn, pnpm)
+* Test runner-e (jest, pytest)
+* Servere de development
+* Procese de lungă durată (docker, terraform)
+
+### Modul Bash cu prefixul `!`
+
+Rulează comenzi bash direct fără a trece prin Claude prefixând input-ul cu `!`:
+
+```bash 
+! npm test
+! git status
+! ls -la
+```
+
+Modul Bash:
+
+* Adaugă comanda și output-ul ei la contextul conversației
+* Arată progresul și output-ul în timp real
+* Suportă aceeași punere în fundal cu `Ctrl+B` pentru comenzile de lungă durată
+* Nu necesită ca Claude să interpreteze sau să aprobe comanda
+* Suportă autocompletare bazată pe istoric: scrie o comandă parțială și apasă **Tab** pentru a completa din comenzile `!` anterioare din proiectul curent
+
+Acest lucru este util pentru operațiuni shell rapide menținând contextul conversației.
+
+## Sugestii de prompt
+
+Când deschizi prima dată o sesiune, o comandă exemplu apare gri în input-ul de prompt pentru a te ajuta să începi. Claude Code o alege din istoricul git al proiectului tău, așa că reflectă fișierele la care ai lucrat recent.
+
+După ce Claude răspunde, sugestiile continuă să apară bazate pe istoricul conversației tale, precum un pas următor dintr-o cerere cu mai multe părți sau o continuare naturală a workflow-ului tău.
+
+* Apasă **Tab** pentru a accepta sugestia, sau apasă **Enter** pentru a accepta și trimite
+* Începe să scrii pentru a o respinge
+
+Sugestia rulează ca o cerere în fundal care reutilizează cache-ul de prompt al conversației principale, așa că costul suplimentar este minim. Claude Code sare peste generarea sugestiei când cache-ul este rece pentru a evita costurile inutile.
+
+Sugestiile sunt sărite automat după primul turn al unei conversații, în modul non-interactiv și în plan mode.
+
+Pentru a dezactiva complet sugestiile de prompt, setează variabila de mediu sau comută setarea în `/config`:
+
+```bash 
+export CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false
+```
+
+## Lista de task-uri
+
+Când lucrează la sarcini complexe cu mai mulți pași, Claude creează o listă de task-uri pentru a urmări progresul. Task-urile apar în zona de status a terminalului cu statusul fiecăruia: pending, in progress sau done.
+
+* Apasă `Ctrl+T` pentru a comuta vizualizarea listei de task-uri. Afișajul arată până la 10 task-uri simultan
+* Pentru a vedea toate task-urile sau a le șterge, întreabă-l pe Claude direct: „show me all tasks" sau „clear all tasks"
+* Task-urile persistă peste compactări de context, ajutându-l pe Claude să rămână organizat pe proiecte mai mari
+* Pentru a partaja o listă de task-uri între sesiuni, setează `CLAUDE_CODE_TASK_LIST_ID` pentru a folosi un director cu nume în `~/.claude/tasks/`: `CLAUDE_CODE_TASK_LIST_ID=my-project claude`
+* Pentru a reveni la lista TODO anterioară, setează `CLAUDE_CODE_ENABLE_TASKS=false`.
+
+## Statusul review-ului PR
+
+Când lucrezi pe un branch cu un pull request deschis, Claude Code afișează un link PR clickabil în footer (de exemplu, „PR #446"). Link-ul are o linie subliniată colorată indicând starea review-ului:
+
+* Verde: aprobat
+* Galben: review în așteptare
+* Roșu: modificări solicitate
+* Gri: draft
+* Violet: merged
+
+`Cmd+click` (Mac) sau `Ctrl+click` (Windows/Linux) pe link pentru a deschide pull request-ul în browser. Statusul se actualizează automat la fiecare 60 de secunde.
+
+<Note>
+  Statusul PR necesită CLI-ul `gh` instalat și autentificat (`gh auth login`).
+</Note>
+
+## Vezi și
+
+* [Skills](/docs/skills) - Prompt-uri și workflow-uri personalizate
+* [Checkpointing](/docs/checkpointing) - Derulează înapoi editările lui Claude și restaurează stări anterioare
+* [Referința CLI](/docs/cli-reference) - Flag-uri și opțiuni din linia de comandă
+* [Setări](/docs/settings) - Opțiuni de configurare
+* [Gestionarea memoriei](/docs/memory) - Gestionarea fișierelor CLAUDE.md

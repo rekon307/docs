@@ -1,0 +1,128 @@
+---
+title: "Accelerează răspunsurile cu fast mode"
+description: "Obține răspunsuri Opus 4.6 mai rapide în Claude Code activând fast mode."
+---
+
+<Note>
+  Fast mode este în [research preview](#research-preview). Feature-ul, prețurile și disponibilitatea se pot schimba pe baza feedback-ului.
+</Note>
+
+Fast mode este o configurare de mare viteză pentru Claude Opus 4.6, făcând modelul de 2.5 ori mai rapid la un cost mai mare per token. Activează-l cu `/fast` când ai nevoie de viteză pentru muncă interactivă precum iterare rapidă sau debugging live, și dezactivează-l când costul contează mai mult decât latența.
+
+Fast mode nu este un model diferit. Folosește același Opus 4.6 cu o configurare API diferită care prioritizează viteza față de eficiența costurilor. Obții aceeași calitate și capabilități identice, doar răspunsuri mai rapide.
+
+Ce trebuie să știi:
+
+* Folosește `/fast` pentru a activa fast mode în CLI-ul Claude Code. Disponibil și prin `/fast` în extensia Claude Code VS Code.
+* Prețurile fast mode pentru Opus 4.6 încep de la \$30/150 MTok. Fast mode este disponibil cu o reducere de 50% pentru toate planurile până la 11:59pm PT pe 16 februarie.
+* Disponibil tuturor utilizatorilor Claude Code pe planuri de abonament (Pro/Max/Team/Enterprise) și Claude Console.
+* Pentru utilizatorii Claude Code pe planuri de abonament (Pro/Max/Team/Enterprise), fast mode este disponibil doar prin extra usage și nu este inclus în rate limit-urile abonamentului.
+
+Această pagină acoperă cum să [activezi fast mode](#toggle-fast-mode), [compromisul de cost](#understand-the-cost-tradeoff), [când să-l folosești](#decide-when-to-use-fast-mode), [cerințele](#requirements) și [comportamentul rate limit-ului](#handle-rate-limits).
+
+## Activează fast mode
+
+Activează fast mode în oricare din aceste moduri:
+
+* Scrie `/fast` și apasă Tab pentru a activa sau dezactiva
+* Setează `"fastMode": true` în [fișierul tău de setări utilizator](/docs/settings)
+
+Fast mode persistă între sesiuni. Pentru cea mai bună eficiență a costurilor, activează fast mode la începutul unei sesiuni în loc să comuți în mijlocul conversației. Vezi [înțelege compromisul de cost](#understand-the-cost-tradeoff) pentru detalii.
+
+Când activezi fast mode:
+
+* Dacă ești pe un model diferit, Claude Code comută automat la Opus 4.6
+* Vei vedea un mesaj de confirmare: „Fast mode ON"
+* O iconiță mică `↯` apare lângă prompt în timp ce fast mode este activ
+* Rulează `/fast` din nou oricând pentru a verifica dacă fast mode este activat sau dezactivat
+
+Când dezactivezi fast mode cu `/fast` din nou, rămâi pe Opus 4.6. Modelul nu revine la modelul tău anterior. Pentru a comuta la un model diferit, folosește `/model`.
+
+## Înțelege compromisul de cost
+
+Fast mode are prețuri per token mai mari decât Opus 4.6 standard:
+
+| Mod                                  | Input (MTok) | Output (MTok) |
+| ------------------------------------ | ------------ | ------------- |
+| Fast mode pe Opus 4.6 (\<200K)      | \$30         | \$150         |
+| Fast mode pe Opus 4.6 (>200K)       | \$60         | \$225         |
+
+Fast mode este compatibil cu fereastra de context extinsă de 1M tokeni.
+
+Când comuți la fast mode în mijlocul conversației, plătești prețul complet de fast mode pentru tokeni de input care nu sunt în cache pentru întregul context al conversației. Acest lucru costă mai mult decât dacă ai fi activat fast mode de la început.
+
+## Decide când să folosești fast mode
+
+Fast mode este cel mai bun pentru muncă interactivă unde latența răspunsului contează mai mult decât costul:
+
+* Iterare rapidă pe modificări de cod
+* Sesiuni de debugging live
+* Muncă urgentă cu termene strânse
+
+Modul standard este mai bun pentru:
+
+* Task-uri autonome de lungă durată unde viteza contează mai puțin
+* Procesare batch sau pipeline-uri CI/CD
+* Workload-uri sensibile la costuri
+
+### Fast mode vs nivel de efort
+
+Fast mode și nivelul de efort afectează amândouă viteza răspunsului, dar diferit:
+
+| Setare                 | Efect                                                                            |
+| ---------------------- | -------------------------------------------------------------------------------- |
+| **Fast mode**          | Aceeași calitate a modelului, latență mai mică, cost mai mare                    |
+| **Nivel de efort mai mic** | Mai puțin timp de raționament, răspunsuri mai rapide, calitate potențial mai scăzută pe task-uri complexe |
+
+Poți combina ambele: folosește fast mode cu un [nivel de efort](/docs/model-config#adjust-effort-level) mai mic pentru viteză maximă pe task-uri simple.
+
+## Cerințe
+
+Fast mode necesită toate următoarele:
+
+* **Nu este disponibil pe provideri cloud terți**: fast mode nu este disponibil pe Amazon Bedrock, Google Vertex AI sau Microsoft Azure Foundry. Fast mode este disponibil prin API-ul Anthropic Console și pentru planurile de abonament Claude folosind extra usage.
+* **Extra usage activat**: contul tău trebuie să aibă extra usage activat, ceea ce permite facturarea dincolo de utilizarea inclusă în plan. Pentru conturi individuale, activează în [setările de facturare Console](https://platform.claude.com/settings/organization/billing). Pentru Teams și Enterprise, un administrator trebuie să activeze extra usage pentru organizație.
+
+<Note>
+  Utilizarea fast mode este facturată direct la extra usage, chiar dacă ai utilizare rămasă pe plan. Acest lucru înseamnă că tokenii fast mode nu se scad din utilizarea inclusă în plan și sunt taxați la tariful fast mode de la primul token.
+</Note>
+
+* **Activare de administrator pentru Teams și Enterprise**: fast mode este dezactivat implicit pentru organizațiile Teams și Enterprise. Un administrator trebuie să [activeze fast mode](#enable-fast-mode-for-your-organization) explicit înainte ca utilizatorii să poată accesa.
+
+<Note>
+  Dacă administratorul tău nu a activat fast mode pentru organizația ta, comanda `/fast` va arăta „Fast mode has been disabled by your organization."
+</Note>
+
+### Activează fast mode pentru organizația ta
+
+Administratorii pot activa fast mode în:
+
+* **Console** (clienți API): [Preferințe Claude Code](https://platform.claude.com/claude-code/preferences)
+* **Claude AI** (Teams și Enterprise): [Admin Settings > Claude Code](https://claude.ai/admin-settings/claude-code)
+
+## Gestionarea rate limits
+
+Fast mode are rate limits separate față de Opus 4.6 standard. Când atingi rate limit-ul fast mode sau rămâi fără credite extra usage:
+
+1. Fast mode face automat fallback la Opus 4.6 standard
+2. Iconița `↯` devine gri pentru a indica cooldown-ul
+3. Continui să lucrezi la viteza și prețul standard
+4. Când cooldown-ul expiră, fast mode se reactivează automat
+
+Pentru a dezactiva fast mode manual în loc să aștepți cooldown-ul, rulează `/fast` din nou.
+
+## Research preview
+
+Fast mode este un feature de research preview. Asta înseamnă:
+
+* Feature-ul se poate schimba pe baza feedback-ului
+* Disponibilitatea și prețurile pot fi modificate
+* Configurarea API-ului din spate poate evolua
+
+Raportează probleme sau feedback prin canalele obișnuite de suport Anthropic.
+
+## Vezi și
+
+* [Configurarea modelului](/docs/model-config): comută între modele și ajustează nivelurile de efort
+* [Gestionează costurile eficient](/docs/costs): urmărește utilizarea tokenilor și reduce costurile
+* [Configurarea status line](/docs/statusline): afișează informații despre model și context

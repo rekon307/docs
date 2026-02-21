@@ -1,0 +1,378 @@
+---
+title: "Personalizarea scurtăturilor de tastatură"
+description: "Personalizează scurtăturile de tastatură în Claude Code printr-un fișier keybindings.json."
+---
+
+Claude Code suportă scurtături de tastatură personalizabile. Rulează `/keybindings` pentru a crea sau deschide fișierul tău de configurare la `~/.claude/keybindings.json`.
+
+## Fișier de configurare
+
+Fișierul de configurare keybindings este un obiect cu un array `bindings`. Fiecare bloc specifică un context și o mapare de combinații de taste la acțiuni.
+
+<Note>Modificările aduse fișierului keybindings sunt detectate și aplicate automat fără a reporni Claude Code.</Note>
+
+| Câmp       | Descriere                                          |
+| :--------- | :------------------------------------------------- |
+| `$schema`  | URL opțional JSON Schema pentru autocompletare în editor |
+| `$docs`    | URL opțional pentru documentație                   |
+| `bindings` | Array de blocuri de binding-uri pe context         |
+
+Acest exemplu leagă `Ctrl+E` la deschiderea unui editor extern în contextul chat, și dezleagă `Ctrl+U`:
+
+```json 
+{
+  "$schema": "https://www.schemastore.org/claude-code-keybindings.json",
+  "$docs": "https://code.claude.com/docs/en/keybindings",
+  "bindings": [
+    {
+      "context": "Chat",
+      "bindings": {
+        "ctrl+e": "chat:externalEditor",
+        "ctrl+u": null
+      }
+    }
+  ]
+}
+```
+
+## Contexte
+
+Fiecare bloc de binding specifică un **context** în care se aplică binding-urile:
+
+| Context           | Descriere                                        |
+| :---------------- | :----------------------------------------------- |
+| `Global`          | Se aplică peste tot în aplicație                  |
+| `Chat`            | Zona de input principală a chat-ului             |
+| `Autocomplete`    | Meniul de autocompletare este deschis            |
+| `Settings`        | Meniul de setări (închidere doar cu escape)       |
+| `Confirmation`    | Dialoguri de permisiuni și confirmare            |
+| `Tabs`            | Componente de navigare cu tab-uri                |
+| `Help`            | Meniul de ajutor este vizibil                    |
+| `Transcript`      | Vizualizator de transcriere                      |
+| `HistorySearch`   | Modul de căutare în istoric (Ctrl+R)             |
+| `Task`            | Un task rulează în fundal                        |
+| `ThemePicker`     | Dialog de selecție a temei                        |
+| `Attachments`     | Navigare în bara de imagini/atașamente           |
+| `Footer`          | Navigare indicatori footer (task-uri, echipe, diff) |
+| `MessageSelector` | Selecție mesaje în dialogul rewind și sumarizare |
+| `DiffDialog`      | Navigare în vizualizatorul de diff               |
+| `ModelPicker`     | Nivel de efort în selectorul de model            |
+| `Select`          | Componente generice de selecție/listă            |
+| `Plugin`          | Dialog plugin (browse, descoperire, gestionare)  |
+
+## Acțiuni disponibile
+
+Acțiunile urmează formatul `namespace:action`, cum ar fi `chat:submit` pentru a trimite un mesaj sau `app:toggleTodos` pentru a arăta lista de task-uri. Fiecare context are acțiuni specifice disponibile.
+
+### Acțiuni App
+
+Acțiuni disponibile în contextul `Global`:
+
+| Acțiune                | Implicit | Descriere                        |
+| :--------------------- | :------- | :------------------------------- |
+| `app:interrupt`        | Ctrl+C   | Anulează operațiunea curentă     |
+| `app:exit`             | Ctrl+D   | Ieși din Claude Code             |
+| `app:toggleTodos`      | Ctrl+T   | Comută vizibilitatea listei de task-uri |
+| `app:toggleTranscript` | Ctrl+O   | Comută transcrierea detaliată    |
+
+### Acțiuni Istoric
+
+Acțiuni pentru navigarea în istoricul comenzilor:
+
+| Acțiune            | Implicit | Descriere                     |
+| :----------------- | :------- | :---------------------------- |
+| `history:search`   | Ctrl+R   | Deschide căutarea în istoric  |
+| `history:previous` | Up       | Elementul anterior din istoric |
+| `history:next`     | Down     | Elementul următor din istoric  |
+
+### Acțiuni Chat
+
+Acțiuni disponibile în contextul `Chat`:
+
+| Acțiune               | Implicit                  | Descriere                    |
+| :-------------------- | :------------------------ | :--------------------------- |
+| `chat:cancel`         | Escape                    | Anulează input-ul curent     |
+| `chat:cycleMode`      | Shift+Tab\*               | Ciclează modurile de permisiuni |
+| `chat:modelPicker`    | Cmd+P / Meta+P            | Deschide selectorul de model |
+| `chat:thinkingToggle` | Cmd+T / Meta+T            | Comută gândirea extinsă      |
+| `chat:submit`         | Enter                     | Trimite mesajul              |
+| `chat:undo`           | Ctrl+\_                   | Anulează ultima acțiune      |
+| `chat:externalEditor` | Ctrl+G                    | Deschide în editor extern    |
+| `chat:stash`          | Ctrl+S                    | Pune deoparte prompt-ul curent |
+| `chat:imagePaste`     | Ctrl+V (Alt+V pe Windows) | Lipește imagine              |
+
+\*Pe Windows fără mod VT (Node \<24.2.0/\<22.17.0, Bun \<1.2.23), implicit este Meta+M.
+
+### Acțiuni Autocomplete
+
+Acțiuni disponibile în contextul `Autocomplete`:
+
+| Acțiune                 | Implicit | Descriere              |
+| :---------------------- | :------- | :--------------------- |
+| `autocomplete:accept`   | Tab      | Acceptă sugestia       |
+| `autocomplete:dismiss`  | Escape   | Închide meniul         |
+| `autocomplete:previous` | Up       | Sugestia anterioară    |
+| `autocomplete:next`     | Down     | Sugestia următoare     |
+
+### Acțiuni Confirmare
+
+Acțiuni disponibile în contextul `Confirmation`:
+
+| Acțiune                     | Implicit  | Descriere                       |
+| :-------------------------- | :-------- | :------------------------------ |
+| `confirm:yes`               | Y, Enter  | Confirmă acțiunea               |
+| `confirm:no`                | N, Escape | Refuză acțiunea                 |
+| `confirm:previous`          | Up        | Opțiunea anterioară             |
+| `confirm:next`              | Down      | Opțiunea următoare              |
+| `confirm:nextField`         | Tab       | Câmpul următor                  |
+| `confirm:previousField`     | (nelegat) | Câmpul anterior                 |
+| `confirm:cycleMode`         | Shift+Tab | Ciclează modurile de permisiuni |
+| `confirm:toggleExplanation` | Ctrl+E    | Comută explicația permisiunilor |
+
+### Acțiuni Permisiuni
+
+Acțiuni disponibile în contextul `Confirmation` pentru dialoguri de permisiuni:
+
+| Acțiune                  | Implicit | Descriere                              |
+| :----------------------- | :------- | :------------------------------------- |
+| `permission:toggleDebug` | Ctrl+D   | Comută informațiile de debug permisiuni |
+
+### Acțiuni Transcriere
+
+Acțiuni disponibile în contextul `Transcript`:
+
+| Acțiune                    | Implicit       | Descriere                     |
+| :------------------------- | :------------- | :---------------------------- |
+| `transcript:toggleShowAll` | Ctrl+E         | Comută afișarea completă      |
+| `transcript:exit`          | Ctrl+C, Escape | Ieși din vizualizarea transcrierii |
+
+### Acțiuni Căutare Istoric
+
+Acțiuni disponibile în contextul `HistorySearch`:
+
+| Acțiune                 | Implicit    | Descriere                |
+| :---------------------- | :---------- | :----------------------- |
+| `historySearch:next`    | Ctrl+R      | Următoarea potrivire     |
+| `historySearch:accept`  | Escape, Tab | Acceptă selecția         |
+| `historySearch:cancel`  | Ctrl+C      | Anulează căutarea        |
+| `historySearch:execute` | Enter       | Execută comanda selectată |
+
+### Acțiuni Task
+
+Acțiuni disponibile în contextul `Task`:
+
+| Acțiune           | Implicit | Descriere                      |
+| :---------------- | :------- | :----------------------------- |
+| `task:background` | Ctrl+B   | Trimite task-ul curent în fundal |
+
+### Acțiuni Temă
+
+Acțiuni disponibile în contextul `ThemePicker`:
+
+| Acțiune                          | Implicit | Descriere                         |
+| :------------------------------- | :------- | :-------------------------------- |
+| `theme:toggleSyntaxHighlighting` | Ctrl+T   | Comută evidențierea sintaxei      |
+
+### Acțiuni Ajutor
+
+Acțiuni disponibile în contextul `Help`:
+
+| Acțiune        | Implicit | Descriere            |
+| :------------- | :------- | :------------------- |
+| `help:dismiss` | Escape   | Închide meniul ajutor |
+
+### Acțiuni Tab-uri
+
+Acțiuni disponibile în contextul `Tabs`:
+
+| Acțiune         | Implicit        | Descriere       |
+| :-------------- | :-------------- | :-------------- |
+| `tabs:next`     | Tab, Right      | Tab-ul următor  |
+| `tabs:previous` | Shift+Tab, Left | Tab-ul anterior |
+
+### Acțiuni Atașamente
+
+Acțiuni disponibile în contextul `Attachments`:
+
+| Acțiune                | Implicit          | Descriere                    |
+| :--------------------- | :---------------- | :--------------------------- |
+| `attachments:next`     | Right             | Atașamentul următor          |
+| `attachments:previous` | Left              | Atașamentul anterior         |
+| `attachments:remove`   | Backspace, Delete | Elimină atașamentul selectat |
+| `attachments:exit`     | Down, Escape      | Ieși din bara de atașamente  |
+
+### Acțiuni Footer
+
+Acțiuni disponibile în contextul `Footer`:
+
+| Acțiune                 | Implicit | Descriere                        |
+| :---------------------- | :------- | :------------------------------- |
+| `footer:next`           | Right    | Elementul următor din footer     |
+| `footer:previous`       | Left     | Elementul anterior din footer    |
+| `footer:openSelected`   | Enter    | Deschide elementul selectat      |
+| `footer:clearSelection` | Escape   | Șterge selecția din footer       |
+
+### Acțiuni Selector Mesaje
+
+Acțiuni disponibile în contextul `MessageSelector`:
+
+| Acțiune                  | Implicit                                          | Descriere             |
+| :----------------------- | :------------------------------------------------ | :-------------------- |
+| `messageSelector:up`     | Up, K                                             | Mișcare în sus        |
+| `messageSelector:down`   | Down, J                                           | Mișcare în jos        |
+| `messageSelector:top`    | Ctrl+Up, Shift+Up, Meta+Up, Shift+K              | Salt la început       |
+| `messageSelector:bottom` | Ctrl+Down, Shift+Down, Meta+Down, Shift+J         | Salt la sfârșit       |
+| `messageSelector:select` | Enter                                             | Selectează mesajul    |
+
+### Acțiuni Diff
+
+Acțiuni disponibile în contextul `DiffDialog`:
+
+| Acțiune               | Implicit           | Descriere                       |
+| :-------------------- | :----------------- | :------------------------------ |
+| `diff:dismiss`        | Escape             | Închide vizualizatorul diff     |
+| `diff:previousSource` | Left               | Sursa diff anterioară           |
+| `diff:nextSource`     | Right              | Sursa diff următoare            |
+| `diff:previousFile`   | Up                 | Fișierul anterior din diff      |
+| `diff:nextFile`       | Down               | Fișierul următor din diff       |
+| `diff:viewDetails`    | Enter              | Vizualizează detaliile diff     |
+| `diff:back`           | (specific contextului) | Înapoi în vizualizatorul diff |
+
+### Acțiuni Selector Model
+
+Acțiuni disponibile în contextul `ModelPicker`:
+
+| Acțiune                      | Implicit | Descriere                   |
+| :--------------------------- | :------- | :-------------------------- |
+| `modelPicker:decreaseEffort` | Left     | Scade nivelul de efort      |
+| `modelPicker:increaseEffort` | Right    | Crește nivelul de efort     |
+
+### Acțiuni Select
+
+Acțiuni disponibile în contextul `Select`:
+
+| Acțiune           | Implicit        | Descriere           |
+| :---------------- | :-------------- | :------------------ |
+| `select:next`     | Down, J, Ctrl+N | Opțiunea următoare  |
+| `select:previous` | Up, K, Ctrl+P   | Opțiunea anterioară |
+| `select:accept`   | Enter           | Acceptă selecția    |
+| `select:cancel`   | Escape          | Anulează selecția   |
+
+### Acțiuni Plugin
+
+Acțiuni disponibile în contextul `Plugin`:
+
+| Acțiune          | Implicit | Descriere                      |
+| :--------------- | :------- | :----------------------------- |
+| `plugin:toggle`  | Space    | Comută selecția plugin-ului    |
+| `plugin:install` | I        | Instalează plugin-urile selectate |
+
+### Acțiuni Setări
+
+Acțiuni disponibile în contextul `Settings`:
+
+| Acțiune           | Implicit | Descriere                                 |
+| :---------------- | :------- | :---------------------------------------- |
+| `settings:search` | /        | Intră în modul de căutare                 |
+| `settings:retry`  | R        | Reîncearcă încărcarea datelor de utilizare (la eroare) |
+
+## Sintaxa combinațiilor de taste
+
+### Modificatori
+
+Folosește taste modificatoare cu separatorul `+`:
+
+* `ctrl` sau `control` - Tasta Control
+* `alt`, `opt` sau `option` - Tasta Alt/Option
+* `shift` - Tasta Shift
+* `meta`, `cmd` sau `command` - Tasta Meta/Command
+
+De exemplu:
+
+```
+ctrl+k          Tastă simplă cu modificator
+shift+tab       Shift + Tab
+meta+p          Command/Meta + P
+ctrl+shift+c    Modificatori multipli
+```
+
+### Litere majuscule
+
+O literă majusculă de sine stătătoare implică Shift. De exemplu, `K` este echivalent cu `shift+k`. Aceasta este utilă pentru binding-uri în stil vim unde literele majuscule și minuscule au semnificații diferite.
+
+Literele majuscule cu modificatori (de ex., `ctrl+K`) sunt tratate ca stilistice și **nu** implică Shift — `ctrl+K` este identic cu `ctrl+k`.
+
+### Acorduri
+
+Acordurile sunt secvențe de combinații de taste separate prin spații:
+
+```
+ctrl+k ctrl+s   Apasă Ctrl+K, eliberează, apoi Ctrl+S
+```
+
+### Taste speciale
+
+* `escape` sau `esc` - Tasta Escape
+* `enter` sau `return` - Tasta Enter
+* `tab` - Tasta Tab
+* `space` - Bara de spațiu
+* `up`, `down`, `left`, `right` - Tastele săgeți
+* `backspace`, `delete` - Tastele de ștergere
+
+## Dezlegarea scurtăturilor implicite
+
+Setează o acțiune la `null` pentru a dezlega o scurtătură implicită:
+
+```json 
+{
+  "bindings": [
+    {
+      "context": "Chat",
+      "bindings": {
+        "ctrl+s": null
+      }
+    }
+  ]
+}
+```
+
+## Scurtături rezervate
+
+Aceste scurtături nu pot fi reatribuite:
+
+| Scurtătură | Motiv                          |
+| :--------- | :----------------------------- |
+| Ctrl+C     | Întrerupere/anulare hardcoded  |
+| Ctrl+D     | Ieșire hardcoded               |
+
+## Conflicte cu terminalul
+
+Unele scurtături pot intra în conflict cu multiplexoarele de terminal:
+
+| Scurtătură | Conflict                                       |
+| :--------- | :--------------------------------------------- |
+| Ctrl+B     | Prefix tmux (apasă de două ori pentru a trimite) |
+| Ctrl+A     | Prefix GNU screen                              |
+| Ctrl+Z     | Suspendare proces Unix (SIGTSTP)               |
+
+## Interacțiunea cu modul Vim
+
+Când modul vim este activat (`/vim`), keybinding-urile și modul vim operează independent:
+
+* **Modul vim** gestionează input-ul la nivel de câmp text (mișcarea cursorului, moduri, mișcări)
+* **Keybinding-urile** gestionează acțiuni la nivel de componentă (comutare todo-uri, trimitere etc.)
+* Tasta Escape în modul vim comută din INSERT în NORMAL; nu declanșează `chat:cancel`
+* Majoritatea scurtăturilor Ctrl+tastă trec prin modul vim către sistemul de keybinding-uri
+* În modul NORMAL vim, `?` arată meniul de ajutor (comportament vim)
+
+## Validare
+
+Claude Code validează keybinding-urile tale și arată avertismente pentru:
+
+* Erori de parsare (JSON sau structură invalidă)
+* Nume de context invalide
+* Conflicte cu scurtături rezervate
+* Conflicte cu multiplexoare de terminal
+* Binding-uri duplicate în același context
+
+Rulează `/doctor` pentru a vedea orice avertismente legate de keybinding-uri.

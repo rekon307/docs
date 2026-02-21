@@ -1,0 +1,171 @@
+---
+title: "Configurarea LLM gateway"
+description: "Află cum să configurezi Claude Code pentru a funcționa cu soluții de LLM gateway. Acoperă cerințele gateway-ului, configurarea autentificării, selectarea modelelor și setup-ul endpoint-urilor specifice fiecărui provider."
+---
+
+LLM gateway-urile sunt un strat proxy centralizat între Claude Code și furnizorii de modele, care de obicei asigură:
+
+* **Autentificare centralizată** - Un singur punct pentru gestionarea cheilor API
+* **Urmărirea utilizării** - Monitorizează utilizarea pe echipe și proiecte
+* **Controlul costurilor** - Implementează bugete și limite de rată
+* **Audit logging** - Urmărește toate interacțiunile cu modelele pentru conformitate
+* **Rutarea modelelor** - Schimbă între furnizori fără modificări de cod
+
+## Cerințe gateway
+
+Pentru ca un LLM gateway să funcționeze cu Claude Code, trebuie să îndeplinească următoarele cerințe:
+
+**Format API**
+
+Gateway-ul trebuie să expună clienților cel puțin unul dintre următoarele formate API:
+
+1. **Anthropic Messages**: `/v1/messages`, `/v1/messages/count_tokens`
+   * Trebuie să transmită header-ele de request: `anthropic-beta`, `anthropic-version`
+
+2. **Bedrock InvokeModel**: `/invoke`, `/invoke-with-response-stream`
+   * Trebuie să păstreze câmpurile din body-ul request-ului: `anthropic_beta`, `anthropic_version`
+
+3. **Vertex rawPredict**: `:rawPredict`, `:streamRawPredict`, `/count-tokens:rawPredict`
+   * Trebuie să transmită header-ele de request: `anthropic-beta`, `anthropic-version`
+
+Dacă header-ele nu sunt transmise sau câmpurile din body nu sunt păstrate, funcționalitatea poate fi redusă sau feature-urile Claude Code pot deveni inutilizabile.
+
+<Note>
+  Claude Code determină ce feature-uri să activeze pe baza formatului API. Când folosești formatul Anthropic Messages cu Bedrock sau Vertex, poate fi necesar să setezi variabila de mediu `CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1`.
+</Note>
+
+## Configurare
+
+### Selectarea modelului
+
+Implicit, Claude Code va folosi nume standard de model pentru formatul API selectat.
+
+Dacă ai configurat nume personalizate de model în gateway-ul tău, folosește variabilele de mediu documentate în [Configurarea modelelor](/docs/model-config) pentru a corespunde numelor tale personalizate.
+
+## Configurare LiteLLM
+
+<Note>
+  LiteLLM este un serviciu proxy terță parte. Anthropic nu recomandă, nu întreține și nu auditează securitatea sau funcționalitatea LiteLLM. Acest ghid este oferit doar pentru referință și s-ar putea să devină depășit. Folosește-l la discreția ta.
+</Note>
+
+### Cerințe preliminare
+
+* Claude Code actualizat la ultima versiune
+* LiteLLM Proxy Server instalat și accesibil
+* Acces la modelele Claude prin furnizorul ales
+
+### Setup de bază LiteLLM
+
+**Configurează Claude Code**:
+
+#### Metode de autentificare
+
+##### Cheie API statică
+
+Cea mai simplă metodă folosind o cheie API fixă:
+
+```bash 
+# Set in environment
+export ANTHROPIC_AUTH_TOKEN=sk-litellm-static-key
+
+# Or in Claude Code settings
+{
+  "env": {
+    "ANTHROPIC_AUTH_TOKEN": "sk-litellm-static-key"
+  }
+}
+```
+
+Această valoare va fi trimisă ca header `Authorization`.
+
+##### Cheie API dinamică cu helper
+
+Pentru chei rotative sau autentificare per utilizator:
+
+1. Creează un script helper pentru cheia API:
+
+```bash 
+#!/bin/bash
+# ~/bin/get-litellm-key.sh
+
+# Example: Fetch key from vault
+vault kv get -field=api_key secret/litellm/claude-code
+
+# Example: Generate JWT token
+jwt encode \
+  --secret="${JWT_SECRET}" \
+  --exp="+1h" \
+  '{"user":"'${USER}'","team":"engineering"}'
+```
+
+2. Configurează setările Claude Code pentru a folosi helper-ul:
+
+```json 
+{
+  "apiKeyHelper": "~/bin/get-litellm-key.sh"
+}
+```
+
+3. Setează intervalul de reîmprospătare a token-ului:
+
+```bash 
+# Refresh every hour (3600000 ms)
+export CLAUDE_CODE_API_KEY_HELPER_TTL_MS=3600000
+```
+
+Această valoare va fi trimisă ca header-e `Authorization` și `X-Api-Key`. `apiKeyHelper` are prioritate mai mică decât `ANTHROPIC_AUTH_TOKEN` sau `ANTHROPIC_API_KEY`.
+
+#### Endpoint unificat (recomandat)
+
+Folosind [endpoint-ul în format Anthropic](https://docs.litellm.ai/docs/anthropic_unified) al LiteLLM:
+
+```bash 
+export ANTHROPIC_BASE_URL=https://litellm-server:4000
+```
+
+**Beneficiile endpoint-ului unificat față de endpoint-urile pass-through:**
+
+* Load balancing
+* Fallback-uri
+* Suport consistent pentru urmărirea costurilor și urmărirea utilizatorilor finali
+
+#### Endpoint-uri pass-through specifice fiecărui provider (alternativă)
+
+##### Claude API prin LiteLLM
+
+Folosind [endpoint pass-through](https://docs.litellm.ai/docs/pass_through/anthropic_completion):
+
+```bash 
+export ANTHROPIC_BASE_URL=https://litellm-server:4000/anthropic
+```
+
+##### Amazon Bedrock prin LiteLLM
+
+Folosind [endpoint pass-through](https://docs.litellm.ai/docs/pass_through/bedrock):
+
+```bash 
+export ANTHROPIC_BEDROCK_BASE_URL=https://litellm-server:4000/bedrock
+export CLAUDE_CODE_SKIP_BEDROCK_AUTH=1
+export CLAUDE_CODE_USE_BEDROCK=1
+```
+
+##### Google Vertex AI prin LiteLLM
+
+Folosind [endpoint pass-through](https://docs.litellm.ai/docs/pass_through/vertex_ai):
+
+```bash 
+export ANTHROPIC_VERTEX_BASE_URL=https://litellm-server:4000/vertex_ai/v1
+export ANTHROPIC_VERTEX_PROJECT_ID=your-gcp-project-id
+export CLAUDE_CODE_SKIP_VERTEX_AUTH=1
+export CLAUDE_CODE_USE_VERTEX=1
+export CLOUD_ML_REGION=us-east5
+```
+
+Pentru informații mai detaliate, consultă [documentația LiteLLM](https://docs.litellm.ai/).
+
+## Resurse suplimentare
+
+* [Documentație LiteLLM](https://docs.litellm.ai/)
+* [Setări Claude Code](/docs/settings)
+* [Configurare rețea enterprise](/docs/network-config)
+* [Prezentare integrări terțe părți](/docs/third-party-integrations)

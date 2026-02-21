@@ -1,0 +1,296 @@
+---
+title: "Gestionarea memoriei lui Claude"
+description: "Învață cum să gestionezi memoria Claude Code între sesiuni folosind diferite tipuri de memorie și bune practici."
+---
+
+Claude Code are două tipuri de memorie care persistă între sesiuni:
+
+* **Memorie automată**: Claude salvează automat context util precum pattern-uri de proiect, comenzi cheie și preferințele tale. Aceasta persistă între sesiuni.
+* **Fișiere CLAUDE.md**: Fișiere Markdown pe care le scrii și le întreții cu instrucțiuni, reguli și preferințe pe care Claude să le urmeze.
+
+Ambele sunt încărcate în contextul lui Claude la începutul fiecărei sesiuni, deși memoria automată încarcă doar primele 200 de linii ale fișierului principal.
+
+## Determinarea tipului de memorie
+
+Claude Code oferă mai multe locații de memorie într-o structură ierarhică, fiecare servind un scop diferit:
+
+| Tipul memoriei             | Locație                                                                                                                                                             | Scop                                                | Exemple de cazuri de utilizare                                                | Partajat cu                         |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------- | ----------------------------------- |
+| **Politică gestionată**    | • macOS: `/Library/Application Support/ClaudeCode/CLAUDE.md`<br />• Linux: `/etc/claude-code/CLAUDE.md`<br />• Windows: `C:\Program Files\ClaudeCode\CLAUDE.md`     | Instrucțiuni la nivel de organizație gestionate de IT/DevOps | Standarde de cod ale companiei, politici de securitate, cerințe de conformitate | Toți utilizatorii din organizație   |
+| **Memorie de proiect**     | `./CLAUDE.md` sau `./.claude/CLAUDE.md`                                                                                                                             | Instrucțiuni partajate cu echipa pentru proiect      | Arhitectura proiectului, standarde de cod, workflow-uri comune                | Membrii echipei prin controlul sursei |
+| **Reguli de proiect**      | `./.claude/rules/*.md`                                                                                                                                              | Instrucțiuni modulare, specifice pe subiect          | Ghiduri specifice limbajului, convenții de testare, standarde API             | Membrii echipei prin controlul sursei |
+| **Memorie utilizator**     | `~/.claude/CLAUDE.md`                                                                                                                                               | Preferințe personale pentru toate proiectele         | Preferințe de stil cod, scurtături personale de tool-uri                      | Doar tu (toate proiectele)          |
+| **Memorie de proiect (local)** | `./CLAUDE.local.md`                                                                                                                                             | Preferințe personale specifice proiectului           | URL-urile tale de sandbox, date de test preferate                             | Doar tu (proiectul curent)          |
+| **Memorie automată**       | `~/.claude/projects/<project>/memory/`                                                                                                                              | Notele și descoperirile automate ale lui Claude      | Pattern-uri de proiect, insight-uri de debugging, note de arhitectură        | Doar tu (per proiect)               |
+
+Fișierele CLAUDE.md din ierarhia de directoare deasupra directorului de lucru sunt încărcate integral la lansare. Fișierele CLAUDE.md din directoare copil se încarcă la cerere când Claude citește fișiere din acele directoare. Memoria automată încarcă doar primele 200 de linii ale `MEMORY.md`. Instrucțiunile mai specifice au prioritate față de cele mai generale.
+
+<Note>
+  Fișierele CLAUDE.local.md sunt adăugate automat la .gitignore, făcându-le ideale pentru preferințe private specifice proiectului care nu ar trebui comise în controlul versiunilor.
+</Note>
+
+## Memorie automată
+
+Memoria automată este un folder dedicat unde Claude își salvează descoperiri, pattern-uri și insight-uri pe măsură ce lucrează. Spre deosebire de fișierele CLAUDE.md care conțin instrucțiuni pe care tu le scrii pentru Claude, memoria automată conține note pe care Claude și le scrie singur pe baza a ceea ce descoperă în timpul sesiunilor.
+
+<Note>
+  Memoria automată este în curs de lansare treptată. Dacă nu vezi memoria automată, poți opta prin setarea `CLAUDE_CODE_DISABLE_AUTO_MEMORY=0` în mediul tău.
+</Note>
+
+### Ce își amintește Claude
+
+Pe măsură ce Claude lucrează, poate salva lucruri precum:
+
+* Pattern-uri de proiect: comenzi de build, convenții de testare, preferințe de stil cod
+* Insight-uri de debugging: soluții la probleme dificile, cauze comune de erori
+* Note de arhitectură: fișiere cheie, relații între module, abstracții importante
+* Preferințele tale: stil de comunicare, obiceiuri de workflow, alegeri de tool-uri
+
+### Unde este stocată memoria automată
+
+Fiecare proiect primește propriul director de memorie la `~/.claude/projects/<project>/memory/`. Calea `<project>` este derivată din rădăcina repository-ului git, deci toate subdirectoarele din același repo partajează un singur director de memorie automată. Git worktree-urile primesc directoare de memorie separate. În afara unui repo git, se folosește directorul de lucru.
+
+Directorul conține un fișier principal `MEMORY.md` și fișiere opționale pe subiecte:
+
+```text 
+~/.claude/projects/<project>/memory/
+├── MEMORY.md          # Index concis, încărcat în fiecare sesiune
+├── debugging.md       # Note detaliate despre pattern-uri de debugging
+├── api-conventions.md # Decizii de design API
+└── ...                # Orice alte fișiere pe subiecte create de Claude
+```
+
+`MEMORY.md` acționează ca un index al directorului de memorie. Claude citește și scrie fișiere în acest director pe parcursul sesiunii, folosind `MEMORY.md` pentru ca să știe ce e stocat unde.
+
+### Cum funcționează
+
+* Primele 200 de linii ale `MEMORY.md` sunt încărcate în system prompt-ul lui Claude la începutul fiecărei sesiuni. Conținutul de peste 200 de linii nu este încărcat automat, iar Claude este instruit să-l mențină concis mutând notele detaliate în fișiere separate pe subiecte.
+* Fișierele pe subiecte precum `debugging.md` sau `patterns.md` nu sunt încărcate la pornire. Claude le citește la cerere folosind tool-urile standard de fișiere când are nevoie de informații.
+* Claude citește și scrie fișiere de memorie în timpul sesiunii tale, deci vei vedea actualizările de memorie întâmplându-se pe măsură ce lucrezi.
+
+### Gestionarea memoriei automate
+
+Fișierele de memorie automată sunt fișiere markdown pe care le poți edita oricând. Folosește `/memory` pentru a deschide selectorul de fișiere, care include punctul tău de intrare al memoriei automate alături de fișierele CLAUDE.md.
+
+Pentru a-i cere lui Claude să salveze ceva specific, spune-i direct: „ține minte că folosim pnpm, nu npm" sau „salvează în memorie că testele API necesită o instanță locală Redis".
+
+Când nici o variabilă nu este setată, memoria automată urmează lansarea treptată. Numele variabilei folosește logica de dublu negativ: `DISABLE=0` înseamnă „nu dezactiva" și forțează pornirea memoriei automate.
+
+```bash 
+export CLAUDE_CODE_DISABLE_AUTO_MEMORY=1  # Forțare oprire
+export CLAUDE_CODE_DISABLE_AUTO_MEMORY=0  # Forțare pornire
+```
+
+## Importuri CLAUDE.md
+
+Fișierele CLAUDE.md pot importa fișiere suplimentare folosind sintaxa `@path/to/import`. Următorul exemplu importă 3 fișiere:
+
+```
+See @README for project overview and @package.json for available npm commands for this project.
+
+# Additional Instructions
+- git workflow @docs/git-instructions.md
+```
+
+Sunt permise atât căi relative cât și absolute. Căile relative se rezolvă relativ la fișierul care conține importul, nu la directorul de lucru. Pentru preferințe private per proiect care nu ar trebui comise în controlul versiunilor, preferă `CLAUDE.local.md`: este încărcat automat și adăugat la `.gitignore`.
+
+Dacă lucrezi pe mai multe git worktree-uri, `CLAUDE.local.md` există doar într-unul. Folosește un import din directorul home în schimb pentru ca toate worktree-urile să partajeze aceleași instrucțiuni personale:
+
+```
+# Individual Preferences
+- @~/.claude/my-project-instructions.md
+```
+
+<Warning>
+  Prima dată când Claude Code întâlnește importuri externe într-un proiect, arată un dialog de aprobare listând fișierele specifice. Aprobă pentru a le încărca; refuză pentru a le sări. Aceasta este o decizie unică per proiect: odată refuzată, dialogul nu reapare și importurile rămân dezactivate.
+</Warning>
+
+Pentru a evita coliziuni potențiale, importurile nu sunt evaluate în interiorul span-urilor și blocurilor de cod markdown.
+
+```
+This code span will not be treated as an import: `@anthropic-ai/claude-code`
+```
+
+Fișierele importate pot importa recursiv fișiere suplimentare, cu o adâncime maximă de 5 salturi. Poți vedea ce fișiere de memorie sunt încărcate rulând comanda `/memory`.
+
+## Cum caută Claude memoriile
+
+Claude Code citește memoriile recursiv: pornind din cwd, Claude Code urcă recursiv până la (dar fără a include) directorul rădăcină */* și citește orice fișiere CLAUDE.md sau CLAUDE.local.md pe care le găsește. Aceasta este deosebit de convenabilă când lucrezi în repository-uri mari unde rulezi Claude Code în *foo/bar/*, și ai memorii atât în *foo/CLAUDE.md* cât și în *foo/bar/CLAUDE.md*.
+
+Claude va descoperi și fișiere CLAUDE.md imbricate în subarborii din directorul tău curent de lucru. În loc să le încarce la lansare, sunt incluse doar când Claude citește fișiere din acele subarbori.
+
+### Încărcarea memoriei din directoare suplimentare
+
+Flag-ul `--add-dir` oferă lui Claude acces la directoare suplimentare în afara directorului principal de lucru. Implicit, fișierele CLAUDE.md din aceste directoare nu sunt încărcate.
+
+Pentru a încărca și fișierele de memorie (CLAUDE.md, .claude/CLAUDE.md și .claude/rules/\*.md) din directoarele suplimentare, setează variabila de mediu `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD`:
+
+```bash 
+CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1 claude --add-dir ../shared-config
+```
+
+## Editarea directă a memoriilor cu `/memory`
+
+Folosește comanda `/memory` în timpul unei sesiuni pentru a deschide orice fișier de memorie în editorul tău de sistem pentru adăugiri sau organizare mai extinse.
+
+## Configurarea memoriei de proiect
+
+Să presupunem că vrei să configurezi un fișier CLAUDE.md pentru a stoca informații importante ale proiectului, convenții și comenzi folosite frecvent. Memoria de proiect poate fi stocată fie în `./CLAUDE.md`, fie în `./.claude/CLAUDE.md`.
+
+Inițializează un CLAUDE.md pentru codebase-ul tău cu următoarea comandă:
+
+```
+> /init
+```
+
+<Tip>
+  Sfaturi:
+
+  * Include comenzile folosite frecvent (build, test, lint) pentru a evita căutări repetate
+  * Documentează preferințele de stil cod și convențiile de denumire
+  * Adaugă pattern-uri arhitecturale importante specifice proiectului tău
+  * Memoriile CLAUDE.md pot fi folosite atât pentru instrucțiuni partajate cu echipa, cât și pentru preferințele tale individuale.
+</Tip>
+
+## Reguli modulare cu `.claude/rules/`
+
+Pentru proiecte mai mari, poți organiza instrucțiunile în mai multe fișiere folosind directorul `.claude/rules/`. Aceasta permite echipelor să mențină fișiere de reguli focusate și bine organizate în loc de un singur CLAUDE.md mare.
+
+### Structura de bază
+
+Plasează fișiere markdown în directorul `.claude/rules/` al proiectului tău:
+
+```
+your-project/
+├── .claude/
+│   ├── CLAUDE.md           # Instrucțiunile principale ale proiectului
+│   └── rules/
+│       ├── code-style.md   # Ghiduri de stil cod
+│       ├── testing.md      # Convenții de testare
+│       └── security.md     # Cerințe de securitate
+```
+
+Toate fișierele `.md` din `.claude/rules/` sunt încărcate automat ca memorie de proiect, cu aceeași prioritate ca `.claude/CLAUDE.md`.
+
+### Reguli specifice căilor
+
+Regulile pot fi delimitate la fișiere specifice folosind frontmatter YAML cu câmpul `paths`. Aceste reguli condiționale se aplică doar când Claude lucrează cu fișiere care se potrivesc pattern-urilor specificate.
+
+```markdown 
+---
+paths:
+  - "src/api/**/*.ts"
+---
+
+# Reguli de Development API
+
+- Toate endpoint-urile API trebuie să includă validare de input
+- Folosește formatul standard de răspuns la erori
+- Include comentarii de documentație OpenAPI
+```
+
+Regulile fără un câmp `paths` sunt încărcate necondiționat și se aplică tuturor fișierelor.
+
+### Pattern-uri glob
+
+Câmpul `paths` suportă pattern-uri glob standard:
+
+| Pattern                | Potrivește                                    |
+| ---------------------- | --------------------------------------------- |
+| `**/*.ts`              | Toate fișierele TypeScript din orice director  |
+| `src/**/*`             | Toate fișierele din directorul `src/`          |
+| `*.md`                 | Fișiere Markdown din rădăcina proiectului      |
+| `src/components/*.tsx` | Componente React într-un director specific     |
+
+Poți specifica mai multe pattern-uri:
+
+```markdown 
+---
+paths:
+  - "src/**/*.ts"
+  - "lib/**/*.ts"
+  - "tests/**/*.test.ts"
+---
+```
+
+Expandarea cu acolade este suportată pentru potrivirea mai multor extensii sau directoare:
+
+```markdown 
+---
+paths:
+  - "src/**/*.{ts,tsx}"
+  - "{src,lib}/**/*.ts"
+---
+
+# Reguli TypeScript/React
+```
+
+Aceasta expandează `src/**/*.{ts,tsx}` pentru a potrivi atât fișierele `.ts` cât și `.tsx`.
+
+### Subdirectoare
+
+Regulile pot fi organizate în subdirectoare pentru o structură mai bună:
+
+```
+.claude/rules/
+├── frontend/
+│   ├── react.md
+│   └── styles.md
+├── backend/
+│   ├── api.md
+│   └── database.md
+└── general.md
+```
+
+Toate fișierele `.md` sunt descoperite recursiv.
+
+### Symlink-uri
+
+Directorul `.claude/rules/` suportă symlink-uri, permițând partajarea de reguli comune între mai multe proiecte:
+
+```bash 
+# Symlink la un director de reguli partajate
+ln -s ~/shared-claude-rules .claude/rules/shared
+
+# Symlink la fișiere individuale de reguli
+ln -s ~/company-standards/security.md .claude/rules/security.md
+```
+
+Symlink-urile sunt rezolvate și conținutul lor este încărcat normal. Symlink-urile circulare sunt detectate și gestionate elegant.
+
+### Reguli la nivel de utilizator
+
+Poți crea reguli personale care se aplică tuturor proiectelor tale în `~/.claude/rules/`:
+
+```
+~/.claude/rules/
+├── preferences.md    # Preferințele tale personale de cod
+└── workflows.md      # Workflow-urile tale preferate
+```
+
+Regulile la nivel de utilizator sunt încărcate înainte de regulile de proiect, dând regulilor de proiect o prioritate mai mare.
+
+<Tip>
+  Bune practici pentru `.claude/rules/`:
+
+  * **Menține regulile focusate**: Fiecare fișier ar trebui să acopere un singur subiect (de ex., `testing.md`, `api-design.md`)
+  * **Folosește nume de fișiere descriptive**: Numele fișierului ar trebui să indice ce acoperă regulile
+  * **Folosește reguli condiționale cu moderație**: Adaugă frontmatter `paths` doar când regulile se aplică cu adevărat unor tipuri specifice de fișiere
+  * **Organizează cu subdirectoare**: Grupează regulile înrudite (de ex., `frontend/`, `backend/`)
+</Tip>
+
+## Gestionarea memoriei la nivel de organizație
+
+Organizațiile pot deploya fișiere CLAUDE.md gestionate centralizat care se aplică tuturor utilizatorilor.
+
+Pentru a configura gestionarea memoriei la nivel de organizație:
+
+1. Creează fișierul de memorie gestionat în locația **Politică gestionată** arătată în [tabelul tipurilor de memorie de mai sus](#determinarea-tipului-de-memorie).
+
+2. Deployează prin sistemul tău de gestionare a configurării (MDM, Group Policy, Ansible etc.) pentru a asigura distribuția consecventă pe toate mașinile dezvoltatorilor.
+
+## Bune practici pentru memorie
+
+* **Fii specific**: „Folosește indentare cu 2 spații" este mai bun decât „Formatează codul corect".
+* **Folosește structura pentru organizare**: Formatează fiecare memorie individuală ca un bullet point și grupează memoriile înrudite sub headere markdown descriptive.
+* **Revizuiește periodic**: Actualizează memoriile pe măsură ce proiectul tău evoluează pentru a te asigura că Claude folosește mereu informațiile și contextul cele mai recente.

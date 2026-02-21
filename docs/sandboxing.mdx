@@ -1,0 +1,258 @@
+---
+title: "Sandboxing"
+description: "Află cum tool-ul bash izolat al Claude Code oferă izolare la nivel de sistem de fișiere și rețea pentru o execuție mai sigură și mai autonomă a agentului."
+---
+
+## Prezentare generală
+
+Claude Code include sandboxing nativ pentru a oferi un mediu mai securizat pentru execuția agentului, reducând în același timp necesitatea solicitărilor constante de permisiuni. În loc să ceară permisiune pentru fiecare comandă bash, sandboxing-ul creează limite definite în avans în care Claude Code poate lucra mai liber cu risc redus.
+
+Tool-ul bash izolat folosește primitive la nivel de sistem de operare pentru a impune atât izolarea sistemului de fișiere, cât și a rețelei.
+
+## De ce contează sandboxing-ul
+
+Securitatea tradițională bazată pe permisiuni necesită aprobare constantă din partea utilizatorului pentru comenzile bash. Deși oferă control, poate duce la:
+
+* **Fatigă de aprobări**: Aprobarea repetată poate duce la o atenție scăzută la ce se aprobă
+* **Productivitate redusă**: Întreruperile constante încetinesc fluxurile de development
+* **Autonomie limitată**: Claude Code nu poate lucra la fel de eficient când așteaptă aprobări
+
+Sandboxing-ul abordează aceste provocări prin:
+
+1. **Definirea unor limite clare**: Specifică exact care directoare și host-uri de rețea poate accesa Claude Code
+2. **Reducerea solicitărilor de permisiuni**: Comenzile sigure din interiorul sandbox-ului nu necesită aprobare
+3. **Menținerea securității**: Încercările de a accesa resurse din afara sandbox-ului declanșează notificări imediate
+4. **Activarea autonomiei**: Claude Code poate rula mai independent în limitele definite
+
+<Warning>
+  Sandboxing-ul eficient necesită **atât** izolare a sistemului de fișiere, **cât și** izolare a rețelei. Fără izolarea rețelei, un agent compromis ar putea exfiltra fișiere sensibile precum cheile SSH. Fără izolarea sistemului de fișiere, un agent compromis ar putea introduce backdoor-uri în resursele sistemului pentru a obține acces la rețea. Când configurezi sandboxing-ul, este important să te asiguri că setările configurate nu creează breșe în aceste sisteme.
+</Warning>
+
+## Cum funcționează
+
+### Izolarea sistemului de fișiere
+
+Tool-ul bash izolat restricționează accesul la sistemul de fișiere la directoare specifice:
+
+* **Comportament implicit pentru scriere**: Acces de citire și scriere la directorul curent de lucru și subdirectoarele sale
+* **Comportament implicit pentru citire**: Acces de citire la întregul computer, cu excepția anumitor directoare blocate
+* **Acces blocat**: Nu poate modifica fișiere din afara directorului curent de lucru fără permisiune explicită
+* **Configurabil**: Definește căi personalizate permise și blocate prin setări
+
+### Izolarea rețelei
+
+Accesul la rețea este controlat printr-un server proxy care rulează în afara sandbox-ului:
+
+* **Restricții de domeniu**: Doar domeniile aprobate pot fi accesate
+* **Confirmare din partea utilizatorului**: Cererile pentru domenii noi declanșează solicitări de permisiune
+* **Suport pentru proxy personalizat**: Utilizatorii avansați pot implementa reguli personalizate pentru traficul de ieșire
+* **Acoperire completă**: Restricțiile se aplică tuturor scripturilor, programelor și subproceselor generate de comenzi
+
+### Impunere la nivel de sistem de operare
+
+Tool-ul bash izolat folosește primitive de securitate ale sistemului de operare:
+
+* **macOS**: Folosește Seatbelt pentru impunerea sandbox-ului
+* **Linux**: Folosește [bubblewrap](https://github.com/containers/bubblewrap) pentru izolare
+* **WSL2**: Folosește bubblewrap, la fel ca Linux
+
+WSL1 nu este suportat deoarece bubblewrap necesită funcționalități ale kernel-ului disponibile doar în WSL2.
+
+Aceste restricții la nivel de sistem de operare asigură că toate procesele copil generate de comenzile Claude Code moștenesc aceleași limite de securitate.
+
+## Cum începi
+
+### Cerințe preliminare
+
+Pe **macOS**, sandboxing-ul funcționează din start folosind framework-ul Seatbelt integrat.
+
+Pe **Linux și WSL2**, instalează mai întâi pachetele necesare:
+
+<Tabs>
+  <Tab title="Ubuntu/Debian">
+    ```bash 
+    sudo apt-get install bubblewrap socat
+    ```
+  </Tab>
+
+  <Tab title="Fedora">
+    ```bash 
+    sudo dnf install bubblewrap socat
+    ```
+  </Tab>
+</Tabs>
+
+### Activarea sandboxing-ului
+
+Poți activa sandboxing-ul rulând comanda `/sandbox`:
+
+```
+> /sandbox
+```
+
+Aceasta deschide un meniu unde poți alege între modurile de sandbox. Dacă dependențele necesare lipsesc (precum `bubblewrap` sau `socat` pe Linux), meniul afișează instrucțiuni de instalare pentru platforma ta.
+
+### Moduri de sandbox
+
+Claude Code oferă două moduri de sandbox:
+
+**Modul auto-allow**: Comenzile bash vor încerca să ruleze în interiorul sandbox-ului și sunt permise automat fără a necesita permisiune. Comenzile care nu pot fi izolate (precum cele care necesită acces la rețea către host-uri nepermise) revin la fluxul normal de permisiuni. Regulile explicite de ask/deny pe care le-ai configurat sunt întotdeauna respectate.
+
+**Modul permisiuni normale**: Toate comenzile bash trec prin fluxul standard de permisiuni, chiar și când sunt izolate. Oferă mai mult control, dar necesită mai multe aprobări.
+
+În ambele moduri, sandbox-ul impune aceleași restricții de sistem de fișiere și rețea. Diferența constă doar în faptul că comenzile izolate sunt aprobate automat sau necesită permisiune explicită.
+
+<Info>
+  Modul auto-allow funcționează independent de setarea modului de permisiuni. Chiar dacă nu ești în modul "accept edits", comenzile bash izolate vor rula automat când auto-allow este activat. Asta înseamnă că comenzile bash care modifică fișiere în limitele sandbox-ului se vor executa fără a solicita aprobare, chiar și când tool-urile de editare a fișierelor ar necesita în mod normal aprobare.
+</Info>
+
+### Configurarea sandboxing-ului
+
+Personalizează comportamentul sandbox-ului prin fișierul `settings.json`. Vezi [Setări](/docs/settings#sandbox-settings) pentru referința completă de configurare.
+
+<Tip>
+  Nu toate comenzile sunt compatibile cu sandboxing-ul din start. Câteva note care te pot ajuta să profiți la maximum de sandbox:
+
+  * Multe tool-uri CLI necesită acces la anumite host-uri. Pe măsură ce folosești aceste tool-uri, vor solicita permisiune de a accesa anumite host-uri. Acordarea permisiunii le va permite să acceseze aceste host-uri acum și pe viitor, permițându-le să se execute în siguranță în interiorul sandbox-ului.
+  * `watchman` este incompatibil cu rularea în sandbox. Dacă rulezi `jest`, ia în considerare utilizarea `jest --no-watchman`
+  * `docker` este incompatibil cu rularea în sandbox. Ia în considerare specificarea `docker` în `excludedCommands` pentru a-l forța să ruleze în afara sandbox-ului.
+</Tip>
+
+<Note>
+  Claude Code include un mecanism intenționat de escape hatch care permite comenzilor să ruleze în afara sandbox-ului când este necesar. Când o comandă eșuează din cauza restricțiilor sandbox-ului (precum probleme de conectivitate la rețea sau tool-uri incompatibile), Claude este invitat să analizeze eșecul și poate reîncerca comanda cu parametrul `dangerouslyDisableSandbox`. Comenzile care folosesc acest parametru trec prin fluxul normal de permisiuni Claude Code, necesitând permisiunea utilizatorului pentru executare. Aceasta permite Claude Code să gestioneze cazuri limită în care anumite tool-uri sau operațiuni de rețea nu pot funcționa în limitele sandbox-ului.
+
+  Poți dezactiva acest escape hatch setând `"allowUnsandboxedCommands": false` în [setările de sandbox](/docs/settings#sandbox-settings). Când este dezactivat, parametrul `dangerouslyDisableSandbox` este complet ignorat și toate comenzile trebuie să ruleze izolat sau să fie listate explicit în `excludedCommands`.
+</Note>
+
+## Beneficii de securitate
+
+### Protecție împotriva prompt injection
+
+Chiar dacă un atacator reușește să manipuleze comportamentul Claude Code prin prompt injection, sandbox-ul asigură că sistemul tău rămâne securizat:
+
+**Protecția sistemului de fișiere:**
+
+* Nu poate modifica fișiere de configurare critice precum `~/.bashrc`
+* Nu poate modifica fișiere la nivel de sistem din `/bin/`
+* Nu poate citi fișiere care sunt blocate în [setările de permisiuni Claude](/docs/permissions#manage-permissions)
+
+**Protecția rețelei:**
+
+* Nu poate exfiltra date către servere controlate de atacator
+* Nu poate descărca scripturi malițioase de pe domenii neautorizate
+* Nu poate face apeluri API neașteptate către servicii neaprobate
+* Nu poate contacta niciun domeniu care nu este explicit permis
+
+**Monitorizare și control:**
+
+* Toate încercările de acces din afara sandbox-ului sunt blocate la nivel de sistem de operare
+* Primești notificări imediate când limitele sunt testate
+* Poți alege să refuzi, să permiți o singură dată sau să actualizezi permanent configurația
+
+### Suprafață de atac redusă
+
+Sandboxing-ul limitează daunele potențiale de la:
+
+* **Dependențe malițioase**: Pachete NPM sau alte dependențe cu cod dăunător
+* **Scripturi compromise**: Scripturi de build sau tool-uri cu vulnerabilități de securitate
+* **Inginerie socială**: Atacuri care păcălesc utilizatorii să ruleze comenzi periculoase
+* **Prompt injection**: Atacuri care păcălesc Claude să ruleze comenzi periculoase
+
+### Operare transparentă
+
+Când Claude Code încearcă să acceseze resurse de rețea din afara sandbox-ului:
+
+1. Operațiunea este blocată la nivel de sistem de operare
+2. Primești o notificare imediată
+3. Poți alege să:
+   * Refuzi cererea
+   * O permiți o singură dată
+   * Actualizezi configurația sandbox-ului pentru a o permite permanent
+
+## Limitări de securitate
+
+* Limitări ale sandboxing-ului de rețea: Sistemul de filtrare a rețelei funcționează restricționând domeniile la care procesele au voie să se conecteze. Nu inspectează în alt mod traficul care trece prin proxy și utilizatorii sunt responsabili să se asigure că permit doar domenii de încredere în politica lor.
+
+<Warning>
+  Utilizatorii trebuie să fie conștienți de riscurile potențiale care vin din permiterea domeniilor largi precum `github.com`, care pot permite exfiltrarea datelor. De asemenea, în unele cazuri poate fi posibilă ocolirea filtrării rețelei prin [domain fronting](https://en.wikipedia.org/wiki/Domain_fronting).
+</Warning>
+
+* Escaladare de privilegii prin Unix Sockets: Configurația `allowUnixSockets` poate acorda inadvertent acces la servicii de sistem puternice care ar putea duce la ocolirea sandbox-ului. De exemplu, dacă este folosită pentru a permite accesul la `/var/run/docker.sock`, aceasta ar acorda efectiv acces la sistemul gazdă prin exploatarea socket-ului docker. Utilizatorii sunt încurajați să analizeze cu atenție orice socket-uri unix pe care le permit prin sandbox.
+* Escaladarea permisiunilor la nivel de sistem de fișiere: Permisiunile prea largi de scriere la nivel de sistem de fișiere pot permite atacuri de escaladare a privilegiilor. Permiterea scrierii în directoare care conțin executabile din `$PATH`, directoare de configurare a sistemului sau fișiere de configurare shell ale utilizatorilor (`.bashrc`, `.zshrc`) poate duce la execuția de cod în contexte de securitate diferite când alți utilizatori sau procese de sistem accesează aceste fișiere.
+* Puterea sandbox-ului pe Linux: Implementarea Linux oferă izolare puternică a sistemului de fișiere și rețelei, dar include un mod `enableWeakerNestedSandbox` care îi permite să funcționeze în interiorul mediilor Docker fără privileged namespaces. Această opțiune reduce considerabil securitatea și ar trebui folosită doar în cazurile în care izolarea suplimentară este altfel impusă.
+
+## Cum se corelează sandboxing-ul cu permisiunile
+
+Sandboxing-ul și [permisiunile](/docs/permissions) sunt straturi complementare de securitate care funcționează împreună:
+
+* **Permisiunile** controlează ce tool-uri poate folosi Claude Code și sunt evaluate înainte ca orice tool să ruleze. Se aplică tuturor tool-urilor: Bash, Read, Edit, WebFetch, MCP și altele.
+* **Sandboxing-ul** oferă impunere la nivel de sistem de operare care restricționează ce pot accesa comenzile Bash la nivel de sistem de fișiere și rețea. Se aplică doar comenzilor Bash și proceselor lor copil.
+
+Restricțiile de sistem de fișiere și rețea sunt configurate prin regulile de permisiuni, nu prin setările de sandbox:
+
+* Folosește regulile de deny pentru `Read` și `Edit` pentru a bloca accesul la fișiere sau directoare specifice
+* Folosește regulile de allow/deny pentru `WebFetch` pentru a controla accesul la domenii
+* Folosește `allowedDomains` din sandbox pentru a controla la ce domenii pot ajunge comenzile Bash
+
+Acest [repository](https://github.com/anthropics/claude-code/tree/main/examples/settings) include configurații inițiale de setări pentru scenarii comune de deployment, inclusiv exemple specifice pentru sandbox. Folosește-le ca puncte de plecare și ajustează-le în funcție de nevoile tale.
+
+## Utilizare avansată
+
+### Configurare proxy personalizat
+
+Pentru organizațiile care necesită securitate avansată a rețelei, poți implementa un proxy personalizat pentru a:
+
+* Decripta și inspecta traficul HTTPS
+* Aplica reguli personalizate de filtrare
+* Loga toate cererile de rețea
+* Integra cu infrastructura de securitate existentă
+
+```json 
+{
+  "sandbox": {
+    "network": {
+      "httpProxyPort": 8080,
+      "socksProxyPort": 8081
+    }
+  }
+}
+```
+
+### Integrare cu tool-uri de securitate existente
+
+Tool-ul bash izolat funcționează alături de:
+
+* **Reguli de permisiuni**: Combină cu [setările de permisiuni](/docs/permissions) pentru defense-in-depth
+* **Development container-e**: Folosește cu [devcontainer-e](/docs/devcontainer) pentru izolare suplimentară
+* **Politici enterprise**: Impune configurațiile sandbox prin [setări gestionate](/docs/settings#settings-precedence)
+
+## Bune practici
+
+1. **Începe restrictiv**: Începe cu permisiuni minime și extinde după necesitate
+2. **Monitorizează log-urile**: Revizuiește încercările de încălcare a sandbox-ului pentru a înțelege nevoile Claude Code
+3. **Folosește configurații specifice mediului**: Reguli diferite de sandbox pentru contexte de development vs. producție
+4. **Combină cu permisiunile**: Folosește sandboxing-ul alături de politicile IAM pentru securitate completă
+5. **Testează configurațiile**: Verifică că setările sandbox-ului nu blochează fluxurile de lucru legitime
+
+## Open source
+
+Runtime-ul sandbox este disponibil ca pachet npm open source pentru utilizare în propriile proiecte de agenți. Aceasta permite comunității mai largi de agenți AI să construiască sisteme autonome mai sigure și mai securizate. Poate fi folosit și pentru a izola alte programe pe care dorești să le rulezi. De exemplu, pentru a izola un server MCP poți rula:
+
+```bash 
+npx @anthropic-ai/sandbox-runtime <command-to-sandbox>
+```
+
+Pentru detalii de implementare și codul sursă, vizitează [repository-ul GitHub](https://github.com/anthropic-experimental/sandbox-runtime).
+
+## Limitări
+
+* **Overhead de performanță**: Minim, dar unele operațiuni de sistem de fișiere pot fi ușor mai lente
+* **Compatibilitate**: Unele tool-uri care necesită pattern-uri specifice de acces la sistem pot necesita ajustări de configurare sau chiar să fie rulate în afara sandbox-ului
+* **Suport platforme**: Suportă macOS, Linux și WSL2. WSL1 nu este suportat. Suportul nativ Windows este planificat.
+
+## Vezi și
+
+* [Securitate](/docs/security) - Prezentare completă de securitate și bune practici
+* [Permisiuni](/docs/permissions) - Configurarea permisiunilor și controlul accesului
+* [Setări](/docs/settings) - Referință completă de configurare
+* [Referință CLI](/docs/cli-reference) - Opțiuni din linia de comandă

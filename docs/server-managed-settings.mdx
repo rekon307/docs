@@ -1,0 +1,161 @@
+---
+title: "Configurează setări administrate de server (beta public)"
+description: "Configurează centralizat Claude Code pentru organizația ta prin setări livrate de server, fără a necesita infrastructură MDM."
+---
+
+Setările administrate de server permit administratorilor să configureze centralizat Claude Code printr-o interfață web pe Claude.ai. Clienții Claude Code primesc automat aceste setări când utilizatorii se autentifică cu credențialele organizației lor.
+
+Această abordare este concepută pentru organizațiile care nu au infrastructură MDM, sau care au nevoie să gestioneze setări pentru utilizatori pe dispozitive neadministrate.
+
+<Note>
+  Setările administrate de server sunt în beta public și disponibile pentru clienții [Claude for Teams](https://claude.com/pricing#team-&-enterprise) și [Claude for Enterprise](https://anthropic.com/contact-sales). Feature-urile pot evolua înainte de disponibilitatea generală.
+</Note>
+
+## Cerințe
+
+Pentru a folosi setări administrate de server, ai nevoie de:
+
+* Plan Claude for Teams sau Claude for Enterprise
+* Claude Code versiunea 2.1.38 sau mai recentă pentru Claude for Teams, sau versiunea 2.1.30 sau mai recentă pentru Claude for Enterprise
+* Acces de rețea la `api.anthropic.com`
+
+## Alege între setări administrate de server și de endpoint
+
+Claude Code suportă două abordări pentru configurare centralizată. Setările administrate de server livrează configurarea de pe serverele Anthropic. [Setările administrate de endpoint](/docs/permissions#managed-settings) deploiază un fișier `managed-settings.json` în directoare de sistem prin MDM (mobile device management).
+
+| Abordare                                                          | Ideal pentru                                                     | Model de securitate                                                |
+| :---------------------------------------------------------------- | :--------------------------------------------------------------- | :----------------------------------------------------------------- |
+| **Setări administrate de server**                                 | Organizații fără MDM, sau utilizatori pe dispozitive neadministrate | Setări livrate de pe serverele Anthropic la momentul autentificării |
+| **[Setări administrate de endpoint](/docs/permissions#managed-settings)** | Organizații cu MDM sau management de endpoint                    | Setări deploiate în directoare de sistem protejate de IT           |
+
+Dacă dispozitivele tale sunt înrolate într-o soluție MDM sau de management de endpoint, setările administrate de endpoint oferă garanții de securitate mai puternice deoarece fișierul de setări poate fi protejat de modificarea utilizatorului la nivel de sistem de operare.
+
+## Configurează setări administrate de server
+
+<Steps>
+  <Step title="Deschide consola de administrare">
+    Pe [Claude.ai](https://claude.ai), navighează la **Admin Settings > Claude Code > Managed settings**.
+  </Step>
+
+  <Step title="Definește setările">
+    Adaugă configurarea ca JSON. Toate [setările disponibile în `settings.json`](/docs/settings#available-settings) sunt suportate, inclusiv [setări doar pentru administrare](/docs/permissions#managed-only-settings) precum `disableBypassPermissionsMode`.
+
+    Acest exemplu impune un deny list de permisiuni și previne utilizatorii să ocolească permisiunile:
+
+    ```json 
+    {
+      "permissions": {
+        "deny": [
+          "Bash(curl *)",
+          "Read(./.env)",
+          "Read(./.env.*)",
+          "Read(./secrets/**)"
+        ]
+      },
+      "disableBypassPermissionsMode": "disable"
+    }
+    ```
+  </Step>
+
+  <Step title="Salvează și deploiază">
+    Salvează modificările. Clienții Claude Code primesc setările actualizate la următoarea pornire sau la ciclul de polling orar.
+  </Step>
+</Steps>
+
+### Verifică livrarea setărilor
+
+Pentru a confirma că setările sunt aplicate, solicită unui utilizator să repornească Claude Code. Dacă configurarea include setări care declanșează [dialogul de aprobare securitate](#security-approval-dialogs), utilizatorul vede un prompt care descrie setările administrate la pornire. Poți de asemenea verifica dacă regulile de permisiuni administrate sunt active solicitând unui utilizator să ruleze `/permissions` pentru a vedea regulile efective de permisiuni.
+
+### Control acces
+
+Următoarele roluri pot gestiona setări administrate de server:
+
+* **Primary Owner**
+* **Owner**
+
+Restricționează accesul la personal de încredere, deoarece modificările de setări se aplică tuturor utilizatorilor din organizație.
+
+### Limitări actuale
+
+Setările administrate de server au următoarele limitări în perioada beta:
+
+* Setările se aplică uniform tuturor utilizatorilor din organizație. Configurările pe grupuri nu sunt încă suportate.
+* [Configurările de servere MCP](/docs/mcp#managed-mcp-configuration) nu pot fi distribuite prin setări administrate de server.
+
+## Livrarea setărilor
+
+### Precedența setărilor
+
+Setările administrate de server și [setările administrate de endpoint](/docs/permissions#managed-settings) ocupă ambele cel mai înalt nivel în [ierarhia de setări](/docs/settings#settings-precedence) a Claude Code, iar setările utilizatorului sau proiectului nu le pot suprascrie. Când ambele sunt prezente, setările administrate de server au prioritate și fișierul local `managed-settings.json` nu este folosit.
+
+### Comportamentul de descărcare și cache
+
+Claude Code descarcă setările de pe serverele Anthropic la pornire și verifică actualizări orar în timpul sesiunilor active.
+
+**Prima lansare fără setări din cache:**
+
+* Claude Code descarcă setările asincron
+* Dacă descărcarea eșuează, Claude Code continuă fără setări administrate
+* Există un interval scurt înainte de încărcarea setărilor în care restricțiile nu sunt încă impuse
+
+**Lansări ulterioare cu setări din cache:**
+
+* Setările din cache se aplică imediat la pornire
+* Claude Code descarcă setări proaspete în background
+* Setările din cache persistă prin eșecuri de rețea
+
+Claude Code aplică actualizările de setări automat fără repornire, cu excepția setărilor avansate precum configurarea OpenTelemetry, care necesită o repornire completă pentru a avea efect.
+
+### Dialoguri de aprobare securitate
+
+Anumite setări care ar putea prezenta riscuri de securitate necesită aprobarea explicită a utilizatorului înainte de a fi aplicate:
+
+* **Setări de comenzi shell**: setări care execută comenzi shell
+* **Variabile de mediu personalizate**: variabile care nu sunt în lista permisă cunoscută
+* **Configurări de hook-uri**: orice definiție de hook
+
+Când aceste setări sunt prezente, utilizatorii văd un dialog de securitate care explică ce se configurează. Utilizatorii trebuie să aprobe pentru a continua. Dacă un utilizator respinge setările, Claude Code se închide.
+
+<Note>
+  În modul non-interactiv cu flag-ul `-p`, Claude Code sare peste dialogurile de securitate și aplică setările fără aprobarea utilizatorului.
+</Note>
+
+## Disponibilitate pe platforme
+
+Setările administrate de server necesită o conexiune directă la `api.anthropic.com` și nu sunt disponibile când se folosesc provideri de modele terți:
+
+* Amazon Bedrock
+* Google Vertex AI
+* Microsoft Foundry
+* Endpoint-uri API personalizate prin `ANTHROPIC_BASE_URL` sau [gateway-uri LLM](/docs/llm-gateway)
+
+## Jurnalizare audit
+
+Evenimentele de jurnal audit pentru modificările de setări sunt disponibile prin API-ul de conformitate sau exportul jurnalului de audit. Contactează echipa ta de cont Anthropic pentru acces.
+
+Evenimentele de audit includ tipul acțiunii efectuate, contul și dispozitivul care au efectuat acțiunea, și referințe la valorile anterioare și noi.
+
+## Considerații de securitate
+
+Setările administrate de server oferă impunere centralizată a politicilor, dar funcționează ca un control la nivel de client. Pe dispozitive neadministrate, utilizatorii cu acces admin sau sudo pot modifica binarul Claude Code, sistemul de fișiere sau configurarea de rețea.
+
+| Scenariu                                         | Comportament                                                                                                    |
+| :----------------------------------------------- | :-------------------------------------------------------------------------------------------------------------- |
+| Utilizatorul editează fișierul de setări din cache | Fișierul modificat se aplică la pornire, dar setările corecte se restaurează la următoarea descărcare de pe server |
+| Utilizatorul șterge fișierul de setări din cache  | Se aplică comportamentul de primă lansare: setările se descarcă asincron cu un interval scurt fără impunere     |
+| API-ul nu este disponibil                        | Setările din cache se aplică dacă sunt disponibile, altfel setările administrate nu sunt impuse până la următoarea descărcare reușită |
+| Utilizatorul se autentifică cu altă organizație  | Setările nu sunt livrate pentru conturi din afara organizației administrate                                      |
+| Utilizatorul setează un `ANTHROPIC_BASE_URL` non-default | Setările administrate de server sunt ocolite când se folosesc provideri API terți                             |
+
+Pentru a detecta modificările de configurare la runtime, folosește [hook-urile `ConfigChange`](/docs/hooks#configchange) pentru a loga modificările sau bloca schimbările neautorizate înainte de a avea efect.
+
+Pentru garanții de impunere mai puternice, folosește [setări administrate de endpoint](/docs/permissions#managed-settings) pe dispozitive înrolate într-o soluție MDM.
+
+## Vezi și
+
+Pagini conexe pentru gestionarea configurării Claude Code:
+
+* [Setări](/docs/settings): referință completă de configurare incluzând toate setările disponibile
+* [Setări administrate de endpoint](/docs/permissions#managed-settings): setări administrate bazate pe fișiere, deploiate de IT
+* [Autentificare](/docs/authentication): configurează accesul utilizatorilor la Claude Code
+* [Securitate](/docs/security): măsuri de securitate și bune practici

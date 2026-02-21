@@ -1,0 +1,168 @@
+---
+title: "Rulează Claude Code programatic"
+description: "Folosește Agent SDK pentru a rula Claude Code programatic din CLI, Python sau TypeScript."
+---
+
+[Agent SDK](https://platform.claude.com/docs/en/agent-sdk/overview) îți oferă aceleași tool-uri, buclă de agent și gestionare a contextului care alimentează Claude Code. Este disponibil ca CLI pentru scripturi și CI/CD, sau ca pachete [Python](https://platform.claude.com/docs/en/agent-sdk/python) și [TypeScript](https://platform.claude.com/docs/en/agent-sdk/typescript) pentru control programatic complet.
+
+<Note>
+  CLI-ul se numea anterior "headless mode". Flag-ul `-p` și toate opțiunile CLI funcționează la fel.
+</Note>
+
+Pentru a rula Claude Code programatic din CLI, trimite `-p` cu prompt-ul tău și orice [opțiuni CLI](/docs/cli-reference):
+
+```bash 
+claude -p "Find and fix the bug in auth.py" --allowedTools "Read,Edit,Bash"
+```
+
+Această pagină acoperă utilizarea Agent SDK prin CLI (`claude -p`). Pentru pachetele SDK Python și TypeScript cu output-uri structurate, callback-uri de aprobare a tool-urilor și obiecte de mesaje native, vezi [documentația completă Agent SDK](https://platform.claude.com/docs/en/agent-sdk/overview).
+
+## Utilizare de bază
+
+Adaugă flag-ul `-p` (sau `--print`) la orice comandă `claude` pentru a o rula non-interactiv. Toate [opțiunile CLI](/docs/cli-reference) funcționează cu `-p`, inclusiv:
+
+* `--continue` pentru [continuarea conversațiilor](#continue-conversations)
+* `--allowedTools` pentru [aprobarea automată a tool-urilor](#auto-approve-tools)
+* `--output-format` pentru [output structurat](#get-structured-output)
+
+Acest exemplu întreabă Claude despre codebase-ul tău și afișează răspunsul:
+
+```bash 
+claude -p "What does the auth module do?"
+```
+
+## Exemple
+
+Aceste exemple evidențiază pattern-uri CLI comune.
+
+### Obținerea output-ului structurat
+
+Folosește `--output-format` pentru a controla cum sunt returnate răspunsurile:
+
+* `text` (implicit): output text simplu
+* `json`: JSON structurat cu rezultat, ID sesiune și metadate
+* `stream-json`: JSON delimitat prin linie nouă pentru streaming în timp real
+
+Acest exemplu returnează un rezumat al proiectului ca JSON cu metadatele sesiunii, cu rezultatul text în câmpul `result`:
+
+```bash 
+claude -p "Summarize this project" --output-format json
+```
+
+Pentru a obține output conform unei structuri specifice, folosește `--output-format json` cu `--json-schema` și o definiție [JSON Schema](https://json-schema.org/). Răspunsul include metadate despre cerere (ID sesiune, utilizare, etc.) cu output-ul structurat în câmpul `structured_output`.
+
+Acest exemplu extrage nume de funcții și le returnează ca un array de string-uri:
+
+```bash 
+claude -p "Extract the main function names from auth.py" \
+  --output-format json \
+  --json-schema '{"type":"object","properties":{"functions":{"type":"array","items":{"type":"string"}}},"required":["functions"]}'
+```
+
+<Tip>
+  Folosește un tool precum [jq](https://jqlang.github.io/jq/) pentru a parsa răspunsul și a extrage câmpuri specifice:
+
+  ```bash 
+  # Extract the text result
+  claude -p "Summarize this project" --output-format json | jq -r '.result'
+
+  # Extract structured output
+  claude -p "Extract function names from auth.py" \
+    --output-format json \
+    --json-schema '{"type":"object","properties":{"functions":{"type":"array","items":{"type":"string"}}},"required":["functions"]}' \
+    | jq '.structured_output'
+  ```
+</Tip>
+
+### Streaming răspunsuri
+
+Folosește `--output-format stream-json` cu `--verbose` și `--include-partial-messages` pentru a primi token-uri pe măsură ce sunt generate. Fiecare linie este un obiect JSON care reprezintă un eveniment:
+
+```bash 
+claude -p "Explain recursion" --output-format stream-json --verbose --include-partial-messages
+```
+
+Următorul exemplu folosește [jq](https://jqlang.github.io/jq/) pentru a filtra deltele de text și a afișa doar textul în streaming. Flag-ul `-r` afișează string-uri brute (fără ghilimele) și `-j` concatenează fără linii noi, astfel încât output-ul vine fără întreruperi:
+
+```bash 
+claude -p "Write a poem" --output-format stream-json --verbose --include-partial-messages | \
+  jq -rj 'select(.type == "stream_event" and .event.delta.type? == "text_delta") | .event.delta.text'
+```
+
+Pentru streaming programatic cu callback-uri și obiecte de mesaje, vezi [Streaming răspunsuri în timp real](https://platform.claude.com/docs/en/agent-sdk/streaming-output) în documentația Agent SDK.
+
+### Aprobarea automată a tool-urilor
+
+Folosește `--allowedTools` pentru a permite lui Claude să folosească anumite tool-uri fără a cere confirmare. Acest exemplu rulează suita de teste și repară eșecurile, permițând lui Claude să execute comenzi Bash și să citească/editeze fișiere fără a cere permisiune:
+
+```bash 
+claude -p "Run the test suite and fix any failures" \
+  --allowedTools "Bash,Read,Edit"
+```
+
+### Crearea unui commit
+
+Acest exemplu revizuiește modificările staged și creează un commit cu un mesaj corespunzător:
+
+```bash 
+claude -p "Look at my staged changes and create an appropriate commit" \
+  --allowedTools "Bash(git diff *),Bash(git log *),Bash(git status *),Bash(git commit *)"
+```
+
+Flag-ul `--allowedTools` folosește [sintaxa regulilor de permisiune](/docs/settings#permission-rule-syntax). ` *` de la final activează potrivirea prin prefix, deci `Bash(git diff *)` permite orice comandă care începe cu `git diff`. Spațiul dinaintea `*` este important: fără el, `Bash(git diff*)` ar potrivi și `git diff-index`.
+
+<Note>
+  [Skills-urile](/docs/skills) invocate de utilizator precum `/commit` și [comenzile built-in](/docs/interactive-mode#built-in-commands) sunt disponibile doar în modul interactiv. În modul `-p`, descrie task-ul pe care vrei să-l realizezi.
+</Note>
+
+### Personalizarea system prompt-ului
+
+Folosește `--append-system-prompt` pentru a adăuga instrucțiuni păstrând comportamentul implicit al Claude Code. Acest exemplu trimite un diff de PR la Claude și îl instruiește să verifice vulnerabilități de securitate:
+
+```bash 
+gh pr diff "$1" | claude -p \
+  --append-system-prompt "You are a security engineer. Review for vulnerabilities." \
+  --output-format json
+```
+
+Vezi [flag-uri system prompt](/docs/cli-reference#system-prompt-flags) pentru mai multe opțiuni inclusiv `--system-prompt` pentru a înlocui complet prompt-ul implicit.
+
+### Continuarea conversațiilor
+
+Folosește `--continue` pentru a continua cea mai recentă conversație, sau `--resume` cu un ID de sesiune pentru a continua o conversație specifică. Acest exemplu rulează o revizuire, apoi trimite prompt-uri de urmărire:
+
+```bash 
+# First request
+claude -p "Review this codebase for performance issues"
+
+# Continue the most recent conversation
+claude -p "Now focus on the database queries" --continue
+claude -p "Generate a summary of all issues found" --continue
+```
+
+Dacă rulezi mai multe conversații, capturează ID-ul sesiunii pentru a relua una specifică:
+
+```bash 
+session_id=$(claude -p "Start a review" --output-format json | jq -r '.session_id')
+claude -p "Continue that review" --resume "$session_id"
+```
+
+## Pași următori
+
+<CardGroup cols={2}>
+  <Card title="Quickstart Agent SDK" icon="play" href="https://platform.claude.com/docs/en/agent-sdk/quickstart">
+    Construiește primul tău agent cu Python sau TypeScript
+  </Card>
+
+  <Card title="Referință CLI" icon="terminal" href="/en/cli-reference">
+    Explorează toate flag-urile și opțiunile CLI
+  </Card>
+
+  <Card title="GitHub Actions" icon="github" href="/en/github-actions">
+    Folosește Agent SDK în workflow-uri GitHub
+  </Card>
+
+  <Card title="GitLab CI/CD" icon="gitlab" href="/en/gitlab-ci-cd">
+    Folosește Agent SDK în pipeline-uri GitLab
+  </Card>
+</CardGroup>

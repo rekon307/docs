@@ -1,0 +1,244 @@
+---
+title: "Claude Code pe Amazon Bedrock"
+description: "Află cum să configurezi Claude Code prin Amazon Bedrock, inclusiv setup, configurare IAM și troubleshooting."
+---
+
+## Cerințe preliminare
+
+Înainte de a configura Claude Code cu Bedrock, asigură-te că ai:
+
+* Un cont AWS cu acces la Bedrock activat
+* Acces la modelele Claude dorite (de exemplu, Claude Sonnet 4.6) în Bedrock
+* AWS CLI instalat și configurat (opțional - necesar doar dacă nu ai alt mecanism pentru obținerea credențialelor)
+* Permisiuni IAM corespunzătoare
+
+<Note>
+  Dacă faci deployment Claude Code pentru mai mulți utilizatori, [fixează versiunile modelelor](#4-pin-model-versions) pentru a preveni erorile când Anthropic lansează modele noi.
+</Note>
+
+## Setup
+
+### 1. Trimite cazul de utilizare
+
+Utilizatorii noi ai modelelor Anthropic trebuie să trimită cazul de utilizare înainte de a invoca un model. Acest lucru se face o singură dată per cont.
+
+1. Asigură-te că ai permisiunile IAM corecte (vezi mai jos)
+2. Navighează la [consola Amazon Bedrock](https://console.aws.amazon.com/bedrock/)
+3. Selectează **Chat/Text playground**
+4. Alege orice model Anthropic și vei fi rugat să completezi formularul pentru cazul de utilizare
+
+### 2. Configurează credențialele AWS
+
+Claude Code folosește lanțul implicit de credențiale al AWS SDK. Configurează-ți credențialele folosind una dintre aceste metode:
+
+**Opțiunea A: Configurare AWS CLI**
+
+```bash 
+aws configure
+```
+
+**Opțiunea B: Variabile de mediu (access key)**
+
+```bash 
+export AWS_ACCESS_KEY_ID=your-access-key-id
+export AWS_SECRET_ACCESS_KEY=your-secret-access-key
+export AWS_SESSION_TOKEN=your-session-token
+```
+
+**Opțiunea C: Variabile de mediu (profil SSO)**
+
+```bash 
+aws sso login --profile=<your-profile-name>
+
+export AWS_PROFILE=your-profile-name
+```
+
+**Opțiunea D: Credențiale AWS Management Console**
+
+```bash 
+aws login
+```
+
+[Află mai multe](https://docs.aws.amazon.com/signin/latest/userguide/command-line-sign-in.html) despre `aws login`.
+
+**Opțiunea E: Chei API Bedrock**
+
+```bash 
+export AWS_BEARER_TOKEN_BEDROCK=your-bedrock-api-key
+```
+
+Cheile API Bedrock oferă o metodă de autentificare mai simplă, fără a necesita credențiale AWS complete. [Află mai multe despre cheile API Bedrock](https://aws.amazon.com/blogs/machine-learning/accelerate-ai-development-with-amazon-bedrock-api-keys/).
+
+#### Configurare avansată a credențialelor
+
+Claude Code suportă reîmprospătarea automată a credențialelor pentru AWS SSO și furnizorii de identitate corporativă. Adaugă aceste setări în fișierul de setări Claude Code (vezi [Setări](/docs/settings) pentru locațiile fișierelor).
+
+Când Claude Code detectează că credențialele tale AWS au expirat (fie local pe baza timestamp-ului, fie când Bedrock returnează o eroare de credențiale), va rula automat comenzile configurate `awsAuthRefresh` și/sau `awsCredentialExport` pentru a obține credențiale noi și apoi reîncerca request-ul.
+
+##### Exemplu de configurare
+
+```json 
+{
+  "awsAuthRefresh": "aws sso login --profile myprofile",
+  "env": {
+    "AWS_PROFILE": "myprofile"
+  }
+}
+```
+
+##### Explicația setărilor de configurare
+
+**`awsAuthRefresh`**: Folosește-l pentru comenzi care modifică directorul `.aws`, cum ar fi actualizarea credențialelor, cache-ul SSO sau fișierele de configurare. Output-ul comenzii este afișat utilizatorului, dar input-ul interactiv nu este suportat. Funcționează bine pentru fluxurile SSO bazate pe browser, unde CLI-ul afișează un URL sau cod și tu finalizezi autentificarea în browser.
+
+**`awsCredentialExport`**: Folosește-l doar dacă nu poți modifica `.aws` și trebuie să returnezi direct credențialele. Output-ul este capturat silențios și nu este afișat utilizatorului. Comanda trebuie să returneze JSON în acest format:
+
+```json 
+{
+  "Credentials": {
+    "AccessKeyId": "value",
+    "SecretAccessKey": "value",
+    "SessionToken": "value"
+  }
+}
+```
+
+### 3. Configurează Claude Code
+
+Setează următoarele variabile de mediu pentru a activa Bedrock:
+
+```bash 
+# Enable Bedrock integration
+export CLAUDE_CODE_USE_BEDROCK=1
+export AWS_REGION=us-east-1  # or your preferred region
+
+# Optional: Override the region for the small/fast model (Haiku)
+export ANTHROPIC_SMALL_FAST_MODEL_AWS_REGION=us-west-2
+```
+
+Când activezi Bedrock pentru Claude Code, ține cont de următoarele:
+
+* `AWS_REGION` este o variabilă de mediu obligatorie. Claude Code nu citește din fișierul de configurare `.aws` pentru această setare.
+* Când folosești Bedrock, comenzile `/login` și `/logout` sunt dezactivate deoarece autentificarea se face prin credențiale AWS.
+* Poți folosi fișiere de setări pentru variabile de mediu precum `AWS_PROFILE` pe care nu vrei să le expui altor procese. Vezi [Setări](/docs/settings) pentru mai multe informații.
+
+### 4. Fixează versiunile modelelor
+
+<Warning>
+  Fixează versiuni specifice ale modelelor pentru fiecare deployment. Dacă folosești aliasuri de model (`sonnet`, `opus`, `haiku`) fără a fixa o versiune specifică, Claude Code poate încerca să folosească o versiune mai nouă a modelului care nu este disponibilă în contul tău Bedrock, afectând utilizatorii existenți când Anthropic lansează actualizări.
+</Warning>
+
+Setează aceste variabile de mediu la ID-uri specifice de model Bedrock:
+
+```bash 
+export ANTHROPIC_DEFAULT_OPUS_MODEL='us.anthropic.claude-opus-4-6-v1'
+export ANTHROPIC_DEFAULT_SONNET_MODEL='us.anthropic.claude-sonnet-4-6'
+export ANTHROPIC_DEFAULT_HAIKU_MODEL='us.anthropic.claude-haiku-4-5-20251001-v1:0'
+```
+
+Aceste variabile folosesc ID-uri de profil de inferență cross-region (cu prefixul `us.`). Dacă folosești un prefix de regiune diferit sau profiluri de inferență ale aplicației, ajustează corespunzător. Pentru ID-urile de model curente și legacy, vezi [Prezentarea modelelor](https://platform.claude.com/docs/en/about-claude/models/overview). Vezi [Configurarea modelelor](/docs/model-config#pin-models-for-third-party-deployments) pentru lista completă de variabile de mediu.
+
+Claude Code folosește aceste modele implicite când nu sunt setate variabile de fixare:
+
+| Tip model        | Valoare implicită                             |
+| :--------------- | :-------------------------------------------- |
+| Model principal  | `global.anthropic.claude-sonnet-4-6`          |
+| Model mic/rapid  | `us.anthropic.claude-haiku-4-5-20251001-v1:0` |
+
+Pentru a personaliza modelele mai departe, folosește una dintre aceste metode:
+
+```bash 
+# Using inference profile ID
+export ANTHROPIC_MODEL='global.anthropic.claude-sonnet-4-6'
+export ANTHROPIC_SMALL_FAST_MODEL='us.anthropic.claude-haiku-4-5-20251001-v1:0'
+
+# Using application inference profile ARN
+export ANTHROPIC_MODEL='arn:aws:bedrock:us-east-2:your-account-id:application-inference-profile/your-model-id'
+
+# Optional: Disable prompt caching if needed
+export DISABLE_PROMPT_CACHING=1
+```
+
+<Note>[Prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) s-ar putea să nu fie disponibil în toate regiunile.</Note>
+
+## Configurare IAM
+
+Creează o politică IAM cu permisiunile necesare pentru Claude Code:
+
+```json 
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AllowModelAndInferenceProfileAccess",
+      "Effect": "Allow",
+      "Action": [
+        "bedrock:InvokeModel",
+        "bedrock:InvokeModelWithResponseStream",
+        "bedrock:ListInferenceProfiles"
+      ],
+      "Resource": [
+        "arn:aws:bedrock:*:*:inference-profile/*",
+        "arn:aws:bedrock:*:*:application-inference-profile/*",
+        "arn:aws:bedrock:*:*:foundation-model/*"
+      ]
+    },
+    {
+      "Sid": "AllowMarketplaceSubscription",
+      "Effect": "Allow",
+      "Action": [
+        "aws-marketplace:ViewSubscriptions",
+        "aws-marketplace:Subscribe"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:CalledViaLast": "bedrock.amazonaws.com"
+        }
+      }
+    }
+  ]
+}
+```
+
+Pentru permisiuni mai restrictive, poți limita Resource-ul la ARN-uri specifice de profil de inferență.
+
+Pentru detalii, vezi [documentația IAM Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/security-iam.html).
+
+<Note>
+  Creează un cont AWS dedicat pentru Claude Code pentru a simplifica urmărirea costurilor și controlul accesului.
+</Note>
+
+## AWS Guardrails
+
+[Amazon Bedrock Guardrails](https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails.html) îți permite să implementezi filtrarea conținutului pentru Claude Code. Creează un Guardrail în [consola Amazon Bedrock](https://console.aws.amazon.com/bedrock/), publică o versiune, apoi adaugă header-ele Guardrail în [fișierul de setări](/docs/settings). Activează inferența Cross-Region pe Guardrail dacă folosești profiluri de inferență cross-region.
+
+Exemplu de configurare:
+
+```json 
+{
+  "env": {
+    "ANTHROPIC_CUSTOM_HEADERS": "X-Amzn-Bedrock-GuardrailIdentifier: your-guardrail-id\nX-Amzn-Bedrock-GuardrailVersion: 1"
+  }
+}
+```
+
+## Troubleshooting
+
+Dacă întâmpini probleme cu regiunile:
+
+* Verifică disponibilitatea modelelor: `aws bedrock list-inference-profiles --region your-region`
+* Treci la o regiune suportată: `export AWS_REGION=us-east-1`
+* Ia în considerare folosirea profilurilor de inferență pentru acces cross-region
+
+Dacă primești o eroare "on-demand throughput isn't supported":
+
+* Specifică modelul ca ID de [profil de inferență](https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-support.html)
+
+Claude Code folosește [API-ul Invoke](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_InvokeModelWithResponseStream.html) Bedrock și nu suportă Converse API.
+
+## Resurse suplimentare
+
+* [Documentație Bedrock](https://docs.aws.amazon.com/bedrock/)
+* [Prețuri Bedrock](https://aws.amazon.com/bedrock/pricing/)
+* [Profiluri de inferență Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-support.html)
+* [Claude Code pe Amazon Bedrock: Ghid rapid de setup](https://community.aws/content/2tXkZKrZzlrlu0KfH8gST5Dkppq/claude-code-on-amazon-bedrock-quick-setup-guide)- [Implementare monitorizare Claude Code (Bedrock)](https://github.com/aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock/blob/main/assets/docs/MONITORING.md)

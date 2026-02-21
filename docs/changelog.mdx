@@ -1,0 +1,1617 @@
+---
+title: "Jurnal de modificări"
+---
+
+## 2.1.49
+
+- Autentificare MCP OAuth îmbunătățită cu suport pentru step-up auth și cache de descoperire, reducând cererile de rețea redundante în timpul conexiunilor la server
+- Adăugat flag-ul `--worktree` (`-w`) pentru a porni Claude într-un git worktree izolat
+- Subagenții suportă `isolation: "worktree"` pentru lucrul într-un git worktree temporar
+- Adăugat shortcut Ctrl+F pentru a opri agenții din background (confirmare cu două apăsări)
+- Definițiile agenților suportă `background: true` pentru a rula întotdeauna ca task de background
+- Plugin-urile pot livra `settings.json` pentru configurare implicită
+- Corectate erorile de fișier-negăsit pentru a sugera căi corectate când modelul pierde folderul repo-ului
+- Corectat Ctrl+C și ESC fiind ignorate silențios când agenții din background rulează și thread-ul principal este inactiv. Apăsarea de două ori în 3 secunde oprește acum toți agenții din background.
+- Corectată regresia cache-ului de sugestii de prompt care reducea rata de cache hit.
+- Corectate `plugin enable` și `plugin disable` pentru a auto-detecta scope-ul corect când `--scope` nu este specificat, în loc să folosească implicit scope-ul user
+- Modul simplu (`CLAUDE_CODE_SIMPLE`) include acum tool-ul de editare fișiere pe lângă tool-ul Bash, permițând editarea directă a fișierelor în modul simplu.
+- Sugestiile de permisiuni sunt acum populate când verificările de siguranță declanșează un răspuns ask, permițând consumatorilor SDK să afișeze opțiuni de permisiuni
+- Sonnet 4.5 cu context 1M este eliminat din planul Max în favoarea modelului nostru frontier Sonnet 4.6, care are acum context 1M. Vă rugăm să schimbați în /model.
+- Corectat modul verbose care nu actualiza afișarea blocurilor de thinking când era comutat prin `/config` — comparatorii memo detectează acum corect modificările verbose
+- Corectată creșterea nelimitată a memoriei WASM în sesiuni lungi prin resetarea periodică a parser-ului tree-sitter
+- Corectate probleme potențiale de rendering cauzate de referințe yoga layout învechite
+- Performanță îmbunătățită în modul non-interactiv (`-p`) prin omiterea apelurilor API nenecesare la pornire
+- Performanță îmbunătățită prin cache-area eșecurilor de autentificare pentru servere MCP HTTP și SSE, evitând încercări repetate de conexiune la servere care necesită autentificare
+- Corectată creșterea nelimitată a memoriei în sesiuni de lungă durată cauzată de memoria liniară WASM Yoga care nu se micșora niciodată
+- Informațiile de model SDK includ acum câmpurile `supportsEffort`, `supportedEffortLevels` și `supportsAdaptiveThinking` pentru ca consumatorii să poată descoperi capabilitățile modelului.
+- Adăugat evenimentul hook `ConfigChange` care se declanșează când fișierele de configurare se modifică în timpul unei sesiuni, permițând auditarea securității enterprise și blocarea opțională a modificărilor de setări.
+- Performanță de pornire îmbunătățită prin cache-area eșecurilor de autentificare MCP pentru a evita încercări redundante de conexiune
+- Performanță de pornire îmbunătățită prin reducerea apelurilor HTTP pentru numărarea token-urilor de analytics
+- Performanță de pornire îmbunătățită prin gruparea numărării token-urilor tool-urilor MCP într-un singur apel API
+- Corectată setarea `disableAllHooks` pentru a respecta ierarhia setărilor administrate — setările non-administrate nu mai pot dezactiva hook-urile administrate setate prin politică (#26637)
+- Corectat selectorul de sesiuni `--resume` care arăta tag-uri XML brute pentru sesiunile care încep cu comenzi precum `/clear`. Acum revine corect la fallback-ul de ID sesiune.
+- Îmbunătățite prompt-urile de permisiuni pentru siguranța căilor și blocurile de director de lucru pentru a arăta motivul restricției în loc de un prompt fără context
+
+## 2.1.47
+
+- Corectat FileWriteTool care nu numără corect liniile pentru a păstra liniile goale intenționate de la final în loc să le elimine cu `trimEnd()`.
+- Corectate buguri de rendering în terminalul Windows cauzate de `os.EOL` (`\r\n`) în codul de afișare — numărătorile de linii arată acum valori corecte în loc să arate întotdeauna 1 pe Windows.
+- Previzualizare plan VS Code îmbunătățită: se auto-actualizează pe măsură ce Claude iterează, activează comentariile doar când planul este gata de revizuire și menține previzualizarea deschisă la respingere pentru ca Claude să poată revizui.
+- Corectat un bug unde textul bold și colorat în output-ul markdown putea fi mutat la caractere greșite pe Windows din cauza terminațiilor de linie `\r\n`.
+- Corectată compactarea eșuând când conversația conține multe documente PDF prin eliminarea blocurilor de documente alături de imagini înainte de trimiterea la API-ul de compactare (anthropics/claude-code#26188)
+- Utilizare memorie îmbunătățită în sesiuni de lungă durată prin eliberarea buffer-elor de stream API, contextului agentului și stării skill-urilor după utilizare
+- Performanță de pornire îmbunătățită prin amânarea execuției hook-ului SessionStart, reducând timpul până la interactivitate cu ~500ms.
+- Corectată o problemă unde output-ul tool-ului bash era eliminat silențios pe Windows când se foloseau shell-uri MSYS2 sau Cygwin.
+- Performanță îmbunătățită a mențiunilor `@` de fișiere - sugestiile de fișiere apar acum mai rapid prin pre-încălzirea indexului la pornire și folosirea cache-ului bazat pe sesiune cu reîmprospătare în background.
+- Utilizare memorie îmbunătățită prin trunchierea istoricului mesajelor task-urilor agentului după finalizarea task-urilor
+- Utilizare memorie îmbunătățită în sesiuni lungi de agent prin eliminarea acumulării O(n²) de mesaje în actualizările de progres
+- Corectat clasificatorul de permisiuni bash pentru a valida că descrierile de potrivire returnate corespund regulilor de input reale, prevenind descrierile inventate să acorde incorect permisiuni
+- Corectați agenții definiți de utilizator care încarcă doar un fișier pe sistemele de fișiere NFS/FUSE care raportează zero inode-uri (anthropics/claude-code#26044)
+- Corectate skill-urile agentului din plugin-uri care eșuau silențios la încărcare când erau referite prin nume simplu în loc de numele complet calificat al plugin-ului (anthropics/claude-code#25834)
+- Pattern-urile de căutare în rezultatele tool-urilor restrânse sunt acum afișate între ghilimele pentru claritate
+- Windows: Corectate fișierele temporare de urmărire CWD care nu erau niciodată curățate, cauzând acumulare indefinită (anthropics/claude-code#17600)
+- Folosește `ctrl+f` pentru a opri toți agenții din background în loc de dubla apăsare ESC. Agenții din background continuă acum să ruleze când apeși ESC pentru a anula thread-ul principal, oferindu-ți mai mult control asupra ciclului de viață al agentului.
+- Corectate erorile API 400 ("thinking blocks cannot be modified") care apăreau în sesiuni cu agenți concurenți, cauzate de blocuri de conținut streaming intercalate care preveneau unificarea corectă a mesajelor.
+- Simplificată navigarea între coechipieri pentru a folosi doar Shift+Down (cu întoarcere circulară) în loc de ambele Shift+Up și Shift+Down.
+- Corectată o problemă unde o singură eroare de scriere/editare fișier abortea toate celelalte operații paralele de scriere/editare fișier. Mutațiile independente de fișiere se finalizează acum chiar și când una eșuează.
+- Adăugat câmpul `last_assistant_message` la input-urile hook-urilor Stop și SubagentStop, furnizând textul final al răspunsului asistentului pentru ca hook-urile să-l poată accesa fără parsarea fișierelor de transcript.
+- Corectate titlurile personalizate de sesiuni setate prin `/rename` care se pierdeau după reluarea unei conversații (anthropics/claude-code#23610)
+- Corectat textul indiciu al citirilor/căutărilor restrânse care depășea pe terminale înguste prin trunchiere de la început.
+- Corectată o problemă unde comenzile bash cu linii de continuare backslash-newline (ex. comenzi lungi împărțite pe mai multe linii cu `\`) produceau argumente goale false, potențial întrerupând execuția comenzii.
+- Corectate comenzile slash built-in (`/help`, `/model`, `/compact`, etc.) ascunse din dropdown-ul autocomplete când sunt instalate multe skill-uri de utilizator (anthropics/claude-code#22020)
+- Corectate serverele MCP care nu apăreau în Dialogul de Management MCP după încărcarea amânată
+- Corectat numele sesiunii care persista în bara de stare după comanda `/clear` (anthropics/claude-code#26082)
+- Corectat crash-ul când `name` sau `description` unui skill în frontmatter-ul SKILL.md este un număr simplu (ex. `name: 3000`) — valoarea este acum convertită corect la string (anthropics/claude-code#25837)
+- Corectat /resume care elimina silențios sesiunile când primul mesaj depășește 16KB sau folosește format de conținut array (anthropics/claude-code#25721)
+- Adăugată acțiunea de keybinding `chat:newline` pentru input multi-linie configurabil (anthropics/claude-code#26075)
+- Adăugat `added_dirs` la secțiunea JSON `workspace` din statusline, expunând directoarele adăugate prin `/add-dir` la script-uri externe (anthropics/claude-code#26096)
+- Corectat `claude doctor` care clasifica greșit instalările gestionate prin mise și asdf ca instalări native (anthropics/claude-code#26033)
+- Corectat heredoc zsh care eșua cu eroare "read-only file system" în comenzi sandboxate (anthropics/claude-code#25990)
+- Corectat indicatorul de progres al agentului care arăta un număr umflat de utilizări tool (anthropics/claude-code#26023)
+- Corectată lipirea de imagini care nu funcționa pe sisteme WSL2 unde Windows copiază imaginile în format BMP (anthropics/claude-code#25935)
+- Corectate rezultatele agenților din background care returnau date brute de transcript în loc de răspunsul final al agentului (anthropics/claude-code#26012)
+- Corectat terminalul Warp care solicita incorect configurarea Shift+Enter când o suportă nativ (anthropics/claude-code#25957)
+- Corectate caracterele CJK wide care cauzau timestamps și elemente de layout nealiniate în TUI (anthropics/claude-code#26084)
+- Corectat câmpul `model` al agentului personalizat din `.claude/agents/*.md` care era ignorat la pornirea coechipierilor de echipă (anthropics/claude-code#26064)
+- Corectat modul plan care se pierdea după compactarea contextului, cauzând modelul să treacă de la planificare la modul de implementare (anthropics/claude-code#26061)
+- Corectat `alwaysThinkingEnabled: true` în settings.json care nu activa modul thinking pe providerii Bedrock și Vertex (anthropics/claude-code#26074)
+- Corectat evenimentul de telemetrie OTel `tool_decision` care nu era emis în modul headless/SDK (anthropics/claude-code#26059)
+- Corectat numele sesiunii care se pierdea după compactarea contextului — sesiunile redenumite își păstrează acum titlul personalizat prin compactare (anthropics/claude-code#26121)
+- Crescut numărul inițial de sesiuni în selectorul de reluare de la 10 la 50 pentru descoperire mai rapidă a sesiunilor (anthropics/claude-code#26123)
+- Windows: corectată potrivirea sesiunilor worktree când diferă literele de drive (anthropics/claude-code#26123)
+- Corectat `/resume <session-id>` care nu reușea să găsească sesiuni al căror prim mesaj depășește 16KB (anthropics/claude-code#25920)
+- Corectat "Always allow" pe comenzi bash multi-linie care crea pattern-uri de permisiuni invalide care corupeau setările (anthropics/claude-code#25909)
+- Corectat crash-ul React (eroare #31) când `argument-hint` al unui skill în frontmatter-ul SKILL.md folosește sintaxa de secvență YAML (ex. `[topic: foo | bar]`) — valoarea este acum convertită corect la string (anthropics/claude-code#25826)
+- Corectat crash-ul la folosirea `/fork` pe sesiuni care au folosit căutare web — intrările null din rezultatele de căutare din deserializarea transcriptului sunt acum tratate corect (anthropics/claude-code#25811)
+- Corectate comenzile git read-only care declanșau bucle FSEvents file watcher pe macOS prin adăugarea flag-ului --no-optional-locks (anthropics/claude-code#25750)
+- Corectați agenții și skill-urile personalizate care nu erau descoperite la rulare dintr-un git worktree — `.claude/agents/` și `.claude/skills/` la nivel de proiect din repository-ul principal sunt acum incluse (anthropics/claude-code#25816)
+- Corectate sub-comenzile non-interactive precum `claude doctor` și `claude plugin validate` care erau blocate în interiorul sesiunilor Claude imbricate (anthropics/claude-code#25803)
+- Windows: Corectat același fișier CLAUDE.md care era încărcat de două ori când diferă literele de drive între căi (anthropics/claude-code#25756)
+- Corectate span-urile de cod inline din markdown care erau parsate incorect ca comenzi bash (anthropics/claude-code#25792)
+- Corectate spinner-urile coechipierilor care nu respectau spinnerVerbs personalizate din setări (anthropics/claude-code#25748)
+- Corectate comenzile shell care eșuau permanent după ce o comandă își șterge propriul director de lucru (anthropics/claude-code#26136)
+- Corectate hook-urile (PreToolUse, PostToolUse) care eșuau silențios la execuție pe Windows prin folosirea Git Bash în loc de cmd.exe (anthropics/claude-code#25981)
+- Corectat LSP `findReferences` și alte operații bazate pe locație care returnau rezultate din fișiere gitignorate (ex. `node_modules/`, `venv/`) (anthropics/claude-code#26051)
+- Mutate fișierele de backup config din rădăcina directorului home în `~/.claude/backups/` pentru a reduce dezordinea din directorul home (anthropics/claude-code#26130)
+- Corectate sesiunile cu prompt-uri mari la primul mesaj (>16KB) care dispăreau din lista /resume (anthropics/claude-code#26140)
+- Corectate funcțiile shell cu prefixe dublu-underscore (ex. `__git_ps1`) care nu erau păstrate între sesiuni shell (anthropics/claude-code#25824)
+- Corectat spinner-ul care arăta contor "0 tokens" înainte de a primi vreun token (anthropics/claude-code#26105)
+- VSCode: Corectate mesajele conversației care apăreau estompate în timp ce dialogul AskUserQuestion era deschis (anthropics/claude-code#26078)
+- Corectate task-urile din background care eșuau în git worktrees din cauza rezolvării URL-ului remote care citea din gitdir-ul specific worktree-ului în loc de configurarea repository-ului principal (anthropics/claude-code#26065)
+- Corectată tasta Right Alt care lăsa reziduuri vizibile de secvență escape `[25~` în câmpul de input pe terminale Windows/Git Bash (anthropics/claude-code#25943)
+- Comanda `/rename` actualizează acum implicit titlul tab-ului terminalului (anthropics/claude-code#25789)
+- Corectat tool-ul Edit care corupea silențios ghilimelele Unicode curly (\u201c\u201d \u2018\u2019) înlocuindu-le cu ghilimele drepte la editare (anthropics/claude-code#26141)
+- Corectate hyperlink-urile OSC 8 care erau clickabile doar pe prima linie când textul link-ului se întinde pe mai multe linii de terminal.
+
+## 2.1.46
+
+- Corectate procesele CC orfane după deconectarea terminalului pe macOS
+- Adăugat suport pentru folosirea conectorilor MCP claude.ai în Claude Code
+
+## 2.1.45
+
+- Adăugat suport pentru Claude Sonnet 4.6
+- Adăugat suport pentru citirea `enabledPlugins` și `extraKnownMarketplaces` din directoarele `--add-dir`
+- Adăugată setarea `spinnerTipsOverride` pentru personalizarea sfaturilor spinner — configurează `tips` cu un array de string-uri personalizate și opțional setează `excludeDefault: true` pentru a arăta doar sfaturile tale personalizate în loc de cele built-in
+- Adăugate tipurile `SDKRateLimitInfo` și `SDKRateLimitEvent` la SDK, permițând consumatorilor să primească actualizări de stare rate limit inclusiv utilizare, timpuri de resetare și informații de depășire
+- Corectați coechiperii Agent Teams care eșuau pe Bedrock, Vertex și Foundry prin propagarea variabilelor de mediu ale provider-ului API la procesele pornite prin tmux (anthropics/claude-code#23561)
+- Corectate erorile sandbox "operation not permitted" la scrierea fișierelor temporare pe macOS prin folosirea directorului temp corect per utilizator (anthropics/claude-code#21654)
+- Corectat tool-ul Task (agenți din background) care se bloca cu `ReferenceError` la finalizare (anthropics/claude-code#22087)
+- Corectate sugestiile de autocomplete care nu erau acceptate la Enter când imaginile sunt lipite în input
+- Corectate skill-urile invocate de subagenți care apăreau incorect în contextul sesiunii principale după compactare
+- Corectate fișierele `.claude.json.backup` excesive care se acumulau la fiecare pornire
+- Corectate comenzile, agenții și hook-urile furnizate de plugin-uri care nu erau disponibile imediat după instalare fără a necesita o repornire
+- Performanță de pornire îmbunătățită prin eliminarea încărcării eager a istoricului sesiunilor pentru cache-ul de statistici
+- Utilizare memorie îmbunătățită pentru comenzile shell cu output mare — RSS nu mai crește nelimitat cu dimensiunea output-ului comenzii
+- Îmbunătățite grupurile de citire/căutare restrânse pentru a arăta fișierul curent sau pattern-ul de căutare procesat sub linia de sumar în timp ce sunt active
+- [VSCode] Îmbunătățită alegerea destinației permisiunilor (proiect/utilizator/sesiune) pentru a persista între sesiuni
+
+## 2.1.44
+
+- Corectate erorile ENAMETOOLONG pentru căi de directoare adânc imbricate
+- Corectate erorile de reîmprospătare autentificare
+
+## 2.1.43
+
+- Corectată reîmprospătarea autentificării AWS care rămânea blocată indefinit prin adăugarea unui timeout de 3 minute
+- Corectate avertismentele false pentru fișierele markdown non-agent din directorul `.claude/agents/`
+- Corectat header-ul beta structured-outputs care era trimis necondiționat pe Vertex/Bedrock
+
+## 2.1.42
+
+- Performanță de pornire îmbunătățită prin amânarea construcției schema-ului Zod
+- Rate de cache hit prompt îmbunătățite prin mutarea datei din system prompt
+- Adăugat callout unic Opus 4.6 effort pentru utilizatorii eligibili
+- Corectat /resume care arăta mesaje de întrerupere ca titluri de sesiune
+- Corectate erorile de limită de dimensiune imagine pentru a sugera /compact
+
+## 2.1.41
+
+- Adăugată protecție împotriva lansării Claude Code în interiorul altei sesiuni Claude Code
+- Corectat Agent Teams care folosea identificator de model greșit pentru clienții Bedrock, Vertex și Foundry
+- Corectat un crash când tool-urile MCP returnează conținut imagine în timpul streaming-ului
+- Corectate previzualizările sesiunilor /resume care arătau tag-uri XML brute în loc de nume de comenzi lizibile
+- Îmbunătățite mesajele de eroare model pentru utilizatorii Bedrock/Vertex/Foundry cu sugestii de fallback
+- Corectat navigarea plugin-urilor care arăta indiciu înșelător "Space to Toggle" pentru plugin-urile deja instalate
+- Corectate erorile de blocare hook (exit code 2) care nu arătau stderr utilizatorului
+- Adăugat atributul `speed` la evenimentele OTel și span-urile trace pentru vizibilitatea modului rapid
+- Adăugate sub-comenzile CLI `claude auth login`, `claude auth status` și `claude auth logout`
+- Adăugat suport binar nativ Windows ARM64 (win32-arm64)
+- Îmbunătățit `/rename` pentru a auto-genera numele sesiunii din contextul conversației când este apelat fără argumente
+- Îmbunătățit layout-ul footer-ului prompt pe terminale înguste
+- Corectată rezolvarea fișierelor care eșua pentru mențiunile @ cu fragmente anchor (ex. `@README.md#installation`)
+- Corectat FileReadTool care bloca procesul pe FIFO-uri, `/dev/stdin` și fișiere mari
+- Corectate notificările task-urilor din background care nu erau livrate în modul streaming Agent SDK
+- Corectat cursorul care săreau la final la fiecare apăsare de tastă în input-ul regulilor clasificator
+- Corectat textul de afișare al link-urilor markdown care era eliminat pentru URL-uri brute
+- Corectate notificările de eroare auto-compact care erau arătate utilizatorilor
+- Corectat timpul de așteptare pentru permisiuni care era inclus în afișarea timpului trecut al subagentului
+- Corectate tick-urile proactive care se declanșau în modul plan
+- Corectate regulile de permisiuni învechite la schimbarea setărilor pe disc
+- Corectate erorile de blocare hook care arătau conținutul stderr în UI
+
+## 2.1.39
+
+- Performanță de rendering terminal îmbunătățită
+- Corectate erorile fatale care erau înghițite în loc de afișate
+- Corectat procesul care rămânea blocat după închiderea sesiunii
+- Corectată pierderea caracterelor la limita ecranului terminal
+- Corectate liniile goale în vizualizarea transcript verbose
+
+## 2.1.38
+
+- Corectată regresia scroll-to-top în terminalul VS Code introdusă în 2.1.37
+- Corectată tasta Tab care pune în coadă comenzi slash în loc de autocomplete
+- Corectată potrivirea permisiunilor bash pentru comenzi care folosesc wrappere de variabile de mediu
+- Corectat textul între utilizările de tool care dispărea când nu se folosea streaming
+- Corectate sesiunile duplicate la reluare în extensia VS Code
+- Îmbunătățită parsarea delimitatorilor heredoc pentru a preveni smuggling-ul de comenzi
+- Blocate scrierile în directorul `.claude/skills` în modul sandbox
+
+## 2.1.37
+
+- Corectată o problemă unde /fast nu era disponibil imediat după activarea /extra-usage
+
+## 2.1.36
+
+- Modul rapid este acum disponibil pentru Opus 4.6. Află mai multe la https://code.claude.com/docs/en/fast-mode
+
+## 2.1.34
+
+- Corectat un crash când setarea agent teams se schimba între renderări
+- Corectat un bug unde comenzile excluse din sandboxing (prin `sandbox.excludedCommands` sau `dangerouslyDisableSandbox`) puteau ocoli regula de permisiuni Bash ask când `autoAllowBashIfSandboxed` era activat
+
+## 2.1.33
+
+- Corectate sesiunile coechipierilor Agent Teams în tmux pentru a trimite și primi mesaje
+- Corectate avertismentele despre agent teams indisponibile pe planul curent
+- Adăugate evenimentele hook `TeammateIdle` și `TaskCompleted` pentru workflow-uri multi-agent
+- Adăugat suport pentru restricționarea sub-agenților care pot fi porniți prin sintaxa `Task(agent_type)` în frontmatter-ul "tools" al agentului
+- Adăugat suport câmp frontmatter `memory` pentru agenți, permițând memorie persistentă cu scope `user`, `project` sau `local`
+- Adăugat numele plugin-ului la descrierile skill-urilor și meniul `/skills` pentru descoperire mai bună
+- Corectată o problemă unde trimiterea unui mesaj nou în timp ce modelul era în thinking extins întrerupea faza de thinking
+- Corectată o eroare API care putea apărea la abortarea la mijlocul stream-ului, unde textul whitespace combinat cu un bloc thinking ocolea normalizarea și producea o cerere invalidă
+- Corectată problema de compatibilitate proxy API unde erorile 404 pe endpoint-urile de streaming nu mai declanșau fallback non-streaming
+- Corectată o problemă unde setările proxy configurate prin variabile de mediu `settings.json` nu erau aplicate la WebFetch și alte cereri HTTP pe build-ul Node.js
+- Corectat selectorul de sesiuni `/resume` care arăta markup XML brut în loc de titluri curate pentru sesiunile pornite cu comenzi slash
+- Îmbunătățite mesajele de eroare pentru eșecuri de conexiune API — arată acum cauza specifică (ex. ECONNREFUSED, erori SSL) în loc de generic "Connection error"
+- Erorile din setările administrate invalide sunt acum afișate
+- VSCode: Adăugat suport pentru sesiuni remote, permițând utilizatorilor OAuth să navigheze și reia sesiuni de pe claude.ai
+- VSCode: Adăugat branch git și număr de mesaje la selectorul de sesiuni, cu suport pentru căutare după numele branch-ului
+- VSCode: Corectat scroll-to-bottom care nu ajungea suficient la încărcarea inițială a sesiunii și la schimbarea sesiunii
+
+## 2.1.32
+
+- Claude Opus 4.6 este acum disponibil!
+- Adăugat feature-ul research preview agent teams pentru colaborare multi-agent (feature intensiv în token-uri, necesită setarea CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1)
+- Claude înregistrează și reamintește acum automat memorii pe măsură ce lucrează
+- Adăugat "Summarize from here" la selectorul de mesaje, permițând sumarizarea parțială a conversației.
+- Skill-urile definite în `.claude/skills/` din directoarele adiționale (`--add-dir`) sunt acum încărcate automat.
+- Corectat completarea de fișiere `@` care arăta căi relative incorecte la rulare dintr-un subdirector
+- Actualizat --resume pentru a reutiliza valoarea --agent specificată în conversația anterioară implicit.
+- Corectat: Tool-ul Bash nu mai aruncă erori "Bad substitution" când heredoc-urile conțin template literals JavaScript precum `${index + 1}`, care anterior întrerupeau execuția tool-ului
+- Bugetul de caractere al skill-urilor se scalează acum cu fereastra de context (2% din context), astfel încât utilizatorii cu ferestre de context mai mari pot vedea mai multe descrieri de skill-uri fără trunchiere
+- Corectate spațierile Thai/Lao (สระ า, ำ) care nu se randau corect în câmpul de input
+- VSCode: Corectate comenzile slash care se executau incorect la apăsarea Enter cu text precedent în câmpul de input
+- VSCode: Adăugat spinner la încărcarea listei de conversații anterioare
+
+## 2.1.31
+
+- Adăugat indiciu de reluare sesiune la ieșire, arătând cum să continui conversația mai târziu
+- Adăugat suport pentru input de spațiu full-width (zenkaku) din IME japonez în selecția checkbox
+- Corectate erorile de PDF prea mari care blocau permanent sesiunile, necesitând utilizatorii să pornească o nouă conversație
+- Corectate comenzile bash care raportau incorect eșec cu erori "Read-only file system" când modul sandbox era activat
+- Corectat un crash care făcea sesiunile inutilizabile după intrarea în modul plan când configurarea proiectului din `~/.claude.json` lipsea câmpuri implicite
+- Corectat `temperatureOverride` care era ignorat silențios în calea API streaming, cauzând toate cererile streaming să folosească temperatura implicită (1) indiferent de override-ul configurat
+- Corectată compatibilitatea shutdown/exit LSP cu servere de limbaj stricte care resping parametri null
+- Îmbunătățite system prompt-uri pentru a ghida mai clar modelul către folosirea tool-urilor dedicate (Read, Edit, Glob, Grep) în loc de echivalente bash (`cat`, `sed`, `grep`, `find`), reducând utilizarea nenecesară a comenzilor bash
+- Îmbunătățite mesajele de eroare PDF și dimensiune cerere pentru a arăta limitele reale (100 pagini, 20MB)
+- Redus jitter-ul de layout în terminal când spinner-ul apare și dispare în timpul streaming-ului
+- Eliminat prețul API Anthropic înșelător din selectorul de model pentru utilizatorii provider terță parte (Bedrock, Vertex, Foundry)
+
+## 2.1.30
+
+- Adăugat parametrul `pages` la tool-ul Read pentru PDF-uri, permițând citirea intervalelor specifice de pagini (ex. `pages: "1-5"`). PDF-urile mari (>10 pagini) returnează acum o referință ușoară când sunt menționate cu `@` în loc de a fi incluse inline în context.
+- Adăugate credențiale pre-configurate de client OAuth pentru serverele MCP care nu suportă Dynamic Client Registration (ex. Slack). Folosește `--client-id` și `--client-secret` cu `claude mcp add`.
+- Adăugat `/debug` pentru ca Claude să ajute la troubleshooting-ul sesiunii curente
+- Adăugat suport pentru flag-uri adiționale `git log` și `git show` în modul read-only (ex. `--topo-order`, `--cherry-pick`, `--format`, `--raw`)
+- Adăugate metrici de numărare token-uri, utilizări tool și durată la rezultatele tool-ului Task
+- Adăugat mod de mișcare redusă la config
+- Corectate blocurile de text fantomă "(no content)" care apăreau în istoricul conversației API, reducând risipa de token-uri și potențiala confuzie a modelului
+- Corectat cache-ul de prompt care nu invalida corect când descrierile tool-urilor sau specificațiile de input se schimbau, doar când numele tool-urilor se schimbau
+- Corectate erorile 400 care puteau apărea după rularea `/login` când conversația conținea blocuri thinking
+- Corectată o blocare la reluarea sesiunilor cu fișiere transcript corupte care conțin cicluri `parentUuid`
+- Corectat mesajul de rate limit care arăta sugestia incorectă "/upgrade" pentru utilizatorii Max 20x când extra-usage nu era disponibil
+- Corectate dialogurile de permisiuni care furau focusul în timp ce utilizatorul tasta activ
+- Corectați subagenții care nu puteau accesa tool-urile MCP furnizate de SDK deoarece nu erau sincronizate cu starea aplicației partajate
+- Corectată o regresie unde utilizatorii Windows cu fișier `.bashrc` nu puteau rula comenzi bash
+- Utilizare memorie îmbunătățită pentru `--resume` (reducere de 68% pentru utilizatorii cu multe sesiuni) prin înlocuirea indexului de sesiuni cu încărcare ușoară bazată pe stat și îmbogățire progresivă
+- Îmbunătățit tool-ul `TaskStop` pentru a afișa descrierea comenzii/task-ului oprit în linia de rezultat în loc de un mesaj generic "Task stopped"
+- Schimbat `/model` să se execute imediat în loc să fie pus în coadă
+- [VSCode] Adăugat suport input multi-linie la input-ul text "Other" în dialogurile de întrebări (folosește Shift+Enter pentru linii noi)
+- [VSCode] Corectate sesiunile duplicate care apăreau în lista de sesiuni la pornirea unei conversații noi
+
+## 2.1.29
+
+- Corectate problemele de performanță la pornire la reluarea sesiunilor care au `saved_hook_context`
+
+## 2.1.27
+
+- Adăugate eșecurile și refuzurile de apeluri tool la logurile de debug
+- Corectată eroarea de validare context management pentru utilizatorii gateway, asigurând că `CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1` evită eroarea
+- Adăugat flag-ul `--from-pr` pentru a relua sesiuni legate de un număr sau URL de PR GitHub specific
+- Sesiunile sunt acum legate automat de PR-uri când sunt create prin `gh pr create`
+- Corectată comanda /context care nu afișa output colorat
+- Corectată bara de stare care duplica indicatorul task-urilor din background când starea PR era afișată
+- Windows: Corectată execuția comenzilor bash care eșua pentru utilizatorii cu fișiere `.bashrc`
+- Windows: Corectate ferestrele consolei care clipeau la pornirea proceselor copil
+- VSCode: Corectat expirarea token-ului OAuth care cauza erori 401 după sesiuni extinse
+
+## 2.1.25
+
+- Corectată eroarea de validare header beta pentru utilizatorii gateway pe Bedrock și Vertex, asigurând că `CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1` evită eroarea
+
+## 2.1.23
+
+- Adăugată setare pentru personalizarea verbelor spinner (`spinnerVerbs`)
+- Corectată conectivitatea mTLS și proxy pentru utilizatorii din spatele proxy-urilor corporative sau care folosesc certificate client
+- Corectată izolarea directorului temp per utilizator pentru a preveni conflictele de permisiuni pe sisteme partajate
+- Corectată o race condition care putea cauza erori 400 când scope-ul de prompt caching era activat
+- Corectate hook-urile async în așteptare care nu erau anulate când sesiunile headless streaming se terminau
+- Corectată completarea tab care nu actualiza câmpul de input la acceptarea unei sugestii
+- Corectate timeout-urile de căutare ripgrep care returnau silențios rezultate goale în loc să raporteze erori
+- Performanță de rendering terminal îmbunătățită cu layout optimizat al datelor ecranului
+- Schimbate comenzile Bash pentru a arăta durata timeout alături de timpul trecut
+- Schimbate pull request-urile merged pentru a arăta un indicator de stare violet în footer-ul prompt-ului
+- [IDE] Corectate opțiunile de model care afișau string-uri de regiune incorecte pentru utilizatorii Bedrock în modul headless
+
+## 2.1.22
+
+- Corectate structured outputs pentru modul non-interactiv (-p)
+
+## 2.1.21
+
+- Adăugat suport pentru input de numere full-width (zenkaku) din IME japonez în prompt-urile de selecție opțiuni
+- Corectate fișierele cache de completare shell care erau trunchiate la ieșire
+- Corectate erorile API la reluarea sesiunilor care au fost întrerupte în timpul execuției tool-ului
+- Corectat auto-compact care se declanșa prea devreme pe modele cu limite mari de token-uri output
+- Corectate ID-urile de task care puteau fi reutilizate după ștergere
+- Corectată căutarea de fișiere care nu funcționa în extensia VS Code pe Windows
+- Îmbunătățite indicatorii de progres citire/căutare pentru a arăta "Reading…" în progres și "Read" la finalizare
+- Îmbunătățit Claude pentru a prefera tool-urile de operații pe fișiere (Read, Edit, Write) în locul echivalentelor bash (cat, sed, awk)
+- [VSCode] Adăugată activarea automată a mediului virtual Python, asigurând că comenzile `python` și `pip` folosesc interpretorul corect (configurabil prin setarea `claudeCode.usePythonEnvironment`)
+- [VSCode] Corectate butoanele de acțiune mesaje cu culori de fundal incorecte
+
+## 2.1.20
+
+- Adăugată navigare prin istoric cu tastele săgeți în modul normal vim când cursorul nu se mai poate muta
+- Adăugat shortcut editor extern (Ctrl+G) la meniul de ajutor pentru descoperire mai bună
+- Adăugat indicator de stare review PR la footer-ul prompt-ului, arătând starea PR-ului branch-ului curent (aprobat, modificări solicitate, în așteptare sau draft) ca punct colorat cu link clickabil
+- Adăugat suport pentru încărcarea fișierelor `CLAUDE.md` din directoarele adiționale specificate prin flag-ul `--add-dir` (necesită setarea `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1`)
+- Adăugată posibilitatea de a șterge task-uri prin tool-ul `TaskUpdate`
+- Corectate problemele de compactare sesiune care puteau cauza reluarea să încarce istoricul complet în loc de sumarul compact
+- Corectați agenții care ignorau uneori mesajele utilizatorului trimise în timp ce lucrau activ la un task
+- Corectate artefactele de rendering caractere wide (emoji, CJK) unde coloanele finale nu erau curățate la înlocuirea cu caractere mai înguste
+- Corectate erorile de parsare JSON când răspunsurile tool-urilor MCP conțin caractere Unicode speciale
+- Corectate tastele sus/jos în input text multi-linie și wrapped pentru a prioritiza mișcarea cursorului față de navigarea prin istoric
+- Corectat prompt-ul draft care se pierdea la apăsarea tastei SUS pentru navigarea prin istoricul comenzilor
+- Corectat textul fantomă care clipea la tastarea comenzilor slash la mijlocul input-ului
+- Corectată eliminarea sursei marketplace care nu ștergea corect setările
+- Corectat output-ul duplicat în unele comenzi precum `/context`
+- Corectată lista de task-uri care apărea uneori în afara vizualizării principale a conversației
+- Corectată evidențierea sintaxei pentru diff-uri care apar în constructe multi-linie precum docstring-urile Python
+- Corectate crash-urile la anularea utilizării tool-urilor
+- Îmbunătățit UI-ul comenzii `/sandbox` pentru a arăta starea dependențelor cu instrucțiuni de instalare când dependențele lipsesc
+- Îmbunătățit textul de stare thinking cu o animație subtilă shimmer
+- Îmbunătățită lista de task-uri pentru a ajusta dinamic elementele vizibile bazat pe înălțimea terminalului
+- Îmbunătățit indiciul fork conversație pentru a arăta cum să reia sesiunea originală
+- Schimbate grupurile de citire/căutare restrânse pentru a arăta timpul prezent ("Reading", "Searching for") în progres, și timpul trecut ("Read", "Searched for") la finalizare
+- Schimbate rezultatele `ToolSearch` să apară ca notificare scurtă în loc de inline în conversație
+- Schimbat skill-ul `/commit-push-pr` pentru a posta automat URL-urile PR pe canalele Slack când este configurat prin tool-uri MCP
+- Schimbată comanda `/copy` pentru a fi disponibilă tuturor utilizatorilor
+- Schimbați agenții din background pentru a solicita permisiuni tool înainte de lansare
+- Schimbate regulile de permisiuni precum `Bash(*)` pentru a fi acceptate și tratate ca echivalente cu `Bash`
+- Schimbate backup-urile config pentru a fi timestamped și rotate (păstrând cele mai recente 5) pentru a preveni pierderea datelor
+
+## 2.1.19
+
+- Adăugată variabila de mediu `CLAUDE_CODE_ENABLE_TASKS`, setează pe `false` pentru a păstra temporar sistemul vechi
+- Adăugate shorthand-uri `$0`, `$1`, etc. pentru accesarea argumentelor individuale în comenzile personalizate
+- Corectate crash-urile pe procesoare fără suport pentru instrucțiunea AVX
+- Corectate procesele Claude Code rămase când terminalul este închis prin captarea erorilor EIO de la `process.exit()` și folosirea SIGKILL ca fallback
+- Corectate `/rename` și `/tag` care nu actualizau sesiunea corectă la reluare dintr-un director diferit (ex. git worktrees)
+- Corectată reluarea sesiunilor după titlul personalizat care nu funcționa la rulare dintr-un director diferit
+- Corectat conținutul lipit care se pierdea la folosirea stash-ului de prompt (Ctrl+S) și restaurare
+- Corectată lista de agenți care afișa "Sonnet (default)" în loc de "Inherit (default)" pentru agenții fără setare explicită de model
+- Corectate comenzile hook din background care nu returnau devreme, potențial cauzând sesiunea să aștepte un proces care fusese intenționat lansat în background
+- Corectată previzualizarea scrierii fișierelor care omitea linii goale
+- Schimbate skill-urile fără permisiuni adiționale sau hook-uri pentru a fi permise fără a necesita aprobare
+- Schimbată sintaxa argumentelor indexate de la `$ARGUMENTS.0` la `$ARGUMENTS[0]` (sintaxă cu paranteze pătrate)
+- [SDK] Adăugat replay al mesajelor atașament `queued_command` ca evenimente `SDKUserMessageReplay` când `replayUserMessages` este activat
+- [VSCode] Activat forking-ul sesiunii și funcționalitatea rewind pentru toți utilizatorii
+
+## 2.1.18
+
+- Adăugate shortcut-uri de tastatură personalizabile. Configurează keybinding-uri per context, creează secvențe chord și personalizează workflow-ul tău. Rulează `/keybindings` pentru a începe. Află mai multe la https://code.claude.com/docs/en/keybindings
+
+## 2.1.17
+
+- Corectate crash-urile pe procesoare fără suport pentru instrucțiunea AVX
+
+## 2.1.16
+
+- Adăugat nou sistem de management al task-urilor, inclusiv capabilități noi precum urmărirea dependențelor
+- [VSCode] Adăugat suport nativ de management plugin-uri
+- [VSCode] Adăugată posibilitatea pentru utilizatorii OAuth de a naviga și relua sesiuni Claude remote din dialogul Sessions
+- Corectate crash-urile de memorie insuficientă la reluarea sesiunilor cu utilizare intensivă de subagenți
+- Corectată o problemă unde avertismentul "context remaining" nu era ascuns după rularea `/compact`
+- Corectate titlurile sesiunilor pe ecranul de reluare care nu respectau setarea de limbă a utilizatorului
+- [IDE] Corectată o race condition pe Windows unde containerul de vizualizare sidebar Claude Code nu apărea la pornire
+
+## 2.1.15
+
+- Adăugată notificare de deprecare pentru instalările npm - rulează `claude install` sau vezi https://docs.anthropic.com/en/docs/claude-code/getting-started pentru mai multe opțiuni
+- Performanță de rendering UI îmbunătățită cu React Compiler
+- Corectat avertismentul "Context left until auto-compact" care nu dispărea după rularea `/compact`
+- Corectat timeout-ul serverului MCP stdio care nu oprea procesul copil, ceea ce putea cauza blocaje UI
+
+## 2.1.14
+
+- Adăugat autocomplete bazat pe istoric în modul bash (`!`) - tastează o comandă parțială și apasă Tab pentru a completa din istoricul comenzilor bash
+- Adăugată căutare la lista de plugin-uri instalate - tastează pentru a filtra după nume sau descriere
+- Adăugat suport pentru fixarea plugin-urilor la SHA-uri de commit git specifice, permițând intrărilor marketplace să instaleze versiuni exacte
+- Corectată o regresie unde limita de blocare a ferestrei de context era calculată prea agresiv, blocând utilizatorii la ~65% utilizare context în loc de ~98% intenționat
+- Corectate problemele de memorie care puteau cauza crash-uri la rularea subagenților paraleli
+- Corectată scurgere de memorie în sesiuni de lungă durată unde resursele de stream nu erau curățate după finalizarea comenzilor shell
+- Corectat simbolul `@` care declanșa incorect sugestii de autocomplete fișiere în modul bash
+- Corectat comportamentul click pe folder în meniul `@`-mention pentru a naviga în directoare în loc să le selecteze
+- Corectată comanda `/feedback` care genera URL-uri invalide de issue GitHub când descrierea era foarte lungă
+- Corectată comanda `/context` pentru a arăta același număr de token-uri și procent ca linia de stare în modul verbose
+- Corectată o problemă unde overlay-urile comenzilor `/config`, `/context`, `/model` și `/todos` se puteau închide neașteptat
+- Corectat autocomplete-ul comenzilor slash care selecta comanda greșită la tastarea comenzilor similare (ex. `/context` vs `/compact`)
+- Corectată navigarea înapoi inconsistentă în marketplace-ul plugin-urilor când era configurat un singur marketplace
+- Corectată bara de progres iTerm2 care nu se curăța corect la ieșire, prevenind indicatori persistenți și sunete de alertă
+- Îmbunătățit backspace pentru a șterge textul lipit ca un singur token în loc de câte un caracter
+- [VSCode] Adăugată comanda `/usage` pentru a afișa utilizarea planului curent
+
+## 2.1.12
+
+- Corectat bug de rendering mesaje
+
+## 2.1.11
+
+- Corectate cererile excesive de conexiune MCP pentru transporturi HTTP/SSE
+
+## 2.1.10
+
+- Adăugat noul eveniment hook `Setup` care poate fi declanșat prin flag-urile CLI `--init`, `--init-only` sau `--maintenance` pentru operații de configurare și mentenanță repository
+- Adăugat shortcut de tastatură 'c' pentru a copia URL-ul OAuth când browser-ul nu se deschide automat în timpul login-ului
+- Corectat un crash la rularea comenzilor bash care conțin heredoc-uri cu template literals JavaScript precum `${index + 1}`
+- Îmbunătățită pornirea pentru a captura apăsările de taste tastate înainte ca REPL-ul să fie complet gata
+- Îmbunătățite sugestiile de fișiere pentru a apărea ca atașamente detașabile în loc să insereze text la acceptare
+- [VSCode] Adăugat afișarea numărului de instalări la listările de plugin-uri
+- [VSCode] Adăugat avertisment de încredere la instalarea plugin-urilor
+
+## 2.1.9
+
+- Adăugată sintaxa `auto:N` pentru configurarea pragului de auto-activare a căutării tool-urilor MCP, unde N este procentul ferestrei de context (0-100)
+- Adăugată setarea `plansDirectory` pentru personalizarea locului unde sunt stocate fișierele de plan
+- Adăugat suport editor extern (Ctrl+G) în câmpul de input "Other" al AskUserQuestion
+- Adăugată atribuirea URL-ului sesiunii la commit-uri și PR-uri create din sesiuni web
+- Adăugat suport pentru hook-urile `PreToolUse` de a returna `additionalContext` modelului
+- Adăugată substituția de string `${CLAUDE_SESSION_ID}` pentru skill-uri pentru a accesa ID-ul sesiunii curente
+- Corectate sesiunile lungi cu apeluri tool paralele care eșuau cu o eroare API despre blocuri tool_result orfane
+- Corectată reconectarea serverului MCP care rămânea blocată când promise-ul conexiunii stocate în cache nu se rezolva niciodată
+- Corectat Ctrl+Z suspend care nu funcționa în terminalele care folosesc protocolul de tastatură Kitty (Ghostty, iTerm2, kitty, WezTerm)
+
+## 2.1.7
+
+- Adăugată setarea `showTurnDuration` pentru a ascunde mesajele de durată turn (ex. "Cooked for 1m 6s")
+- Adăugată posibilitatea de a furniza feedback la acceptarea prompt-urilor de permisiuni
+- Adăugat afișarea inline a răspunsului final al agentului în notificările task-urilor, făcând mai ușoară vizualizarea rezultatelor fără a citi întregul fișier transcript
+- Corectată vulnerabilitate de securitate unde regulile de permisiuni wildcard puteau potrivi comenzi compuse care conțin operatori shell
+- Corectate erorile false "file modified" pe Windows când tool-urile de sincronizare cloud, scannerele antivirus sau Git atingeau timestamp-urile fișierelor fără a schimba conținutul
+- Corectate erorile tool_result orfane când tool-urile sibling eșuează în timpul execuției streaming
+- Corectată limita de blocare a ferestrei de context care era calculată folosind fereastra de context completă în loc de fereastra de context efectivă (care rezervă spațiu pentru max output tokens)
+- Corectat spinner-ul care clipea scurt la rularea comenzilor slash locale precum `/model` sau `/theme`
+- Corectat jitter-ul animației titlului terminal prin folosirea caracterelor braille cu lățime fixă
+- Corectate plugin-urile cu submodule git care nu erau inițializate complet la instalare
+- Corectate comenzile bash care eșuau pe Windows când căile directorului temp conțineau caractere precum `t` sau `n` care erau interpretate greșit ca secvențe escape
+- Îmbunătățită responsivitatea la tastare prin reducerea overhead-ului de alocare memorie în rendering-ul terminalului
+- Activat modul auto de căutare tool-uri MCP implicit pentru toți utilizatorii. Când descrierile tool-urilor MCP depășesc 10% din fereastra de context, sunt automat amânate și descoperite prin tool-ul MCPSearch în loc să fie încărcate de la început. Aceasta reduce utilizarea contextului pentru utilizatorii cu multe tool-uri MCP configurate. Utilizatorii pot dezactiva aceasta adăugând `MCPSearch` la `disallowedTools` în setări.
+- Schimbate URL-urile OAuth și API Console de la console.anthropic.com la platform.claude.com
+- [VSCode] Corectată setarea `claudeProcessWrapper` care transmitea calea wrapper-ului în loc de calea binarului Claude
+
+## 2.1.6
+
+- Adăugată funcționalitate de căutare la comanda `/config` pentru filtrarea rapidă a setărilor
+- Adăugată secțiune Updates la `/doctor` care arată canalul de auto-update și versiunile npm disponibile (stable/latest)
+- Adăugat filtru de interval de date la comanda `/stats` - apasă `r` pentru a comuta între Ultimele 7 zile, Ultimele 30 zile și Tot timpul
+- Adăugată descoperirea automată a skill-urilor din directoarele `.claude/skills` imbricate la lucrul cu fișiere din subdirectoare
+- Adăugate câmpurile `context_window.used_percentage` și `context_window.remaining_percentage` la input-ul liniei de stare pentru afișare mai ușoară a ferestrei de context
+- Adăugat afișaj de eroare când editorul eșuează în timpul Ctrl+G
+- Corectată ocolire de permisiuni prin continuare de linie shell care putea permite comenzilor blocate să se execute
+- Corectate erorile false "File has been unexpectedly modified" când file watcher-ele ating fișiere fără a schimba conținutul
+- Corectat stilul textului (bold, culori) care devenea progresiv nealiniat în răspunsuri multi-linie
+- Corectat panoul de feedback care se închidea neașteptat la tastarea 'n' în câmpul de descriere
+- Corectat avertismentul de rate limit care apărea la utilizare scăzută după resetarea săptămânală (necesită acum 70% utilizare)
+- Corectat meniul de opțiuni rate limit care se auto-deschidea incorect la reluarea unei sesiuni anterioare
+- Corectate tastele numpad care afișau secvențe escape în loc de caractere în terminalele cu protocol de tastatură Kitty
+- Corectat Option+Return care nu insera linii noi în terminalele cu protocol de tastatură Kitty
+- Corectate fișierele de backup config corupte care se acumulau în directorul home (acum se creează un singur backup per fișier config)
+- Corectate comenzile `mcp list` și `mcp get` care lăsau procese orfane de server MCP
+- Corectate artefactele vizuale în modul ink2 când nodurile devin ascunse prin `display:none`
+- Îmbunătățit dialogul de aprobare importuri CLAUDE.md externe pentru a arăta ce fișiere sunt importate și de unde
+- Îmbunătățit dialogul `/tasks` pentru a merge direct la detaliile task-ului când există un singur task din background în rulare
+- Îmbunătățit autocomplete @ cu iconițe pentru diferite tipuri de sugestii și formatare pe o singură linie
+- Actualizat descărcarea setării "Help improve Claude" pentru a reîmprospăta OAuth și a reîncerca când eșuează din cauza unui token OAuth învechit
+- Schimbat afișajul notificărilor task pentru a limita la 3 linii cu sumar de depășire când mai multe task-uri din background se finalizează simultan
+- Schimbat titlul terminalului la "Claude Code" la pornire pentru identificare mai bună a ferestrei
+- Eliminată posibilitatea de a @-menționa servere MCP pentru a activa/dezactiva - folosește `/mcp enable <name>` în schimb
+- [VSCode] Corectat indicatorul de utilizare care nu se actualiza după compact manual
+
+## 2.1.5
+
+- Adăugată variabila de mediu `CLAUDE_CODE_TMPDIR` pentru a suprascrie directorul temp folosit pentru fișierele temporare interne, utilă pentru medii cu cerințe speciale de director temp
+
+## 2.1.4
+
+- Adăugată variabila de mediu `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` pentru a dezactiva toată funcționalitatea task-urilor din background inclusiv auto-backgrounding și shortcut-ul Ctrl+B
+- Corectată descărcarea setării "Help improve Claude" pentru a reîmprospăta OAuth și a reîncerca când eșuează din cauza unui token OAuth învechit
+
+## 2.1.3
+
+- Unite comenzile slash și skill-urile, simplificând modelul mental fără schimbare de comportament
+- Adăugat comutator de canal de release (`stable` sau `latest`) la `/config`
+- Adăugată detecție și avertismente pentru regulile de permisiuni inaccesibile, cu avertismente în `/doctor` și după salvarea regulilor care includ sursa fiecărei reguli și ghid de remediere acționabil
+- Corectate fișierele de plan care persistau între comenzile `/clear`, asigurând acum folosirea unui fișier de plan proaspăt după curățarea conversației
+- Corectată detecția falsă de duplicate skill pe sisteme de fișiere cu inode-uri mari (ex. ExFAT) prin folosirea preciziei pe 64 biți pentru valorile inode
+- Corectată discrepanța între numărul task-urilor din background în bara de stare și elementele afișate în dialogul de task-uri
+- Corectați sub-agenții care foloseau modelul greșit în timpul compactării conversației
+- Corectată căutarea web în sub-agenți care folosea model incorect
+- Corectată acceptarea dialogului de încredere la rulare din directorul home care nu activa feature-urile necesitând încredere precum hook-urile în timpul sesiunii
+- Îmbunătățită stabilitatea renderării terminalului prin prevenirea scrierilor necontrolate care corup starea cursorului
+- Îmbunătățită lizibilitatea sugestiilor de comenzi slash prin trunchierea descrierilor lungi la 2 linii
+- Schimbat timeout-ul execuției hook-urilor tool de la 60 secunde la 10 minute
+- [VSCode] Adăugat selector de destinație clickabil pentru cererile de permisiuni, permițând alegerea unde sunt salvate setările (acest proiect, toate proiectele, distribuit echipei sau doar sesiune)
+
+## 2.1.2
+
+- Adăugate metadate de cale sursă la imaginile trase pe terminal, ajutând Claude să înțeleagă de unde provin imaginile
+- Adăugate hyperlink-uri clickabile pentru căile de fișiere în output-ul tool-urilor în terminalele care suportă OSC 8 (precum iTerm)
+- Adăugat suport pentru instalările Windows Package Manager (winget) cu detecție automată și instrucțiuni de actualizare
+- Adăugat shortcut de tastatură Shift+Tab în modul plan pentru a selecta rapid opțiunea "auto-accept edits"
+- Adăugată variabila de mediu `FORCE_AUTOUPDATE_PLUGINS` pentru a permite autoupdate-ul plugin-urilor chiar când auto-updater-ul principal este dezactivat
+- Adăugat `agent_type` la input-ul hook-ului SessionStart, populat dacă `--agent` este specificat
+- Corectată o vulnerabilitate de injecție de comenzi în procesarea comenzilor bash unde input-ul malformat putea executa comenzi arbitrare
+- Corectată o scurgere de memorie unde arborii de parsare tree-sitter nu erau eliberați, cauzând creșterea nelimitată a memoriei WASM în sesiuni lungi
+- Corectate fișierele binare (imagini, PDF-uri, etc.) incluse accidental în memorie la folosirea directivelor `@include` în fișierele CLAUDE.md
+- Corectate actualizările care reclamau incorect că o altă instalare este în progres
+- Corectat crash-ul când fișierele socket există în directoarele monitorizate (protecție pentru erorile EOPNOTSUPP)
+- Corectate URL-ul sesiunii remote și teleport care nu funcționau la folosirea comenzii `/tasks`
+- Corectate numele tool-urilor MCP care erau expuse în evenimentele de analytics prin curățarea configurărilor server specifice utilizatorului
+- Îmbunătățit indiciul Option-as-Meta pe macOS pentru a arăta instrucțiuni specifice terminalului pentru terminalele CSIu native precum iTerm2, Kitty și WezTerm
+- Îmbunătățit mesajul de eroare la lipirea imaginilor prin SSH pentru a sugera folosirea `scp` în loc de indiciul inutil de shortcut clipboard
+- Îmbunătățit explicatorul de permisiuni pentru a nu semnala workflow-urile de development obișnuite (git fetch/rebase, npm install, teste, PR-uri) ca risc mediu
+- Schimbate output-urile mari de comenzi bash pentru a fi salvate pe disc în loc de trunchiate, permițând lui Claude să citească conținutul complet
+- Schimbate output-urile mari ale tool-urilor pentru a fi persistate pe disc în loc de trunchiate, oferind acces la output-ul complet prin referințe de fișier
+- Schimbat tab-ul instalat din `/plugins` pentru a unifica plugin-urile și MCP-urile cu grupare bazată pe scope
+- Deprecată calea setărilor administrate Windows `C:\ProgramData\ClaudeCode\managed-settings.json` - administratorii ar trebui să migreze la `C:\Program Files\ClaudeCode\managed-settings.json`
+- [SDK] Schimbată dependența peer minimă zod la ^4.0.0
+- [VSCode] Corectat afișajul de utilizare care nu se actualiza după compact manual
+
+## 2.1.0
+
+- Adăugat hot-reload automat de skill-uri - skill-urile create sau modificate în `~/.claude/skills` sau `.claude/skills` sunt acum disponibile imediat fără repornirea sesiunii
+- Adăugat suport pentru rularea skill-urilor și comenzilor slash într-un context fork de sub-agent folosind `context: fork` în frontmatter-ul skill-ului
+- Adăugat suport pentru câmpul `agent` în skill-uri pentru specificarea tipului de agent pentru execuție
+- Adăugată setarea `language` pentru configurarea limbii răspunsurilor lui Claude (ex. language: "japanese")
+- Schimbat Shift+Enter să funcționeze din start în iTerm2, WezTerm, Ghostty și Kitty fără modificarea configurărilor terminalului
+- Adăugat suport `respectGitignore` în `settings.json` pentru control per proiect asupra comportamentului selectorului de fișiere @-mention
+- Adăugată variabila de mediu `IS_DEMO` pentru a ascunde email-ul și organizația din UI, utilă pentru streaming sau înregistrarea sesiunilor
+- Corectată problema de securitate unde date sensibile (token-uri OAuth, chei API, parole) puteau fi expuse în logurile de debug
+- Corectate fișierele și skill-urile care nu erau descoperite corect la reluarea sesiunilor cu `-c` sau `--resume`
+- Corectat conținutul lipit care se pierdea la reluarea prompt-urilor din istoric folosind săgeata sus sau căutarea Ctrl+R
+- Corectată tasta Esc cu prompt-uri în coadă pentru a le muta doar la input fără a anula task-ul în rulare
+- Reduse prompt-urile de permisiuni pentru comenzi bash complexe
+- Corectată căutarea comenzilor pentru a prioritiza potrivirile exacte și de prefix pe numele comenzilor față de potrivirile fuzzy în descrieri
+- Corectate hook-urile PreToolUse pentru a permite `updatedInput` la returnarea deciziei de permisiune `ask`, permițând hook-urilor să acționeze ca middleware în timp ce solicită consimțământul utilizatorului
+- Corectată rezolvarea căilor plugin-urilor pentru sursele marketplace bazate pe fișiere
+- Corectat tool-ul LSP care era activat incorect când nu erau configurate servere LSP
+- Corectate task-urile din background care eșuau cu eroare "git repository not found" pentru repository-urile cu puncte în nume
+- Corectat Claude in Chrome pentru mediile WSL
+- Corectat installer-ul nativ Windows care eșua silențios când crearea executabilului eșua
+- Îmbunătățit output-ul ajutor CLI pentru a afișa opțiunile și sub-comenzile în ordine alfabetică pentru navigare mai ușoară
+- Adăugat potrivire pattern wildcard pentru permisiunile tool-ului Bash folosind `*` la orice poziție în reguli (ex. `Bash(npm *)`, `Bash(* install)`, `Bash(git * main)`)
+- Adăugat Ctrl+B unificat pentru backgrounding atât pentru comenzi bash cât și pentru agenți - apăsarea Ctrl+B face acum background la toate task-urile foreground în rulare simultan
+- Adăugat suport pentru notificări MCP `list_changed`, permițând serverelor MCP să își actualizeze dinamic tool-urile, prompt-urile și resursele disponibile fără a necesita reconectare
+- Adăugate comenzile slash `/teleport` și `/remote-env` pentru abonații claude.ai, permițându-le să reia și configureze sesiuni remote
+- Adăugat suport pentru dezactivarea agenților specifici folosind sintaxa `Task(AgentName)` în permisiunile settings.json sau flag-ul CLI `--disallowedTools`
+- Adăugat suport hook-uri la frontmatter-ul agentului, permițând agenților să definească hook-uri PreToolUse, PostToolUse și Stop limitate la ciclul de viață al agentului
+- Adăugat suport hook-uri pentru frontmatter-ul skill-urilor și comenzilor slash
+- Adăugate noi mișcări Vim: `;` și `,` pentru repetarea mișcărilor f/F/t/T, operator `y` pentru yank cu `yy`/`Y`, `p`/`P` pentru paste, obiecte text (`iw`, `aw`, `iW`, `aW`, `i"`, `a"`, `i'`, `a'`, `i(`, `a(`, `i[`, `a[`, `i{`, `a{`), `>>` și `<<` pentru indent/dedent, și `J` pentru unirea liniilor
+- Adăugată comanda `/plan` ca shortcut pentru activarea modului plan direct din prompt
+- Adăugat suport autocomplete comenzi slash când `/` apare oriunde în input, nu doar la început
+- Adăugat suport flag `--tools` în modul interactiv pentru a restricționa ce tool-uri built-in poate folosi Claude în sesiunile interactive
+- Adăugată variabila de mediu `CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS` pentru a suprascrie limita implicită de token-uri la citirea fișierelor
+- Adăugat suport pentru configurare `once: true` pentru hook-uri
+- Adăugat suport pentru liste stil YAML în câmpul frontmatter `allowed-tools` pentru declarații mai curate de skill-uri
+- Adăugat suport pentru tipuri de hook prompt și agent din plugin-uri (anterior doar hook-uri de tip command erau suportate)
+- Adăugat suport Cmd+V pentru lipirea imaginilor în iTerm2 (mapat la Ctrl+V)
+- Adăugată navigare cu tastele săgeată stânga/dreapta pentru ciclare prin tab-uri în dialoguri
+- Adăugat afișaj blocuri thinking în timp real în modul transcript Ctrl+O
+- Adăugată cale fișier la output-ul complet în dialogul de detalii task bash din background
+- Adăugate Skill-urile ca categorie separată în vizualizarea contextului
+- Corectat reîmprospătarea token-ului OAuth care nu se declanșa când serverul raporta token expirat dar verificarea locală a expirării nu era de acord
+- Corectată persistența sesiunii care se bloca după erori tranzitorii de server prin recuperarea din conflictele 409 când intrarea era de fapt stocată
+- Corectate eșecurile de reluare sesiune cauzate de rezultate tool orfane în timpul execuției tool paralele
+- Corectată o race condition unde token-uri OAuth învechite puteau fi citite din cache-ul keychain în timpul încercărilor concurente de reîmprospătare token
+- Corectați subagenții AWS Bedrock care nu moșteneau configurarea modelului de inferență cross-regiune EU/APAC, cauzând erori 403 când permisiunile IAM sunt limitate la regiuni specifice
+- Corectat overflow-ul de context API când task-urile din background produc output mare prin trunchiere la 30K caractere cu referință cale fișier
+- Corectată o blocare la citirea fișierelor FIFO prin omiterea rezolvării symlink pentru tipurile speciale de fișiere
+- Corectat modul tastatură terminal care nu era resetat la ieșire în Ghostty, iTerm2, Kitty și WezTerm
+- Corectate Alt+B și Alt+F (navigare cuvinte) care nu funcționau în iTerm2, Ghostty, Kitty și WezTerm
+- Corectat `${CLAUDE_PLUGIN_ROOT}` care nu era substituit în frontmatter-ul `allowed-tools` al plugin-ului, ceea ce cauza tool-urile să necesite incorect aprobare
+- Corectate fișierele create de tool-ul Write care foloseau permisiuni hardcodate 0o600 în loc să respecte umask-ul sistemului
+- Corectate comenzile cu substituție de comandă `$()` care eșuau cu erori de parsare
+- Corectate comenzile bash multi-linie cu continuări backslash care erau împărțite și semnalate incorect pentru permisiuni
+- Corectată extragerea prefixului comenzii bash pentru a identifica corect sub-comenzile după opțiunile globale (ex. `git -C /path log` se potrivește acum corect cu regulile `Bash(git log:*)`)
+- Corectate comenzile slash transmise ca argumente CLI (ex. `claude /context`) care nu erau executate corect
+- Corectată apăsarea Enter după Tab-completarea unei comenzi slash care selecta o comandă diferită în loc să trimită cea completată
+- Corectat indiciul argumentului comenzii slash care clipea și era afișat inconsistent la tastarea comenzilor cu argumente
+- Corectat Claude care invoca uneori redundant tool-ul Skill la rularea comenzilor slash direct
+- Corectate estimările de token-uri ale skill-urilor în `/context` pentru a reflecta cu acuratețe încărcarea doar-frontmatter
+- Corectați subagenții care uneori nu moșteneau modelul agentului principal implicit
+- Corectat selectorul de model care arăta selecție incorectă pentru utilizatorii Bedrock/Vertex care folosesc `--model haiku`
+- Corectate comenzile Bash duplicate care apăreau în etichetele opțiunilor cererii de permisiuni
+- Corectat output-ul zgomotos când task-urile din background se finalizează - arată acum mesaj curat de finalizare în loc de output brut
+- Corectate notificările de finalizare task-uri din background să apară proactiv cu bullet point
+- Corectate comenzile slash forked care arătau "AbortError" în loc de mesajul "Interrupted" la anulare
+- Corectat cursorul care dispărea după respingerea dialogurilor de permisiuni
+- Corectat meniul `/hooks` care selecta tipul greșit de hook la derulare la o opțiune diferită
+- Corectate imaginile din prompt-urile în coadă care arătau ca "[object Object]" la apăsarea Esc pentru anulare
+- Corectate imaginile care erau eliminate silențios la punerea în coadă a mesajelor în timp ce se face background la un task
+- Corectate imaginile mari lipite care eșuau cu eroare "Image was too large"
+- Corectate linii goale extra în prompt-urile multi-linie care conțin caractere CJK (japoneză, chineză, coreeană)
+- Corectată evidențierea cuvintelor cheie ultrathink care era aplicată la caractere greșite când textul prompt-ului utilizatorului se întinde pe mai multe linii
+- Corectat indicatorul restrâns "Reading X files…" care trecea incorect la timpul trecut când blocurile thinking apar la mijlocul stream-ului
+- Corectate comenzile Bash de citire (precum `ls` și `cat`) care nu erau numărate în grupurile de citire/căutare restrânse, cauzând grupurile să arate incorect "Read 0 files"
+- Corectat contorul de token-uri al spinner-ului pentru a acumula corect token-urile de la subagenți în timpul execuției
+- Corectată scurgere de memorie în parsarea git diff unde string-urile sliced păstrau referințe la string-urile originale mari
+- Corectată race condition unde tool-ul LSP putea returna "no server available" în timpul pornirii
+- Corectată trimiterea feedback-ului care rămânea blocată indefinit la timeout-uri de cereri de rețea
+- Corectat modul de căutare în vizualizările de descoperire plugin-uri și selector log care ieșea la apăsarea săgeții sus
+- Corectat mesajul de succes hook care arăta două puncte la final când hook-ul nu avea output
+- Optimizări multiple pentru îmbunătățirea performanței de pornire
+- Performanță de rendering terminal îmbunătățită la folosirea installer-ului nativ sau Bun, în special pentru text cu emoji, coduri ANSI și caractere Unicode
+- Performanță îmbunătățită la citirea notebook-urilor Jupyter cu multe celule
+- Fiabilitate îmbunătățită pentru input piped precum `cat refactor.md | claude`
+- Fiabilitate îmbunătățită pentru tool-ul AskQuestion
+- Îmbunătățite comenzile de editare sed in-place pentru a randa ca editări de fișier cu previzualizare diff
+- Îmbunătățit Claude pentru a continua automat când răspunsul este tăiat din cauza limitei de token-uri output, în loc să arate mesaj de eroare
+- Fiabilitate compactare îmbunătățită
+- Îmbunătățiți subagenții (tool-ul Task) pentru a continua să lucreze după refuzul permisiunilor, permițându-le să încerce abordări alternative
+- Îmbunătățite skill-urile pentru a arăta progres în timpul execuției, afișând utilizările tool-urilor pe măsură ce se întâmplă
+- Îmbunătățite skill-urile din directoarele `/skills/` pentru a fi vizibile implicit în meniul comenzilor slash (opt-out cu `user-invocable: false` în frontmatter)
+- Îmbunătățite sugestiile de skill-uri pentru a prioritiza skill-urile folosite recent și frecvent
+- Îmbunătățit feedback-ul spinner la așteptarea primului token de răspuns
+- Îmbunătățit afișajul numărării token-urilor în spinner pentru a include token-uri de la agenții din background
+- Îmbunătățit output-ul incremental pentru agenții async pentru a oferi thread-ului principal mai mult control și vizibilitate
+- Îmbunătățit UX-ul prompt-urilor de permisiuni cu indiciul Tab mutat în footer, etichete Yes/No mai curate cu placeholder-uri contextuale
+- Îmbunătățită notificarea Claude in Chrome cu text de ajutor scurtat și afișare persistentă până la respingere
+- Fiabilitate îmbunătățită a lipitului de capturi de ecran macOS cu suport format TIFF
+- Îmbunătățit output-ul `/stats`
+- Actualizată integrarea MCP Atlassian pentru a folosi o configurare implicită mai fiabilă (streamable HTTP)
+- Schimbată culoarea mesajului "Interrupted" de la roșu la gri pentru un aspect mai puțin alarmant
+- Eliminat prompt-ul de permisiuni la intrarea în modul plan - utilizatorii pot acum intra în modul plan fără aprobare
+- Eliminat stilul underline de la link-urile de referință imagini
+- [SDK] Schimbată dependența peer minimă zod la ^4.0.0
+- [VSCode] Adăugat numele modelului selectat curent la meniul contextual
+- [VSCode] Adăugate etichete descriptive pe butonul de permisiuni auto-accept (ex. "Yes, allow npm for this project" în loc de "Yes, and don't ask again")
+- [VSCode] Corectate întreruperile de paragraf care nu se afișau în conținutul markdown
+- [VSCode] Corectat scroll-ul în extensie care derula inadvertent iframe-ul principal
+- [Windows] Corectată problemă de rendering incorect
+
+## 2.0.76
+
+- Corectată problemă cu avertismentul de code-sign macOS la folosirea integrării Claude in Chrome
+
+## 2.0.75
+
+- Corecturi minore de buguri
+
+## 2.0.74
+
+- Adăugat tool LSP (Language Server Protocol) pentru feature-uri de code intelligence precum go-to-definition, find references și documentație hover
+- Adăugat suport `/terminal-setup` pentru terminalele Kitty, Alacritty, Zed și Warp
+- Adăugat shortcut ctrl+t în `/theme` pentru a comuta evidențierea sintaxei on/off
+- Adăugate informații de evidențiere sintaxă la selectorul de teme
+- Adăugat ghid pentru utilizatorii macOS când shortcut-urile Alt eșuează din cauza configurării terminalului
+- Corectat `allowed-tools` al skill-urilor care nu era aplicat la tool-urile invocate de skill
+- Corectat sfatul Opus 4.5 care apărea incorect când utilizatorul folosea deja Opus
+- Corectat un crash potențial când evidențierea sintaxei nu era inițializată corect
+- Corectat bug vizual în `/plugins discover` unde indicatorul de selecție a listei apărea în timp ce caseta de căutare era focalizată
+- Corectate shortcut-urile de tastatură macOS pentru a afișa 'opt' în loc de 'alt'
+- Îmbunătățită vizualizarea comenzii `/context` cu skill-uri și agenți grupați pe sursă, comenzi slash și numărare de token-uri sortată
+- [Windows] Corectată problemă de rendering incorect
+- [VSCode] Adăugat pictogram etichetă cadou pentru mesajul de promoție de sfârșit de an
+
+## 2.0.73
+
+- Adăugate link-uri `[Image #N]` clickabile care deschid imaginile atașate în vizualizatorul implicit
+- Adăugat alt-y yank-pop pentru ciclare prin istoricul kill ring după ctrl-y yank
+- Adăugat filtru de căutare la ecranul de descoperire plugin-uri (tastează pentru a filtra după nume, descriere sau marketplace)
+- Adăugat suport pentru ID-uri personalizate de sesiune la forking-ul sesiunilor cu `--session-id` combinat cu `--resume` sau `--continue` și `--fork-session`
+- Corectată ciclarea lentă prin istoricul input-ului și condiția de cursă care putea suprascrie textul după trimiterea mesajului
+- Îmbunătățită comanda `/theme` pentru a deschide direct selectorul de teme
+- Îmbunătățit UI-ul selectorului de teme
+- Îmbunătățit UX-ul de căutare în ecranele de reluare sesiune, permisiuni și plugin-uri cu o componentă SearchBox unificată
+- [VSCode] Adăugate badge-uri de icon tab care arată permisiunile în așteptare (albastru) și finalizările necitite (portocaliu)
+
+## 2.0.72
+
+- Adăugat Claude in Chrome (Beta) care funcționează cu extensia Chrome (https://claude.ai/chrome) pentru a-ți permite să controlezi browser-ul direct din Claude Code
+- Redus flickering-ul terminalului
+- Adăugat cod QR scanabil la sfatul de aplicație mobilă pentru descărcări rapide
+- Adăugat indicator de încărcare la reluarea conversațiilor pentru feedback mai bun
+- Corectată comanda `/context` care nu respecta system prompt-uri personalizate în modul non-interactiv
+- Corectată ordinea liniilor consecutive Ctrl+K la lipirea cu Ctrl+Y
+- Îmbunătățită viteza sugestiilor de fișiere @ mention (~3× mai rapidă în repository-uri git)
+- Performanță îmbunătățită a sugestiilor de fișiere în repo-uri cu fișiere `.ignore` sau `.rgignore`
+- Îmbunătățite erorile de validare a setărilor pentru a fi mai vizibile
+- Schimbat comutarea thinking de la Tab la Alt+T pentru a evita activările accidentale
+
+## 2.0.71
+
+- Adăugat comutator /config pentru activarea/dezactivarea sugestiilor de prompt
+- Adăugat `/settings` ca alias pentru comanda `/config`
+- Corectate sugestiile de referință fișier @ care se declanșau incorect când cursorul era la mijlocul unei căi
+- Corectate serverele MCP din `.mcp.json` care nu se încărcau la folosirea `--dangerously-skip-permissions`
+- Corectate regulile de permisiuni care respingeau incorect comenzi bash valide care conțin pattern-uri glob shell (ex. `ls *.txt`, `for f in *.png`)
+- Bedrock: Variabila de mediu `ANTHROPIC_BEDROCK_BASE_URL` este acum respectată pentru numărarea token-urilor și listarea profilurilor de inferență
+- Nou motor de evidențiere sintaxă pentru build-ul nativ
+
+## 2.0.70
+
+- Adăugată tasta Enter pentru a accepta și trimite sugestiile de prompt imediat (tab acceptă pentru editare)
+- Adăugată sintaxa wildcard `mcp__server__*` pentru permisiunile tool-urilor MCP pentru a permite sau interzice toate tool-urile unui server
+- Adăugat comutator auto-update pentru marketplace-urile de plugin-uri, permițând control per marketplace asupra actualizărilor automate
+- Adăugat câmpul `current_usage` la input-ul liniei de stare, permițând calcule precise de procent fereastră de context
+- Corectat input-ul care era curățat la procesarea comenzilor în coadă în timp ce utilizatorul tasta
+- Corectate sugestiile de prompt care înlocuiau input-ul tastat la apăsarea Tab
+- Corectată vizualizarea diff care nu se actualiza la redimensionarea terminalului
+- Utilizare memorie îmbunătățită de 3x pentru conversații mari
+- Rezoluție îmbunătățită a capturilor de ecran statistici copiate în clipboard (Ctrl+S) pentru imagini mai clare
+- Eliminat shortcut-ul # pentru intrare rapidă în memorie (spune-i lui Claude să editeze CLAUDE.md-ul tău)
+- Corectat comutarea modului thinking în /config care nu persista corect
+- Îmbunătățit UI-ul pentru dialogul de permisiuni creare fișier
+
+## 2.0.69
+
+- Corecturi minore de buguri
+
+## 2.0.68
+
+- Corectat suportul IME (Input Method Editor) pentru limbaje precum chineza, japoneza și coreeana prin poziționarea corectă a ferestrei de compoziție la cursor
+- Corectat un bug unde tool-urile MCP interzise erau vizibile modelului
+- Corectată o problemă unde mesajele de direcționare puteau fi pierdute în timp ce un subagent lucra
+- Corectată navigarea cuvintelor Option+Arrow care trata secvențele întregi de text CJK (chineză, japoneză, coreeană) ca un singur cuvânt în loc să navigheze pe limite de cuvinte
+- Îmbunătățit UX-ul de ieșire din modul plan: afișează dialog simplificat yes/no la ieșirea cu plan gol sau lipsă în loc să arunce eroare
+- Adăugat suport pentru setări administrate enterprise. Contactează echipa ta de cont Anthropic pentru a activa acest feature.
+
+## 2.0.67
+
+- Modul thinking este acum activat implicit pentru Opus 4.5
+- Configurarea modului thinking a fost mutată la /config
+- Adăugată funcționalitate de căutare la comanda `/permissions` cu shortcut de tastatură `/` pentru filtrarea regulilor după numele tool-ului
+- Afișarea motivului pentru care autoupdater-ul este dezactivat în `/doctor`
+- Corectată eroarea falsă "Another process is currently updating Claude" la rularea `claude update` în timp ce altă instanță era deja pe ultima versiune
+- Corectate serverele MCP din `.mcp.json` blocate în stare pending la rulare în modul non-interactiv (flag-ul `-p` sau input piped)
+- Corectată poziția scroll care se reseta după ștergerea unei reguli de permisiuni în `/permissions`
+- Corectate ștergerea cuvintelor (opt+delete) și navigarea cuvintelor (opt+arrow) care nu funcționau corect cu text non-latin precum chirilic, grec, arab, ebraic, tailandez și chinez
+- Corectat `claude install --force` care nu ocolea fișierele lock învechite
+- Corectat `--system-prompt` care era ignorat la folosirea flag-urilor `--continue` sau `--resume`
+- Windows: Corectate serverele MCP ale plugin-urilor care eșuau din cauza două puncte în căile directorului de log
+
+## 2.0.65
+
+- Adăugată posibilitatea de a schimba modelul în timp ce scrii un prompt folosind alt+p (linux, windows), option+p (macos).
+- Adăugate informații fereastră de context la input-ul liniei de stare
+- Adăugată setarea `fileSuggestion` pentru comenzi personalizate de căutare fișiere `@`
+- Adăugată variabila de mediu `CLAUDE_CODE_SHELL` pentru a suprascrie detectarea automată a shell-ului (utilă când shell-ul de login diferă de shell-ul real de lucru)
+- Corectat prompt-ul care nu era salvat în istoric la abortarea unei interogări cu Escape
+- Corectat gestionarea imaginilor de tool-ul Read pentru a identifica formatul din bytes în loc de extensia fișierului
+
+## 2.0.64
+
+- Auto-compactarea este acum instantanee
+- Agenții și comenzile bash pot rula asincron și trimit mesaje pentru a trezi agentul principal
+- /stats oferă acum utilizatorilor statistici CC interesante, precum modelul favorit, grafic de utilizare, serie de utilizare
+- Adăugat suport sesiuni cu nume: folosește `/rename` pentru a denumi sesiuni, `/resume <name>` în REPL sau `claude --resume <name>` din terminal pentru a le relua
+- Adăugat suport pentru `.claude/rules/`. Vezi https://code.claude.com/docs/en/memory pentru detalii.
+- Adăugate metadate de dimensiune imagine când imaginile sunt redimensionate, permițând mapări precise de coordonate pentru imagini mari
+- Corectată auto-încărcarea .env la folosirea installer-ului nativ
+- Corectat `--system-prompt` care era ignorat la folosirea flag-urilor `--continue` sau `--resume`
+- Îmbunătățit ecranul `/resume` cu sesiuni forked grupate și shortcut-uri de tastatură pentru previzualizare (P) și redenumire (R)
+- VSCode: Adăugat buton copy-to-clipboard pe blocurile de cod și input-urile tool-ului bash
+- VSCode: Corectată extensia care nu funcționa pe Windows ARM64 prin fallback la binarul x64 prin emulare
+- Bedrock: Îmbunătățită eficiența numărării token-urilor
+- Bedrock: Adăugat suport pentru credențialele AWS Management Console `aws login`
+- Eliminat AgentOutputTool și BashOutputTool, în favoarea unui nou TaskOutputTool unificat
+
+## 2.0.62
+
+- Adăugat indicator "(Recommended)" pentru întrebările cu alegeri multiple, cu opțiunea recomandată mutată în partea de sus a listei
+- Adăugată setarea `attribution` pentru personalizarea byline-urilor commit și PR (depreciază `includeCoAuthoredBy`)
+- Corectate comenzile slash duplicate care apăreau când ~/.claude era un symlink către un director de proiect
+- Corectată selecția comenzilor slash care nu funcționa când mai multe comenzi partajau același nume
+- Corectată o problemă unde fișierele skill din directoarele skill symlinked puteau deveni link-uri simbolice circulare
+- Corectate versiunile în rulare care erau eliminate deoarece fișierul lock devenea incorect învechit
+- Corectat tab-ul diff IDE care nu se închidea la respingerea modificărilor de fișier
+
+## 2.0.61
+
+- Revert-uit suportul VSCode pentru clienți de terminal multipli din cauza problemelor de responsivitate.
+
+## 2.0.60
+
+- Adăugat suport agenți din background. Agenții rulează în background în timp ce lucrezi
+- Adăugat flag-ul CLI --disable-slash-commands pentru a dezactiva toate comenzile slash
+- Adăugat numele modelului la mesajele de commit "Co-Authored-By"
+- Activat "/mcp enable [server-name]" sau "/mcp disable [server-name]" pentru comutarea rapidă a tuturor serverelor
+- Actualizat Fetch pentru a omite sumarizarea pentru site-urile web pre-aprobate
+- VSCode: Adăugat suport pentru clienți de terminal multipli care se conectează la serverul IDE simultan
+
+## 2.0.59
+
+- Adăugat flag-ul CLI --agent pentru a suprascrie setarea agent pentru sesiunea curentă
+- Adăugată setarea `agent` pentru configurarea thread-ului principal cu system prompt-ul, restricțiile de tool-uri și modelul unui agent specific
+- VS Code: Corectat fișierul de configurare .claude.json care era citit din locație incorectă
+
+## 2.0.58
+
+- Utilizatorii Pro au acum acces la Opus 4.5 ca parte a abonamentului lor!
+- Corectată durata timer-ului care arăta "11m 60s" în loc de "12m 0s"
+- Windows: Setările administrate preferă acum `C:\Program Files\ClaudeCode` dacă există. Suportul pentru `C:\ProgramData\ClaudeCode` va fi eliminat într-o versiune viitoare.
+
+## 2.0.57
+
+- Adăugat input de feedback la respingerea planurilor, permițând utilizatorilor să-i spună lui Claude ce să schimbe
+- VSCode: Adăugat suport mesaje streaming pentru afișarea răspunsurilor în timp real
+
+## 2.0.56
+
+- Adăugată setare pentru activarea/dezactivarea barei de progres terminal (OSC 9;4)
+- Extensie VSCode: Adăugat suport pentru sidebar-ul secundar VS Code (VS Code 1.97+), permițând Claude Code să fie afișat în sidebar-ul din dreapta în timp ce file explorer-ul rămâne pe stânga. Necesită setarea sidebar-ului ca Locație Preferată în config.
+
+## 2.0.55
+
+- Corectată rezolvarea DNS proxy care era forțată implicit. Acum opt-in prin variabila de mediu `CLAUDE_CODE_PROXY_RESOLVES_HOSTS=true`
+- Corectată navigarea de tastatură care devenea neresponsivă la ținerea apăsată a tastelor săgeți în selectorul de locație memorie
+- Îmbunătățit tool-ul AskUserQuestion pentru a auto-trimite întrebările cu selecție unică la ultima întrebare, eliminând ecranul extra de revizuire pentru fluxuri simple de întrebări
+- Îmbunătățită potrivirea fuzzy pentru sugestiile de fișiere `@` cu rezultate mai rapide și precise
+
+## 2.0.54
+
+- Hook-uri: Activat hook-urile PermissionRequest pentru a procesa sugestiile 'always allow' și a aplica actualizări de permisiuni
+- Corectată problema cu notificările excesive iTerm
+
+## 2.0.52
+
+- Corectat afișajul duplicat de mesaje la pornirea Claude cu un argument de linie de comandă
+- Corectate barele de progres ale comenzii `/usage` pentru a se umple pe măsură ce utilizarea crește (în loc să arate procentul rămas)
+- Corectată lipirea de imagini care nu funcționa pe sisteme Linux cu Wayland (face acum fallback la wl-paste când xclip nu este disponibil)
+- Permise unele utilizări ale `$!` în comenzile bash
+
+## 2.0.51
+
+- Adăugat Opus 4.5! https://www.anthropic.com/news/claude-opus-4-5
+- Prezentăm Claude Code for Desktop: https://claude.com/download
+- Pentru a vă da spațiu să încercați noul nostru model, am actualizat limitele de utilizare pentru utilizatorii Claude Code. Vezi blogul Claude Opus 4.5 pentru detalii complete
+- Utilizatorii Pro pot achiziționa acum extra usage pentru acces la Opus 4.5 în Claude Code
+- Plan Mode construiește acum planuri mai precise și execută mai detaliat
+- Notificările de limită de utilizare sunt acum mai ușor de înțeles
+- Schimbat `/usage` înapoi la "% used"
+- Corectată gestionarea erorilor thinking
+- Corectată regresie de performanță
+
+## 2.0.50
+
+- Corectat bug care prevenia apelarea tool-urilor MCP cu referințe imbricate în specificațiile lor de input
+- Silențiată o eroare zgomotoasă dar inofensivă în timpul upgrade-urilor
+- Îmbunătățit afișajul textului ultrathink
+- Îmbunătățită claritatea mesajului de avertisment a limitei de sesiune de 5 ore
+
+## 2.0.49
+
+- Adăugat ctrl-y în stil readline pentru lipirea textului șters
+- Îmbunătățită claritatea mesajului de avertisment limită de utilizare
+- Corectată gestionarea permisiunilor subagentului
+
+## 2.0.47
+
+- Îmbunătățite mesajele de eroare și validarea pentru `claude --teleport`
+- Îmbunătățită gestionarea erorilor în `/usage`
+- Corectată condiția de cursă cu intrarea de istoric care nu era înregistrată la ieșire
+- Corectată configurarea Vertex AI care nu era aplicată din `settings.json`
+
+## 2.0.46
+
+- Corectate fișierele imagine care erau raportate cu tip media incorect când formatul nu putea fi detectat din metadate
+
+## 2.0.45
+
+- Adăugat suport pentru Microsoft Foundry! Vezi https://code.claude.com/docs/en/azure-ai-foundry
+- Adăugat hook-ul `PermissionRequest` pentru a aproba sau refuza automat cererile de permisiuni tool cu logică personalizată
+- Trimite task-uri din background la Claude Code pe web pornind un mesaj cu `&`
+
+## 2.0.43
+
+- Adăugat câmpul `permissionMode` pentru agenți personalizați
+- Adăugate câmpurile `tool_use_id` la tipurile `PreToolUseHookInput` și `PostToolUseHookInput`
+- Adăugat câmpul frontmatter skills pentru a declara skill-uri de auto-încărcat pentru subagenți
+- Adăugat evenimentul hook `SubagentStart`
+- Corectate fișierele `CLAUDE.md` imbricate care nu se încărcau la @-menționarea fișierelor
+- Corectată rendering-ul duplicat al unor mesaje în UI
+- Corectate unele flickere vizuale
+- Corectat tool-ul NotebookEdit care insera celule la poziții incorecte când ID-urile celulelor se potriveau cu pattern-ul `cell-N`
+
+## 2.0.42
+
+- Adăugate câmpurile `agent_id` și `agent_transcript_path` la hook-urile `SubagentStop`.
+
+## 2.0.41
+
+- Adăugat parametrul `model` la hook-urile stop bazate pe prompt, permițând utilizatorilor să specifice un model personalizat pentru evaluarea hook-ului
+- Corectate comenzile slash din setările utilizator care erau încărcate de două ori, ceea ce putea cauza probleme de rendering
+- Corectată etichetarea incorectă a setărilor utilizator vs setări proiect în descrierile comenzilor
+- Corectat crash-ul când hook-urile de comandă ale plugin-urilor expirau în timpul execuției
+- Corectat: Utilizatorii Bedrock nu mai văd intrări duplicate Opus în selectorul /model la folosirea `--model haiku`
+- Corectate link-urile de documentație securitate rupte în dialogurile de încredere și onboarding
+- Corectată problema unde apăsarea ESC pentru a închide modalul diff întrerupea și modelul
+- Căutarea istoric ctrl-r care aterizează pe o comandă slash nu mai anulează căutarea
+- SDK: Suport timeout-uri personalizate pentru hook-uri
+- Permise mai multe comenzi git sigure să ruleze fără aprobare
+- Plugin-uri: Adăugat suport pentru distribuirea și instalarea stilurilor de output
+- Teleportarea unei sesiuni de pe web va seta automat upstream branch-ul
+
+## 2.0.37
+
+- Corectată modul în care inactivitatea este calculată pentru notificări
+- Hook-uri: Adăugate valori matcher pentru evenimentele hook Notification
+- Stiluri Output: Adăugată opțiunea `keep-coding-instructions` la frontmatter
+
+## 2.0.36
+
+- Corectat: Variabila de mediu DISABLE_AUTOUPDATER dezactivează acum corect notificările de actualizare ale package manager-ului
+- Corectate mesajele din coadă care erau executate incorect ca comenzi bash
+- Corectat input-ul care se pierdea la tastare în timp ce un mesaj din coadă era procesat
+
+## 2.0.35
+
+- Îmbunătățite rezultatele căutării fuzzy la căutarea comenzilor
+- Îmbunătățită extensia VS Code pentru a respecta setările `chat.fontSize` și `chat.fontFamily` în întregul UI, și a aplica modificările de font imediat fără a necesita reîncărcare
+- Adăugată variabila de mediu `CLAUDE_CODE_EXIT_AFTER_STOP_DELAY` pentru ieșire automată din modul SDK după o durată specificată de inactivitate, utilă pentru workflow-uri și script-uri automatizate
+- Migrat `ignorePatterns` din configurarea proiectului la permisiunile deny din localSettings.
+- Corectată navigarea meniului care se bloca pe elementele cu valori string gol sau alte valori falsy (ex. în meniul `/hooks`)
+
+## 2.0.34
+
+- Extensie VSCode: Adăugată setare pentru configurarea modului inițial de permisiuni pentru conversații noi
+- Performanță îmbunătățită a sugestiilor de cale fișier cu finder fuzzy nativ bazat pe Rust
+- Corectată bucla infinită de reîmprospătare token care cauza serverele MCP cu OAuth (ex. Slack) să se blocheze în timpul conexiunii
+- Corectat crash-ul de memorie la citirea sau scrierea fișierelor mari (în special imagini codificate base64)
+
+## 2.0.33
+
+- Instalările binare native se lansează acum mai rapid.
+- Corectat `claude doctor` care detecta incorect instalările Homebrew vs npm-global prin rezolvarea corectă a symlink-urilor
+- Corectat `claude mcp serve` care expunea tool-uri cu outputSchemas incompatibile
+
+## 2.0.32
+
+- Nedeprecate stilurile de output bazat pe feedback-ul comunității
+- Adăugată setarea `companyAnnouncements` pentru afișarea anunțurilor la pornire
+- Corectate mesajele de progres hook care nu se actualizau corect în timpul execuției hook-ului PostToolUse
+
+## 2.0.31
+
+- Windows: instalarea nativă folosește shift+tab ca shortcut pentru comutarea modurilor, în loc de alt+m
+- Vertex: adăugat suport pentru Web Search pe modelele suportate
+- VSCode: Adăugată configurarea respectGitIgnore pentru a include fișierele .gitignored în căutările de fișiere (implicit true)
+- Corectat un bug cu subagenții și serverele MCP legat de eroarea "Tool names must be unique"
+- Corectată problema care cauza `/compact` să eșueze cu `prompt_too_long` prin respectarea limitelor existente de compact
+- Corectată dezinstalarea plugin-urilor care nu elimina plugin-urile
+
+## 2.0.30
+
+- Adăugat indiciu util pentru a rula `security unlock-keychain` la întâmpinarea erorilor de cheie API pe macOS cu keychain blocat
+- Adăugată setarea `allowUnsandboxedCommands` sandbox pentru a dezactiva mecanismul de escape dangerouslyDisableSandbox la nivel de politică
+- Adăugat câmpul `disallowedTools` la definițiile agenților personalizați pentru blocarea explicită a tool-urilor
+- Adăugate hook-uri stop bazate pe prompt
+- VSCode: Adăugată configurarea respectGitIgnore pentru a include fișierele .gitignored în căutările de fișiere (implicit true)
+- Activate serverele MCP SSE pe build-ul nativ
+- Deprecate stilurile de output. Revizuiește opțiunile în `/output-style` și folosește --system-prompt-file, --system-prompt, --append-system-prompt, CLAUDE.md sau plugin-uri
+- Eliminat suportul pentru configurarea ripgrep personalizată, rezolvând problema unde Search nu returnează rezultate și descoperirea configurației eșuează
+- Corectat agentul Explore care crea fișiere .md nedorite de investigație în timpul explorării codebase-ului
+- Corectat un bug unde `/context` eșua uneori cu mesajul de eroare "max_tokens must be greater than thinking.budget_tokens"
+- Corectat flag-ul `--mcp-config` pentru a suprascrie corect configurările MCP bazate pe fișiere
+- Corectat bug-ul care salva permisiunile sesiunii în setările locale
+- Corectate tool-urile MCP care nu erau disponibile sub-agenților
+- Corectate hook-urile și plugin-urile care nu se executau la folosirea flag-ului --dangerously-skip-permissions
+- Corectată întârzierea la navigarea prin sugestiile typeahead cu tastele săgeți
+- VSCode: Restaurat indicatorul de selecție în footer-ul input-ului care arată starea curentă de selecție fișier sau cod
+
+## 2.0.28
+
+- Plan mode: introdus noul subagent Plan
+- Subagenți: claude poate acum alege să reia subagenți
+- Subagenți: claude poate alege dinamic modelul folosit de subagenții săi
+- SDK: adăugat flag-ul --max-budget-usd
+- Descoperirea comenzilor slash personalizate, subagenților și stilurilor de output nu mai respectă .gitignore
+- Oprit `/terminal-setup` de la adăugarea backslash la `Shift + Enter` în VS Code
+- Adăugat suport branch și tag pentru plugin-uri și marketplace-uri bazate pe git folosind sintaxa fragment (ex. `owner/repo#branch`)
+- Corectat un bug unde prompt-urile de permisiuni macOS apăreau la lansarea inițială din directorul home
+- Diverse alte corecturi de buguri
+
+## 2.0.27
+
+- UI nou pentru prompt-urile de permisiuni
+- Adăugat filtru de branch curent și căutare la ecranul de reluare sesiuni pentru navigare mai ușoară
+- Corectată mențiunea @ de director care cauza eroarea "No assistant message found"
+- Extensie VSCode: Adăugată setare config pentru a include fișierele .gitignored în căutările de fișiere
+- Extensie VSCode: Corecturi de buguri pentru conversații 'Warmup' fără legătură, și configurări/setări care erau resetate ocazional la valori implicite
+
+## 2.0.25
+
+- Eliminat entry point-ul SDK legacy. Vă rugăm să migrați la @anthropic-ai/claude-agent-sdk pentru actualizări viitoare ale SDK: https://platform.claude.com/docs/en/agent-sdk/migration-guide
+
+## 2.0.24
+
+- Corectat un bug unde skill-urile la nivel de proiect nu se încărcau când --setting-sources 'project' era specificat
+- Claude Code Web: Suport pentru teleport Web -> CLI
+- Sandbox: Lansare mod sandbox pentru BashTool pe Linux & Mac
+- Bedrock: Afișare output awsAuthRefresh când autentificarea este necesară
+
+## 2.0.22
+
+- Corectată schimbarea layout-ului conținutului la derularea prin comenzile slash
+- IDE: Adăugat comutator pentru activarea/dezactivarea thinking.
+- Corectat bug care cauza prompt-uri duplicate de permisiuni cu apeluri tool paralele
+- Adăugat suport pentru lista de permisiuni și blocaj MCP administrate enterprise
+
+## 2.0.21
+
+- Suport câmpul MCP `structuredContent` în răspunsurile tool-urilor
+- Adăugat un tool interactiv de întrebări
+- Claude îți va pune acum întrebări mai des în modul plan
+- Adăugat Haiku 4.5 ca opțiune de model pentru utilizatorii Pro
+- Corectată o problemă unde comenzile din coadă nu aveau acces la output-ul mesajelor anterioare
+
+## 2.0.20
+
+- Adăugat suport pentru Claude Skills
+
+## 2.0.19
+
+- Auto-background pentru comenzile bash de lungă durată în loc de a le opri. Personalizează cu BASH_DEFAULT_TIMEOUT_MS
+- Corectat un bug unde Haiku era apelat inutil în modul print
+
+## 2.0.17
+
+- Adăugat Haiku 4.5 la selectorul de model!
+- Haiku 4.5 folosește automat Sonnet în modul plan și Haiku pentru execuție (adică SonnetPlan implicit)
+- 3P (Bedrock și Vertex) nu sunt actualizate automat încă. Actualizarea manuală se poate face prin setarea `ANTHROPIC_DEFAULT_HAIKU_MODEL`
+- Prezentăm subagentul Explore. Alimentat de Haiku, va căuta prin codebase-ul tău eficient pentru a economisi context!
+- OTEL: suport HTTP_PROXY și HTTPS_PROXY
+- `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` dezactivează acum și descărcarea notelor de release
+
+## 2.0.15
+
+- Corectat bug cu reluarea unde fișierele create anterior trebuiau citite din nou înainte de scriere
+- Corectat bug cu modul `-p` unde fișierele @-menționate trebuiau citite din nou înainte de scriere
+
+## 2.0.14
+
+- Corectat @-menționarea serverelor MCP pentru comutarea on/off
+- Îmbunătățite verificările de permisiuni pentru bash cu variabile de mediu inline
+- Corectat ultrathink + comutare thinking
+- Reduse login-urile inutile
+- Documentat --system-prompt
+- Diverse îmbunătățiri de rendering
+
+## 2.0.13
+
+- Corectat `/plugin` care nu funcționa pe build-ul nativ
+
+## 2.0.12
+
+- **Sistem de Plugin-uri Lansat**: Extinde Claude Code cu comenzi, agenți, hook-uri și servere MCP personalizate din marketplace-uri
+- Comenzi `/plugin install`, `/plugin enable/disable`, `/plugin marketplace` pentru gestionarea plugin-urilor
+- Configurare plugin-uri la nivel de repository prin `extraKnownMarketplaces` pentru colaborare în echipă
+- Comanda `/plugin validate` pentru validarea structurii și configurării plugin-urilor
+- Blogpost anunțare plugin-uri la https://www.anthropic.com/news/claude-code-plugins
+- Documentație plugin-uri disponibilă la https://code.claude.com/docs/en/plugins
+- Mesaje de eroare și diagnostice detaliate prin comanda `/doctor`
+- Evitat flickering în selectorul `/model`
+- Îmbunătățiri la `/help`
+- Evitată menționarea hook-urilor în sumarele `/resume`
+- Modificările la setarea "verbose" în `/config` persistă acum între sesiuni
+
+## 2.0.11
+
+- Redusă dimensiunea system prompt cu 1.4k token-uri
+- IDE: Corectate shortcut-urile de tastatură și problemele de focus pentru interacțiune mai fluidă
+- Corectate erorile de rate limit fallback Opus care apăreau incorect
+- Corectată comanda /add-dir care selecta tab-ul implicit greșit
+
+## 2.0.10
+
+- Rescris renderer-ul de terminal pentru UI fluid
+- Activare/dezactivare servere MCP prin @menționare, sau în /mcp
+- Adăugat tab completion pentru comenzi shell în modul bash
+- Hook-urile PreToolUse pot acum modifica input-urile tool-urilor
+- Apasă Ctrl-G pentru a edita prompt-ul în editorul de text configurat al sistemului
+- Corecturi pentru verificările de permisiuni bash cu variabile de mediu în comandă
+
+## 2.0.9
+
+- Corectată regresia unde backgrounding-ul bash a încetat să funcționeze
+
+## 2.0.8
+
+- Actualizat modelul Sonnet implicit Bedrock la `global.anthropic.claude-sonnet-4-5-20250929-v1:0`
+- IDE: Adăugat suport drag-and-drop pentru fișiere și foldere în chat
+- /context: Corectată numărarea pentru blocurile thinking
+- Îmbunătățit rendering-ul mesajelor pentru utilizatorii cu teme deschise pe terminale întunecate
+- Eliminate opțiunile deprecate din .claude.json: allowedTools, ignorePatterns, env și todoFeatureEnabled (în schimb, configurează-le în settings.json)
+
+## 2.0.5
+
+- IDE: Corectat trimiterea neintenționată a mesajelor IME cu Enter și Tab
+- IDE: Adăugat link "Open in Terminal" pe ecranul de login
+- Corectate erorile 401 API negestionate la expirarea OAuth
+- SDK: Adăugat SDKUserMessageReplay.isReplay pentru prevenirea mesajelor duplicate
+
+## 2.0.1
+
+- Omisă schimbarea setării modelului implicit Sonnet 4.5 pentru Bedrock și Vertex
+- Diverse corecturi de buguri și îmbunătățiri de prezentare
+
+## 2.0.0
+
+- Extensie VS Code nativă nouă
+- Aspect proaspăt în întreaga aplicație
+- /rewind o conversație pentru a anula modificările de cod
+- Comanda /usage pentru a vedea limitele planului
+- Tab pentru comutare thinking (persistent între sesiuni)
+- Ctrl-R pentru căutare istoric
+- Eliminată comanda claude config
+- Hook-uri: Reduse erorile PostToolUse 'tool_use' ids were found without 'tool_result' blocks
+- SDK: Claude Code SDK este acum Claude Agent SDK
+- Adaugă subagenți dinamic cu flag-ul `--agents`
+
+## 1.0.126
+
+- Activată comanda /context pentru Bedrock și Vertex
+- Adăugat suport mTLS pentru exporterele OpenTelemetry bazate pe HTTP
+
+## 1.0.124
+
+- Setează variabila de mediu `CLAUDE_BASH_NO_LOGIN` la 1 sau true pentru a omite login shell pentru BashTool
+- Corectate variabilele de mediu Bedrock și Vertex care evaluau toate string-urile ca truthy
+- Nu mai informează Claude de lista de tool-uri permise când permisiunea este refuzată
+- Corectată vulnerabilitate de securitate în verificările de permisiuni tool Bash
+- Performanță îmbunătățită a extensiei VSCode pentru fișiere mari
+
+## 1.0.123
+
+- Regulile de permisiuni Bash suportă acum redirecțări de output la potrivire (ex. `Bash(python:*)` se potrivește cu `python script.py > output.txt`)
+- Corectat modul thinking care se declanșa pe fraze de negare precum "don't think"
+- Corectată degradarea performanței de rendering în timpul streaming-ului de token-uri
+- Adăugat tool-ul SlashCommand, care permite lui Claude să invoce comenzile tale slash. https://code.claude.com/docs/en/slash-commands#SlashCommand-tool
+- Îmbunătățit logging-ul snapshot mediu BashTool
+- Corectat un bug unde reluarea unei conversații în modul headless activa uneori thinking-ul inutil
+- Migrat logging-ul --debug la un fișier, pentru a permite tail și filtrare ușoară
+
+## 1.0.120
+
+- Corectat lag-ul de input la tastare, în special vizibil cu prompt-uri mari
+- Îmbunătățit registrul de comenzi și experiența utilizatorului dialogului de sesiuni în extensia VSCode
+- Îmbunătățită responsivitatea și feedback-ul vizual al dialogului de sesiuni
+- Corectată problema de compatibilitate IDE prin eliminarea verificării suport worktree
+- Corectată vulnerabilitate de securitate unde verificările de permisiuni tool Bash puteau fi ocolite folosind potrivirea de prefix
+
+## 1.0.119
+
+- Corectată problema Windows unde procesul îngheța vizual la intrarea în modul interactiv
+- Suport headere dinamice pentru serverele MCP prin configurarea headersHelper
+- Corectat modul thinking care nu funcționa în sesiunile headless
+- Corectate comenzile slash care acum actualizează corect tool-urile permise în loc să le înlocuiască
+
+## 1.0.117
+
+- Adăugat căutare istoric Ctrl-R pentru reamintirea comenzilor anterioare ca bash/zsh
+- Corectat lag-ul de input la tastare, în special pe Windows
+- Adăugată comanda sed la comenzile auto-permise în modul acceptEdits
+- Corectată compararea PATH Windows pentru a fi insensibilă la majuscule pentru literele de drive
+- Adăugat indiciu de gestionare permisiuni la output-ul /add-dir
+
+## 1.0.115
+
+- Îmbunătățit afișajul modului thinking cu efecte vizuale îmbunătățite
+- Tastează /t pentru a dezactiva temporar modul thinking în prompt-ul tău
+- Îmbunătățită validarea căilor pentru tool-urile glob și grep
+- Afișat output condensat pentru hook-urile post-tool pentru reducerea dezordinii vizuale
+- Corectat feedback-ul vizual la finalizarea stării de încărcare
+- Îmbunătățită consistența UI pentru dialogurile de cerere permisiuni
+
+## 1.0.113
+
+- Deprecat input-ul piped în modul interactiv
+- Mutat keybinding-ul Ctrl+R pentru comutarea transcriptului la Ctrl+O
+
+## 1.0.112
+
+- Mod transcript (Ctrl+R): Adăugat modelul folosit pentru generarea fiecărui mesaj asistent
+- Rezolvată problema unde unii utilizatori Claude Max erau recunoscuți incorect ca utilizatori Claude Pro
+- Hook-uri: Adăugat suport systemMessage pentru hook-urile SessionEnd
+- Adăugată setarea `spinnerTipsEnabled` pentru dezactivarea sfaturilor spinner
+- IDE: Diverse îmbunătățiri și corecturi de buguri
+
+## 1.0.111
+
+- /model validează acum numele modelelor furnizate
+- Corectate crash-urile tool-ului Bash cauzate de parsarea malformată a sintaxei shell
+
+## 1.0.110
+
+- Comanda /terminal-setup suportă acum WezTerm
+- MCP: Token-urile OAuth se reîmprospătează acum proactiv înainte de expirare
+- Corectate problemele de fiabilitate cu procesele Bash din background
+
+## 1.0.109
+
+- SDK: Adăugat suport streaming mesaje parțiale prin flag-ul CLI `--include-partial-messages`
+
+## 1.0.106
+
+- Windows: Corectată potrivirea permisiunilor căi pentru a folosi consistent formatul POSIX (ex. `Read(//c/Users/...)`)
+
+## 1.0.97
+
+- Setări: /doctor validează acum sintaxa regulilor de permisiuni și sugerează corecturi
+
+## 1.0.94
+
+- Vertex: adăugat suport pentru endpoint-uri globale pe modelele suportate
+- Comanda /memory permite acum editarea directă a tuturor fișierelor de memorie importate
+- SDK: Adăugat tool-uri personalizate ca callback-uri
+- Adăugată comanda /todos pentru listarea elementelor todo curente
+
+## 1.0.93
+
+- Windows: Adăugat shortcut alt + v pentru lipirea imaginilor din clipboard
+- Suport variabila de mediu NO_PROXY pentru ocolirea proxy-ului pentru hostnames și IP-uri specificate
+
+## 1.0.90
+
+- Modificările fișierelor de setări au efect imediat - fără repornire necesară
+
+## 1.0.88
+
+- Corectată problema care cauza "OAuth authentication is currently not supported"
+- Input-ul liniei de stare include acum `exceeds_200k_tokens`
+- Corectată urmărirea incorectă a utilizării în /cost.
+- Introduse `ANTHROPIC_DEFAULT_SONNET_MODEL` și `ANTHROPIC_DEFAULT_OPUS_MODEL` pentru controlul alias-urilor de model opusplan, opus și sonnet.
+- Bedrock: Actualizat modelul Sonnet implicit la Sonnet 4
+
+## 1.0.86
+
+- Adăugat /context pentru a ajuta utilizatorii să investigheze singuri problemele de context
+- SDK: Adăugat suport UUID pentru toate mesajele SDK
+- SDK: Adăugat `--replay-user-messages` pentru a retransmite mesajele utilizator la stdout
+
+## 1.0.85
+
+- Input-ul liniei de stare include acum informații cost sesiune
+- Hook-uri: Introdus hook-ul SessionEnd
+
+## 1.0.84
+
+- Corectată eroarea de nepotrivire id tool_use/tool_result când rețeaua este instabilă
+- Corectat Claude care ignora uneori direcționarea în timp real la finalizarea unui task
+- @-mention: Adăugate fișierele ~/.claude/\* la sugestii pentru editare mai ușoară a agenților, stilurilor de output și comenzilor slash
+- Folosit ripgrep built-in implicit; pentru a renunța la acest comportament, setează USE_BUILTIN_RIPGREP=0
+
+## 1.0.83
+
+- @-mention: Suport fișiere cu spații în cale
+- Spinner nou cu efect shimmer
+
+## 1.0.82
+
+- SDK: Adăugat suport anulare cereri
+- SDK: Nouă opțiune additionalDirectories pentru căutarea căilor personalizate, procesare îmbunătățită comenzi slash
+- Setări: Validarea previne câmpurile invalide în fișierele .claude/settings.json
+- MCP: Îmbunătățită consistența numelor tool-urilor
+- Bash: Corectat crash la citirea automată a fișierelor mari de către Claude
+
+## 1.0.81
+
+- Lansate stilurile de output, inclusiv noile stiluri educaționale built-in "Explanatory" și "Learning". Documentație: https://code.claude.com/docs/en/output-styles
+- Agenți: Corectată încărcarea agenților personalizați când fișierele agent nu pot fi parsate
+
+## 1.0.80
+
+- Îmbunătățiri UI: Corectat contrastul textului pentru culorile personalizate ale subagentului și problemele de rendering spinner
+
+## 1.0.77
+
+- Tool Bash: Corectate escaparea heredoc și string-urilor multi-linie, îmbunătățită gestionarea redirecțării stderr
+- SDK: Adăugat suport sesiuni și urmărirea refuzurilor de permisiuni
+- Corectate erorile de limită token în sumarizarea conversațiilor
+- Opus Plan Mode: Nouă setare în `/model` pentru a rula Opus doar în modul plan, Sonnet în rest
+
+## 1.0.73
+
+- MCP: Suport fișiere config multiple cu `--mcp-config file1.json file2.json`
+- MCP: Apasă Esc pentru a anula fluxurile de autentificare OAuth
+- Bash: Validare îmbunătățită a comenzilor și reducerea avertismentelor false de securitate
+- UI: Animații spinner îmbunătățite și ierarhie vizuală linie de stare
+- Linux: Adăugat suport pentru distribuțiile Alpine și bazate pe musl (necesită instalare separată ripgrep)
+
+## 1.0.72
+
+- Permisiuni ask: Claude Code întreabă întotdeauna pentru confirmare la folosirea tool-urilor specifice cu /permissions
+
+## 1.0.71
+
+- Comenzi din background: (Ctrl-b) pentru a rula orice comandă Bash în background ca Claude să poată continua să lucreze (excelent pentru servere dev, urmărire log-uri, etc.)
+- Linie de stare personalizabilă: adaugă prompt-ul tău de terminal la Claude Code cu /statusline
+
+## 1.0.70
+
+- Performanță: Optimizat rendering-ul mesajelor pentru performanță mai bună cu contexte mari
+- Windows: Corectate căutarea nativă de fișiere, ripgrep și funcționalitatea subagentului
+- Adăugat suport pentru @-mențiuni în argumentele comenzilor slash
+
+## 1.0.69
+
+- Opus upgradat la versiunea 4.1
+
+## 1.0.68
+
+- Corectate numele de model incorecte folosite pentru anumite comenzi precum `/pr-comments`
+- Windows: îmbunătățite verificările de permisiuni pentru allow / deny tool-uri și trust proiect. Aceasta poate crea o nouă intrare de proiect în `.claude.json` - unește manual câmpul history dacă dorești.
+- Windows: îmbunătățit spawning-ul de sub-procese pentru a elimina "No such file or directory" la rularea comenzilor precum pnpm
+- Îmbunătățită comanda /doctor cu context CLAUDE.md și tool MCP pentru troubleshooting self-serve
+- SDK: Adăugat suport callback canUseTool pentru confirmarea tool-urilor
+- Adăugată setarea `disableAllHooks`
+- Performanță îmbunătățită a sugestiilor de fișiere în repo-uri mari
+
+## 1.0.65
+
+- IDE: Corectate problemele de stabilitate a conexiunii și gestionarea erorilor pentru diagnostice
+- Windows: Corectată configurarea mediului shell pentru utilizatorii fără fișiere .bashrc
+
+## 1.0.64
+
+- Agenți: Adăugat suport personalizare model - poți specifica acum ce model trebuie să folosească un agent
+- Agenți: Corectat accesul neintenționat la tool-ul agent recursiv
+- Hook-uri: Adăugat câmpul systemMessage la output-ul JSON al hook-urilor pentru afișarea avertismentelor și contextului
+- SDK: Corectat urmărirea input-ului utilizator în conversații multi-turn
+- Adăugate fișierele ascunse la sugestiile de căutare fișiere și @-mention
+
+## 1.0.63
+
+- Windows: Corectate căutarea fișierelor, mențiunile @agent și funcționalitatea comenzilor slash personalizate
+
+## 1.0.62
+
+- Adăugat suport @-mention cu typeahead pentru agenți personalizați. @<agentul-tău-personalizat> pentru a-l invoca
+- Hook-uri: Adăugat hook-ul SessionStart pentru inițializarea sesiunilor noi
+- Comanda /add-dir suportă acum typeahead pentru căile de directoare
+- Fiabilitate îmbunătățită a verificării conectivității de rețea
+
+## 1.0.61
+
+- Mod transcript (Ctrl+R): Schimbat Esc pentru a ieși din modul transcript în loc de a întrerupe
+- Setări: Adăugat flag-ul `--settings` pentru încărcarea setărilor dintr-un fișier JSON
+- Setări: Corectată rezolvarea căilor fișierelor de setări care sunt symlink-uri
+- OTEL: Corectată raportarea organizației greșite după modificări de autentificare
+- Comenzi slash: Corectată verificarea permisiunilor pentru allowed-tools cu Bash
+- IDE: Adăugat suport pentru lipirea imaginilor în VSCode MacOS folosind ⌘+V
+- IDE: Adăugat `CLAUDE_CODE_AUTO_CONNECT_IDE=false` pentru dezactivarea auto-conexiunii IDE
+- Adăugat `CLAUDE_CODE_SHELL_PREFIX` pentru wrapping-ul comenzilor shell Claude și utilizator rulate de Claude Code
+
+## 1.0.60
+
+- Poți acum crea subagenți personalizați pentru task-uri specializate! Rulează /agents pentru a începe
+
+## 1.0.59
+
+- SDK: Adăugat suport confirmare tool cu callback canUseTool
+- SDK: Permite specificarea env pentru procesul spawned
+- Hook-uri: Expus PermissionDecision la hook-uri (inclusiv "ask")
+- Hook-uri: UserPromptSubmit suportă acum additionalContext în output-ul avansat JSON
+- Corectată problema unde unii utilizatori Max care specificau Opus vedeau totuși fallback la Sonnet
+
+## 1.0.58
+
+- Adăugat suport pentru citirea PDF-urilor
+- MCP: Îmbunătățit afișajul stării de sănătate a serverului în 'claude mcp list'
+- Hook-uri: Adăugată variabila de mediu CLAUDE_PROJECT_DIR pentru comenzile hook
+
+## 1.0.57
+
+- Adăugat suport pentru specificarea unui model în comenzile slash
+- Îmbunătățite mesajele de permisiuni pentru a ajuta Claude să înțeleagă tool-urile permise
+- Corectat: Eliminate newline-urile finale din output-ul bash la wrapping-ul terminalului
+
+## 1.0.56
+
+- Windows: Activat shift+tab pentru comutarea modului pe versiunile Node.js care suportă modul VT terminal
+- Corecturi pentru detectarea IDE WSL
+- Corectată o problemă care cauza nepreluarea modificărilor awsRefreshHelper la directorul .aws
+
+## 1.0.55
+
+- Clarificat knowledge cutoff pentru modelele Opus 4 și Sonnet 4
+- Windows: corectat crash-ul Ctrl+Z
+- SDK: Adăugată posibilitatea de a captura logging-ul erorilor
+- Adăugată opțiunea --system-prompt-file pentru suprascrierea system prompt-ului în modul print
+
+## 1.0.54
+
+- Hook-uri: Adăugat hook-ul UserPromptSubmit și directorul curent de lucru la input-urile hook-urilor
+- Comenzi slash personalizate: Adăugat argument-hint la frontmatter
+- Windows: OAuth folosește portul 45454 și construiește corect URL-ul browser-ului
+- Windows: comutarea modului folosește acum alt + m, și modul plan se afișează corect
+- Shell: Trecut la snapshot shell în memorie pentru a corecta erorile legate de fișiere
+
+## 1.0.53
+
+- Actualizată trunchierea fișierelor @-mention de la 100 linii la 2000 linii
+- Adăugate setări script helper pentru reîmprospătarea token-ului AWS: awsAuthRefresh (pentru operații foreground precum aws sso login) și awsCredentialExport (pentru operații background cu răspuns de tip STS).
+
+## 1.0.52
+
+- Adăugat suport pentru instrucțiunile serverului MCP
+
+## 1.0.51
+
+- Adăugat suport pentru Windows nativ (necesită Git for Windows)
+- Adăugat suport pentru chei API Bedrock prin variabila de mediu AWS_BEARER_TOKEN_BEDROCK
+- Setări: /doctor poate acum ajuta la identificarea și corectarea fișierelor de setări invalide
+- `--append-system-prompt` poate fi acum folosit în modul interactiv, nu doar --print/-p.
+- Crescut pragul de avertisment auto-compact de la 60% la 80%
+- Corectată o problemă cu gestionarea directoarelor utilizator cu spații pentru snapshot-urile shell
+- Resursa OTEL include acum os.type, os.version, host.arch și wsl.version (dacă rulează pe Windows Subsystem for Linux)
+- Comenzi slash personalizate: Corectate comenzile la nivel utilizator în subdirectoare
+- Plan mode: Corectată problema unde planul respins din sub-task era eliminat
+
+## 1.0.48
+
+- Corectat un bug din v1.0.45 unde aplicația se bloca uneori la lansare
+- Adăugate mesaje de progres la tool-ul Bash bazate pe ultimele 5 linii de output al comenzii
+- Adăugat suport de expandare variabile pentru configurarea serverului MCP
+- Mutate snapshot-urile shell din /tmp la ~/.claude pentru apeluri mai fiabile la tool-ul Bash
+- Îmbunătățită gestionarea căilor extensiei IDE când Claude Code rulează în WSL
+- Hook-uri: Adăugat hook PreCompact
+- Mod Vim: Adăugate c, f/F, t/T
+
+## 1.0.45
+
+- Redesign tool Grep (Search) cu parametri de input noi și feature-uri
+- Dezactivate diff-urile IDE pentru fișierele notebook, corectând eroarea "Timeout waiting after 1000ms"
+- Corectată problema de corupere fișier config prin impunerea scrierilor atomice
+- Actualizat undo input prompt la Ctrl+\_ pentru a evita întreruperea comportamentului existent Ctrl+U, potrivindu-se cu shortcut-ul undo din zsh
+- Hook-uri Stop: Corectată calea transcript după /clear și corectată declanșarea când bucla se termină cu apel tool
+- Comenzi slash personalizate: Restaurat namespace-ul în numele comenzilor bazat pe subdirectoare. De exemplu, .claude/commands/frontend/component.md este acum /frontend:component, nu /component.
+
+## 1.0.44
+
+- Nouă comandă /export care îți permite să exporti rapid o conversație pentru partajare
+- MCP: rezultatele tool resource_link sunt acum suportate
+- MCP: adnotările și titlurile tool-urilor se afișează acum în vizualizarea /mcp
+- Schimbat Ctrl+Z pentru a suspenda Claude Code. Reia prin rularea `fg`. Undo input prompt este acum Ctrl+U.
+
+## 1.0.43
+
+- Corectat un bug unde selectorul de teme salva excesiv
+- Hook-uri: Adăugată gestionarea erorii sistem EPIPE
+
+## 1.0.42
+
+- Adăugat suport expandare tildă (`~`) la comanda `/add-dir`
+
+## 1.0.41
+
+- Hook-uri: Împărțită declanșarea hook-ului Stop în Stop și SubagentStop
+- Hook-uri: Activată configurarea opțională de timeout pentru fiecare comandă
+- Hook-uri: Adăugat "hook_event_name" la input-ul hook-ului
+- Corectat un bug unde tool-urile MCP se afișau de două ori în lista de tool-uri
+- Noi parametri JSON tool pentru tool-ul Bash în evenimentul `tool_decision`
+
+## 1.0.40
+
+- Corectat un bug care cauza erori de conexiune API cu UNABLE_TO_GET_ISSUER_CERT_LOCALLY dacă `NODE_EXTRA_CA_CERTS` era setat
+
+## 1.0.39
+
+- Nouă metrică Active Time în logging-ul OpenTelemetry
+
+## 1.0.38
+
+- Lansate hook-urile. Mulțumiri speciale input-ului comunității în https://github.com/anthropics/claude-code/issues/712. Documentație: https://code.claude.com/docs/en/hooks
+
+## 1.0.37
+
+- Eliminată posibilitatea de a seta header-ul `Proxy-Authorization` prin ANTHROPIC_AUTH_TOKEN sau apiKeyHelper
+
+## 1.0.36
+
+- Căutarea web ia acum în considerare data de astăzi
+- Corectat un bug unde serverele MCP stdio nu se terminau corect la ieșire
+
+## 1.0.35
+
+- Adăugat suport pentru descoperirea OAuth Authorization Server a MCP
+
+## 1.0.34
+
+- Corectată o scurgere de memorie care cauza apariția unui mesaj MaxListenersExceededWarning
+
+## 1.0.33
+
+- Funcționalitate de logging îmbunătățită cu suport ID sesiune
+- Adăugată funcționalitate de undo input prompt (Ctrl+Z și comanda vim 'u')
+- Îmbunătățiri la modul plan
+
+## 1.0.32
+
+- Actualizată configurarea loopback pentru litellm
+- Adăugată setarea forceLoginMethod pentru ocolirea ecranului de selecție login
+
+## 1.0.31
+
+- Corectat un bug unde ~/.claude.json se reseta când fișierul conținea JSON invalid
+
+## 1.0.30
+
+- Comenzi slash personalizate: Rulare output bash, @-menționare fișiere, activare thinking cu cuvinte cheie thinking
+- Îmbunătățit autocomplete-ul căilor de fișier cu potrivire nume fișier
+- Adăugate timestamp-uri în modul Ctrl-r și corectată gestionarea Ctrl-c
+- Îmbunătățit suportul regex jq pentru filtre complexe cu pipes și select
+
+## 1.0.29
+
+- Îmbunătățit suportul caractere CJK în navigarea cursorului și rendering
+
+## 1.0.28
+
+- Comenzi slash: Corectat afișajul selectorului în timpul navigării prin istoric
+- Redimensionează imaginile înainte de upload pentru a preveni erorile de limită de dimensiune API
+- Adăugat suport XDG_CONFIG_HOME la directorul de configurare
+- Optimizări de performanță pentru utilizarea memoriei
+- Noi atribute (terminal.type, language) în logging-ul OpenTelemetry
+
+## 1.0.27
+
+- Serverele MCP Streamable HTTP sunt acum suportate
+- Serverele MCP remote (SSE și HTTP) suportă acum OAuth
+- Resursele MCP pot fi acum @-menționate
+- Comanda slash /resume pentru comutarea conversațiilor în Claude Code
+
+## 1.0.25
+
+- Comenzi slash: mutate prefixele "project" și "user" la descrieri
+- Comenzi slash: fiabilitate îmbunătățită pentru descoperirea comenzilor
+- Suport îmbunătățit pentru Ghostty
+- Fiabilitate îmbunătățită a căutării web
+
+## 1.0.24
+
+- Îmbunătățit output-ul /mcp
+- Corectat un bug unde array-urile din setări erau suprascrise în loc de unite
+
+## 1.0.23
+
+- Lansat SDK TypeScript: importă @anthropic-ai/claude-code pentru a începe
+- Lansat SDK Python: pip install claude-code-sdk pentru a începe
+
+## 1.0.22
+
+- SDK: Redenumit `total_cost` la `total_cost_usd`
+
+## 1.0.21
+
+- Îmbunătățită editarea fișierelor cu indentare bazată pe tab-uri
+- Corecturi pentru erorile tool_use fără tool_result corespondent
+- Corectat un bug unde procesele serverelor MCP stdio persistau după ieșirea din Claude Code
+
+## 1.0.18
+
+- Adăugat argumentul CLI --add-dir pentru specificarea directoarelor de lucru adiționale
+- Adăugat suport input streaming fără a necesita flag-ul -p
+- Performanță de pornire îmbunătățită și performanță de stocare sesiuni
+- Adăugată variabila de mediu CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR pentru înghețarea directorului de lucru pentru comenzile bash
+- Adăugat afișaj detaliat tool-uri server MCP (/mcp)
+- Îmbunătățiri autentificare și permisiuni MCP
+- Adăugată auto-reconectare pentru conexiunile MCP SSE la deconectare
+- Corectată problema unde conținutul lipit se pierdea când apăreau dialoguri
+
+## 1.0.17
+
+- Emitem acum mesaje de la sub-task-uri în modul -p (caută proprietatea parent_tool_use_id)
+- Corectate crash-urile când tool-ul diff VS Code era invocat de mai multe ori rapid
+- Îmbunătățiri UI lista serverelor MCP
+- Actualizat titlul procesului Claude Code pentru a afișa "claude" în loc de "node"
+
+## 1.0.11
+
+- Claude Code poate fi acum folosit și cu un abonament Claude Pro
+- Adăugat /upgrade pentru comutare mai fluidă la planurile Claude Max
+- UI îmbunătățit pentru autentificarea din chei API și token-uri auth Bedrock/Vertex/extern
+- Gestionare îmbunătățită a erorilor de configurare shell
+- Gestionare îmbunătățită a listei todo în timpul compactării
+
+## 1.0.10
+
+- Adăugat suport tabele markdown
+- Performanță streaming îmbunătățită
+
+## 1.0.8
+
+- Corectat fallback-ul de regiune Vertex AI la folosirea CLOUD_ML_REGION
+- Crescut intervalul implicit otel de la 1s -> 5s
+- Corectate cazurile limită unde MCP_TIMEOUT și MCP_TOOL_TIMEOUT nu erau respectate
+- Corectată o regresie unde tool-urile de căutare cereau inutil permisiuni
+- Adăugat suport pentru declanșarea thinking-ului în limbaje non-engleze
+- UI compactare îmbunătățit
+
+## 1.0.7
+
+- Redenumit /allowed-tools -> /permissions
+- Migrate allowedTools și ignorePatterns

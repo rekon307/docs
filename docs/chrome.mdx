@@ -1,0 +1,228 @@
+---
+title: "Folosește Claude Code cu Chrome (beta)"
+description: "Conectează Claude Code la browser-ul tău Chrome pentru a testa aplicații web, face debugging cu console logs, automatiza completarea de formulare și extrage date de pe pagini web."
+---
+
+Claude Code se integrează cu extensia Claude in Chrome pentru a-ți oferi capabilități de automatizare a browser-ului din CLI sau din [extensia VS Code](/docs/vs-code#automate-browser-tasks-with-chrome). Construiește-ți codul, apoi testează și face debugging în browser fără să schimbi contextul.
+
+Claude deschide tab-uri noi pentru sarcinile de browser și partajează starea de autentificare a browser-ului tău, deci poate accesa orice site la care ești deja autentificat. Acțiunile de browser rulează într-o fereastră Chrome vizibilă în timp real. Când Claude întâlnește o pagină de autentificare sau CAPTCHA, se oprește și îți cere să rezolvi manual.
+
+<Note>
+  Integrarea cu Chrome este în beta și funcționează momentan cu Google Chrome și Microsoft Edge. Nu este încă suportată pe Brave, Arc sau alte browser-e bazate pe Chromium. WSL (Windows Subsystem for Linux) nu este nici el suportat.
+</Note>
+
+## Capabilități
+
+Cu Chrome conectat, poți înlănțui acțiuni de browser cu sarcini de programare într-un singur workflow:
+
+* **Debugging live**: citește erorile din consolă și starea DOM direct, apoi repară codul care le-a cauzat
+* **Verificare design**: construiește un UI dintr-un mock Figma, apoi deschide-l în browser pentru a verifica dacă se potrivește
+* **Testare aplicații web**: testează validarea formularelor, verifică regresii vizuale sau validează fluxurile utilizatorilor
+* **Aplicații web autentificate**: interacționează cu Google Docs, Gmail, Notion sau orice aplicație la care ești autentificat, fără conectori API
+* **Extragere de date**: extrage informații structurate de pe pagini web și salvează-le local
+* **Automatizare sarcini**: automatizează sarcini repetitive de browser precum introducerea de date, completarea formularelor sau workflow-uri pe mai multe site-uri
+* **Înregistrare sesiuni**: înregistrează interacțiunile din browser ca GIF-uri pentru documentare sau partajare
+
+## Cerințe preliminare
+
+Înainte de a folosi Claude Code cu Chrome, ai nevoie de:
+
+* Browser-ul [Google Chrome](https://www.google.com/chrome/) sau [Microsoft Edge](https://www.microsoft.com/edge)
+* Extensia [Claude in Chrome](https://chromewebstore.google.com/detail/claude/fcoeoabgfenejglbffodgkkbkcdhcgfn) versiunea 1.0.36 sau mai nouă, disponibilă în Chrome Web Store pentru ambele browser-e
+* [Claude Code](/docs/quickstart#step-1-install-claude-code) versiunea 2.0.73 sau mai nouă
+* Un plan Anthropic direct (Pro, Max, Teams sau Enterprise)
+
+<Note>
+  Integrarea cu Chrome nu este disponibilă prin provideri terți precum Amazon Bedrock, Google Cloud Vertex AI sau Microsoft Foundry. Dacă accesezi Claude exclusiv printr-un provider terț, ai nevoie de un cont claude.ai separat pentru a folosi acest feature.
+</Note>
+
+## Primii pași în CLI
+
+<Steps>
+  <Step title="Lansează Claude Code cu Chrome">
+    Pornește Claude Code cu flag-ul `--chrome`:
+
+    ```bash 
+    claude --chrome
+    ```
+
+    Poți de asemenea activa Chrome din cadrul unei sesiuni existente rulând `/chrome`.
+  </Step>
+
+  <Step title="Cere-i lui Claude să folosească browser-ul">
+    Acest exemplu navighează la o pagină, interacționează cu ea și raportează ce găsește, totul din terminalul sau editorul tău:
+
+    ```text 
+    Go to code.claude.com/docs, click on the search box,
+    type "hooks", and tell me what results appear
+    ```
+  </Step>
+</Steps>
+
+Rulează `/chrome` oricând pentru a verifica statusul conexiunii, administra permisiunile sau reconecta extensia.
+
+Pentru VS Code, consultă [automatizarea browser-ului în VS Code](/docs/vs-code#automate-browser-tasks-with-chrome).
+
+### Activează Chrome implicit
+
+Pentru a evita flag-ul `--chrome` la fiecare sesiune, rulează `/chrome` și selectează „Enabled by default".
+
+În [extensia VS Code](/docs/vs-code#automate-browser-tasks-with-chrome), Chrome este disponibil ori de câte ori extensia Chrome este instalată. Nu e nevoie de un flag suplimentar.
+
+<Note>
+  Activarea Chrome-ului implicit în CLI crește consumul de context deoarece tool-urile de browser sunt mereu încărcate. Dacă observi un consum crescut de context, dezactivează această setare și folosește `--chrome` doar când e necesar.
+</Note>
+
+### Administrează permisiunile site-urilor
+
+Permisiunile la nivel de site sunt moștenite din extensia Chrome. Administrează permisiunile din setările extensiei Chrome pentru a controla pe ce site-uri Claude poate naviga, da click și tasta.
+
+## Exemple de workflow-uri
+
+Aceste exemple arată modalități comune de a combina acțiuni de browser cu sarcini de programare. Rulează `/mcp` și selectează `claude-in-chrome` pentru a vedea lista completă de tool-uri de browser disponibile.
+
+### Testează o aplicație web locală
+
+Când dezvolți o aplicație web, cere-i lui Claude să verifice că modificările funcționează corect:
+
+```text 
+I just updated the login form validation. Can you open localhost:3000,
+try submitting the form with invalid data, and check if the error
+messages appear correctly?
+```
+
+Claude navighează la serverul tău local, interacționează cu formularul și raportează ce observă.
+
+### Debugging cu console logs
+
+Claude poate citi output-ul consolei pentru a ajuta la diagnosticarea problemelor. Spune-i lui Claude ce pattern-uri să caute în loc să ceri tot output-ul consolei, deoarece log-urile pot fi voluminoase:
+
+```text 
+Open the dashboard page and check the console for any errors when
+the page loads.
+```
+
+Claude citește mesajele consolei și poate filtra după tipare specifice sau tipuri de erori.
+
+### Automatizare completare formulare
+
+Accelerează sarcinile repetitive de introducere a datelor:
+
+```text 
+I have a spreadsheet of customer contacts in contacts.csv. For each row,
+go to the CRM at crm.example.com, click "Add Contact", and fill in the
+name, email, and phone fields.
+```
+
+Claude citește fișierul local, navighează interfața web și introduce datele pentru fiecare înregistrare.
+
+### Scrie conținut în Google Docs
+
+Folosește Claude pentru a scrie direct în documentele tale fără configurare API:
+
+```text 
+Draft a project update based on the recent commits and add it to my
+Google Doc at docs.google.com/document/d/abc123
+```
+
+Claude deschide documentul, dă click în editor și scrie conținutul. Funcționează cu orice aplicație web la care ești autentificat: Gmail, Notion, Sheets și altele.
+
+### Extrage date de pe pagini web
+
+Extrage informații structurate de pe site-uri web:
+
+```text 
+Go to the product listings page and extract the name, price, and
+availability for each item. Save the results as a CSV file.
+```
+
+Claude navighează la pagină, citește conținutul și compilează datele într-un format structurat.
+
+### Rulează workflow-uri pe mai multe site-uri
+
+Coordonează sarcini pe mai multe site-uri web:
+
+```text 
+Check my calendar for meetings tomorrow, then for each meeting with
+an external attendee, look up their company website and add a note
+about what they do.
+```
+
+Claude lucrează pe mai multe tab-uri pentru a colecta informații și a finaliza workflow-ul.
+
+### Înregistrează un GIF demo
+
+Creează înregistrări partajabile ale interacțiunilor din browser:
+
+```text 
+Record a GIF showing how to complete the checkout flow, from adding
+an item to the cart through to the confirmation page.
+```
+
+Claude înregistrează secvența de interacțiuni și o salvează ca fișier GIF.
+
+## Troubleshooting
+
+### Extensia nu este detectată
+
+Dacă Claude Code arată „Chrome extension not detected":
+
+1. Verifică dacă extensia Chrome este instalată și activată în `chrome://extensions`
+2. Verifică dacă Claude Code este actualizat rulând `claude --version`
+3. Verifică dacă Chrome rulează
+4. Rulează `/chrome` și selectează „Reconnect extension" pentru a restabili conexiunea
+5. Dacă problema persistă, restartează atât Claude Code cât și Chrome
+
+Prima dată când activezi integrarea cu Chrome, Claude Code instalează un fișier de configurare native messaging host. Chrome citește acest fișier la pornire, deci dacă extensia nu este detectată la prima încercare, restartează Chrome pentru a prelua noua configurare.
+
+Dacă conexiunea tot eșuează, verifică dacă fișierul de configurare host există la:
+
+Pentru Chrome:
+
+* **macOS**: `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.anthropic.claude_code_browser_extension.json`
+* **Linux**: `~/.config/google-chrome/NativeMessagingHosts/com.anthropic.claude_code_browser_extension.json`
+* **Windows**: verifică `HKCU\Software\Google\Chrome\NativeMessagingHosts\` în Windows Registry
+
+Pentru Edge:
+
+* **macOS**: `~/Library/Application Support/Microsoft Edge/NativeMessagingHosts/com.anthropic.claude_code_browser_extension.json`
+* **Linux**: `~/.config/microsoft-edge/NativeMessagingHosts/com.anthropic.claude_code_browser_extension.json`
+* **Windows**: verifică `HKCU\Software\Microsoft\Edge\NativeMessagingHosts\` în Windows Registry
+
+### Browser-ul nu răspunde
+
+Dacă comenzile de browser ale lui Claude nu mai funcționează:
+
+1. Verifică dacă un dialog modal (alert, confirm, prompt) blochează pagina. Dialogurile JavaScript blochează evenimentele browser-ului și împiedică Claude să primească comenzi. Închide dialogul manual, apoi spune-i lui Claude să continue.
+2. Cere-i lui Claude să creeze un tab nou și să încerce din nou
+3. Restartează extensia Chrome dezactivând-o și reactivând-o în `chrome://extensions`
+
+### Conexiunea se pierde în sesiunile lungi
+
+Service worker-ul extensiei Chrome poate intra în standby în timpul sesiunilor prelungite, ceea ce întrerupe conexiunea. Dacă tool-urile de browser nu mai funcționează după o perioadă de inactivitate, rulează `/chrome` și selectează „Reconnect extension".
+
+### Probleme specifice Windows
+
+Pe Windows, poți întâlni:
+
+* **Conflicte de named pipe (EADDRINUSE)**: dacă un alt proces folosește același named pipe, restartează Claude Code. Închide orice alte sesiuni Claude Code care ar putea folosi Chrome.
+* **Erori de native messaging host**: dacă native messaging host-ul se blochează la pornire, încearcă să reinstalezi Claude Code pentru a regenera configurarea host-ului.
+
+### Mesaje de eroare frecvente
+
+Acestea sunt cele mai frecvent întâlnite erori și cum le poți rezolva:
+
+| Eroare                                | Cauză                                            | Rezolvare                                                             |
+| ------------------------------------ | ------------------------------------------------ | --------------------------------------------------------------- |
+| „Browser extension is not connected" | Native messaging host nu poate ajunge la extensie | Restartează Chrome și Claude Code, apoi rulează `/chrome` pentru a reconecta |
+| „Extension not detected"             | Extensia Chrome nu este instalată sau este dezactivată | Instalează sau activează extensia în `chrome://extensions`        |
+| „No tab available"                   | Claude a încercat să acționeze înainte ca un tab să fie gata       | Cere-i lui Claude să creeze un tab nou și să reîncerce                        |
+| „Receiving end does not exist"       | Service worker-ul extensiei a intrat în standby               | Rulează `/chrome` și selectează „Reconnect extension"                  |
+
+## Vezi și
+
+* [Folosește Claude Code în VS Code](/docs/vs-code#automate-browser-tasks-with-chrome): automatizarea browser-ului în extensia VS Code
+* [Referință CLI](/docs/cli-reference): flag-uri de linie de comandă inclusiv `--chrome`
+* [Workflow-uri comune](/docs/common-workflows): mai multe modalități de a folosi Claude Code
+* [Date și confidențialitate](/docs/data-usage): cum gestionează Claude Code datele tale
+* [Primii pași cu Claude in Chrome](https://support.claude.com/en/articles/12012173-getting-started-with-claude-in-chrome): documentația completă pentru extensia Chrome, inclusiv scurtături, programare și permisiuni

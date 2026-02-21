@@ -1,0 +1,164 @@
+---
+title: "Claude Code pe Google Vertex AI"
+description: "Află cum să configurezi Claude Code prin Google Vertex AI, inclusiv setup, configurare IAM și troubleshooting."
+---
+
+## Cerințe preliminare
+
+Înainte de a configura Claude Code cu Vertex AI, asigură-te că ai:
+
+* Un cont Google Cloud Platform (GCP) cu facturarea activată
+* Un proiect GCP cu API-ul Vertex AI activat
+* Acces la modelele Claude dorite (de exemplu, Claude Sonnet 4.6)
+* Google Cloud SDK (`gcloud`) instalat și configurat
+* Cotă alocată în regiunea GCP dorită
+
+<Note>
+  Dacă faci deployment Claude Code pentru mai mulți utilizatori, [fixează versiunile modelelor](#5-pin-model-versions) pentru a preveni erorile când Anthropic lansează modele noi.
+</Note>
+
+## Configurarea regiunii
+
+Claude Code poate fi folosit atât cu endpoint-uri Vertex AI [globale](https://cloud.google.com/blog/products/ai-machine-learning/global-endpoint-for-claude-models-generally-available-on-vertex-ai) cât și regionale.
+
+<Note>
+  Vertex AI s-ar putea să nu suporte modelele implicite Claude Code în toate [regiunile](https://cloud.google.com/vertex-ai/generative-ai/docs/learn/locations#genai-partner-models) sau pe [endpoint-uri globale](https://cloud.google.com/vertex-ai/generative-ai/docs/partner-models/use-partner-models#supported_models). Poate fi necesar să treci la o regiune suportată, să folosești un endpoint regional sau să specifici un model suportat.
+</Note>
+
+## Setup
+
+### 1. Activează API-ul Vertex AI
+
+Activează API-ul Vertex AI în proiectul tău GCP:
+
+```bash 
+# Set your project ID
+gcloud config set project YOUR-PROJECT-ID
+
+# Enable Vertex AI API
+gcloud services enable aiplatform.googleapis.com
+```
+
+### 2. Solicită acces la model
+
+Solicită acces la modelele Claude în Vertex AI:
+
+1. Navighează la [Vertex AI Model Garden](https://console.cloud.google.com/vertex-ai/model-garden)
+2. Caută modelele "Claude"
+3. Solicită acces la modelele Claude dorite (de exemplu, Claude Sonnet 4.6)
+4. Așteaptă aprobarea (poate dura 24-48 de ore)
+
+### 3. Configurează credențialele GCP
+
+Claude Code folosește autentificarea standard Google Cloud.
+
+Pentru mai multe informații, vezi [documentația de autentificare Google Cloud](https://cloud.google.com/docs/authentication).
+
+<Note>
+  La autentificare, Claude Code va folosi automat ID-ul de proiect din variabila de mediu `ANTHROPIC_VERTEX_PROJECT_ID`. Pentru a suprascrie acest lucru, setează una dintre aceste variabile de mediu: `GCLOUD_PROJECT`, `GOOGLE_CLOUD_PROJECT` sau `GOOGLE_APPLICATION_CREDENTIALS`.
+</Note>
+
+### 4. Configurează Claude Code
+
+Setează următoarele variabile de mediu:
+
+```bash 
+# Enable Vertex AI integration
+export CLAUDE_CODE_USE_VERTEX=1
+export CLOUD_ML_REGION=global
+export ANTHROPIC_VERTEX_PROJECT_ID=YOUR-PROJECT-ID
+
+# Optional: Disable prompt caching if needed
+export DISABLE_PROMPT_CACHING=1
+
+# When CLOUD_ML_REGION=global, override region for unsupported models
+export VERTEX_REGION_CLAUDE_3_5_HAIKU=us-east5
+
+# Optional: Override regions for other specific models
+export VERTEX_REGION_CLAUDE_3_5_SONNET=us-east5
+export VERTEX_REGION_CLAUDE_3_7_SONNET=us-east5
+export VERTEX_REGION_CLAUDE_4_0_OPUS=europe-west1
+export VERTEX_REGION_CLAUDE_4_0_SONNET=us-east5
+export VERTEX_REGION_CLAUDE_4_1_OPUS=europe-west1
+```
+
+[Prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) este suportat automat când specifici flag-ul `cache_control` ephemeral. Pentru a-l dezactiva, setează `DISABLE_PROMPT_CACHING=1`. Pentru limite de rată mai mari, contactează suportul Google Cloud. Când folosești Vertex AI, comenzile `/login` și `/logout` sunt dezactivate deoarece autentificarea se face prin credențiale Google Cloud.
+
+### 5. Fixează versiunile modelelor
+
+<Warning>
+  Fixează versiuni specifice ale modelelor pentru fiecare deployment. Dacă folosești aliasuri de model (`sonnet`, `opus`, `haiku`) fără fixare, Claude Code poate încerca să folosească o versiune mai nouă a modelului care nu este activată în proiectul tău Vertex AI, afectând utilizatorii existenți când Anthropic lansează actualizări.
+</Warning>
+
+Setează aceste variabile de mediu la ID-uri specifice de model Vertex AI:
+
+```bash 
+export ANTHROPIC_DEFAULT_OPUS_MODEL='claude-opus-4-6'
+export ANTHROPIC_DEFAULT_SONNET_MODEL='claude-sonnet-4-6'
+export ANTHROPIC_DEFAULT_HAIKU_MODEL='claude-haiku-4-5@20251001'
+```
+
+Pentru ID-urile de model curente și legacy, vezi [Prezentarea modelelor](https://platform.claude.com/docs/en/about-claude/models/overview). Vezi [Configurarea modelelor](/docs/model-config#pin-models-for-third-party-deployments) pentru lista completă de variabile de mediu.
+
+Claude Code folosește aceste modele implicite când nu sunt setate variabile de fixare:
+
+| Tip model        | Valoare implicită           |
+| :--------------- | :-------------------------- |
+| Model principal  | `claude-sonnet-4-6`         |
+| Model mic/rapid  | `claude-haiku-4-5@20251001` |
+
+Pentru a personaliza modelele mai departe:
+
+```bash 
+export ANTHROPIC_MODEL='claude-opus-4-6'
+export ANTHROPIC_SMALL_FAST_MODEL='claude-haiku-4-5@20251001'
+```
+
+## Configurare IAM
+
+Atribuie permisiunile IAM necesare:
+
+Rolul `roles/aiplatform.user` include permisiunile necesare:
+
+* `aiplatform.endpoints.predict` - Necesar pentru invocarea modelului și numărarea token-urilor
+
+Pentru permisiuni mai restrictive, creează un rol personalizat doar cu permisiunile de mai sus.
+
+Pentru detalii, vezi [documentația IAM Vertex](https://cloud.google.com/vertex-ai/docs/general/access-control).
+
+<Note>
+  Creează un proiect GCP dedicat pentru Claude Code pentru a simplifica urmărirea costurilor și controlul accesului.
+</Note>
+
+## Fereastră de context de 1M token-uri
+
+Claude Sonnet 4 și Sonnet 4.6 suportă [fereastra de context de 1M token-uri](https://platform.claude.com/docs/en/build-with-claude/context-windows#1m-token-context-window) pe Vertex AI.
+
+<Note>
+  Fereastra de context de 1M token-uri este momentan în beta. Pentru a folosi fereastra de context extinsă, include header-ul beta `context-1m-2025-08-07` în cererile tale Vertex AI.
+</Note>
+
+## Troubleshooting
+
+Dacă întâmpini probleme cu cotele:
+
+* Verifică cotele curente sau solicită creșterea cotei prin [Cloud Console](https://cloud.google.com/docs/quotas/view-manage)
+
+Dacă întâmpini erori 404 "model not found":
+
+* Confirmă că modelul este activat în [Model Garden](https://console.cloud.google.com/vertex-ai/model-garden)
+* Verifică dacă ai acces la regiunea specificată
+* Dacă folosești `CLOUD_ML_REGION=global`, verifică dacă modelele tale suportă endpoint-uri globale în [Model Garden](https://console.cloud.google.com/vertex-ai/model-garden) la secțiunea "Supported features". Pentru modelele care nu suportă endpoint-uri globale, fie:
+  * Specifică un model suportat prin `ANTHROPIC_MODEL` sau `ANTHROPIC_SMALL_FAST_MODEL`, fie
+  * Setează un endpoint regional folosind variabilele de mediu `VERTEX_REGION_<MODEL_NAME>`
+
+Dacă întâmpini erori 429:
+
+* Pentru endpoint-uri regionale, asigură-te că modelul principal și modelul mic/rapid sunt suportate în regiunea ta selectată
+* Ia în considerare trecerea la `CLOUD_ML_REGION=global` pentru o disponibilitate mai bună
+
+## Resurse suplimentare
+
+* [Documentație Vertex AI](https://cloud.google.com/vertex-ai/docs)
+* [Prețuri Vertex AI](https://cloud.google.com/vertex-ai/pricing)
+* [Cote și limite Vertex AI](https://cloud.google.com/vertex-ai/docs/quotas)

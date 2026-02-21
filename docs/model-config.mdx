@@ -1,0 +1,222 @@
+---
+title: "Configurarea modelelor"
+description: "Află despre configurarea modelelor în Claude Code, inclusiv aliasurile de model precum opusplan"
+---
+
+## Modele disponibile
+
+Pentru setarea `model` din Claude Code, poți configura fie:
+
+* Un **alias de model**
+* Un **nume de model**
+  * Anthropic API: Un **[nume de model](https://platform.claude.com/docs/en/about-claude/models/overview)** complet
+  * Bedrock: un ARN de profil de inferență
+  * Foundry: un nume de deployment
+  * Vertex: un nume de versiune
+
+### Aliasuri de model
+
+Aliasurile de model simplifică selectarea modelului fără a reține numerele exacte de versiune:
+
+| Alias model      | Comportament                                                                                                                                                             |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **`default`**    | Setarea de model recomandată, în funcție de tipul contului tău                                                                                                            |
+| **`sonnet`**     | Folosește cel mai recent model Sonnet (momentan Sonnet 4.6) pentru task-uri zilnice de programare                                                                          |
+| **`opus`**       | Folosește cel mai recent model Opus (momentan Opus 4.6) pentru task-uri complexe de raționament                                                                            |
+| **`haiku`**      | Folosește modelul rapid și eficient Haiku pentru task-uri simple                                                                                                           |
+| **`sonnet[1m]`** | Folosește Sonnet cu o [fereastră de context de 1 milion de token-uri](https://platform.claude.com/docs/en/build-with-claude/context-windows#1m-token-context-window) pentru sesiuni lungi |
+| **`opusplan`**   | Mod special care folosește `opus` în modul plan, apoi trece la `sonnet` pentru execuție                                                                                    |
+
+Aliasurile se rezolvă mereu la ultima versiune. Pentru a fixa o versiune specifică, folosește numele complet al modelului (de exemplu, `claude-opus-4-6`) sau setează variabila de mediu corespunzătoare precum `ANTHROPIC_DEFAULT_OPUS_MODEL`.
+
+### Setarea modelului
+
+Poți configura modelul în mai multe moduri, listate în ordinea priorității:
+
+1. **În timpul sesiunii** - Folosește `/model <alias|nume>` pentru a schimba modelul în timpul sesiunii
+2. **La pornire** - Lansează cu `claude --model <alias|nume>`
+3. **Variabilă de mediu** - Setează `ANTHROPIC_MODEL=<alias|nume>`
+4. **Setări** - Configurează permanent în fișierul de setări folosind câmpul `model`.
+
+Exemplu de utilizare:
+
+```bash 
+# Start with Opus
+claude --model opus
+
+# Switch to Sonnet during session
+/model sonnet
+```
+
+Exemplu de fișier de setări:
+
+```
+{
+    "permissions": {
+        ...
+    },
+    "model": "opus"
+}
+```
+
+## Restricționarea selecției de model
+
+Administratorii enterprise pot folosi `availableModels` în [setări managed sau policy](/docs/settings#settings-files) pentru a restricționa ce modele pot selecta utilizatorii.
+
+Când `availableModels` este setat, utilizatorii nu pot trece la modele care nu sunt în listă prin `/model`, flag-ul `--model`, tool-ul Config sau variabila de mediu `ANTHROPIC_MODEL`.
+
+```json 
+{
+  "availableModels": ["sonnet", "haiku"]
+}
+```
+
+### Comportamentul modelului implicit
+
+Opțiunea Default din selectorul de model nu este afectată de `availableModels`. Rămâne mereu disponibilă și reprezintă modelul implicit al sistemului pe baza nivelului de abonament al utilizatorului:
+
+| Tip utilizator                   | Model implicit |
+| :------------------------------- | :------------- |
+| Abonați Max, Team sau Pro        | Opus 4.6       |
+| Utilizatori pay-as-you-go (API)  | Sonnet 4.5     |
+
+Chiar și cu `availableModels: []`, utilizatorii pot folosi în continuare Claude Code cu modelul Default pentru nivelul lor.
+
+### Controlul modelului pe care rulează utilizatorii
+
+Pentru a controla complet experiența modelului, folosește `availableModels` împreună cu setarea `model`:
+
+* **availableModels**: restricționează la ce pot trece utilizatorii
+* **model**: setează suprascrierea explicită a modelului, având prioritate asupra Default-ului
+
+Acest exemplu asigură că toți utilizatorii rulează pe Sonnet 4.5 și pot alege doar între Sonnet și Haiku:
+
+```json 
+{
+  "model": "sonnet",
+  "availableModels": ["sonnet", "haiku"]
+}
+```
+
+### Comportament de merge
+
+Când `availableModels` este setat la mai multe niveluri, precum setări utilizator și setări proiect, array-urile sunt combinate și duplicatele sunt eliminate. Pentru a impune o listă strictă permisă, setează `availableModels` în setări managed sau policy care au cea mai mare prioritate.
+
+## Comportament special al modelelor
+
+### Setarea modelului `default`
+
+Comportamentul `default` depinde de tipul contului tău:
+
+* **Max și Team Premium**: implicit Opus 4.6
+* **Pro și Team Standard**: implicit Sonnet 4.6
+* **Enterprise**: Opus 4.6 este disponibil dar nu este implicit
+
+Claude Code poate trece automat la Sonnet dacă atingi un prag de utilizare cu Opus.
+
+### Setarea modelului `opusplan`
+
+Aliasul de model `opusplan` oferă o abordare hibridă automatizată:
+
+* **În modul plan** - Folosește `opus` pentru raționament complex și decizii de arhitectură
+* **În modul execuție** - Trece automat la `sonnet` pentru generarea și implementarea codului
+
+Astfel combini raționamentul superior al Opus cu eficiența Sonnet.
+
+### Ajustarea nivelului de efort
+
+[Nivelurile de efort](https://platform.claude.com/docs/en/build-with-claude/effort) controlează raționamentul adaptiv al Opus 4.6, care alocă dinamic resurse de raționament în funcție de complexitatea task-ului. Efortul mai mic este mai rapid și mai ieftin pentru task-uri simple, în timp ce efortul mai mare oferă raționament mai profund pentru probleme complexe.
+
+Trei niveluri sunt disponibile: **low**, **medium** și **high** (implicit).
+
+**Setarea efortului:**
+
+* **În `/model`**: folosește săgețile stânga/dreapta pentru a ajusta slider-ul de efort la selectarea modelului
+* **Variabilă de mediu**: setează `CLAUDE_CODE_EFFORT_LEVEL=low|medium|high`
+* **Setări**: setează `effortLevel` în fișierul de setări
+
+Efortul este suportat momentan pe Opus 4.6. Slider-ul de efort apare în `/model` când un model suportat este selectat.
+
+### Context extins
+
+Opus 4.6 și Sonnet 4.6 suportă o [fereastră de context de 1 milion de token-uri](https://platform.claude.com/docs/en/build-with-claude/context-windows#1m-token-context-window) pentru sesiuni lungi cu codebase-uri mari.
+
+<Note>
+  Fereastra de context de 1M este momentan în beta. Feature-urile, prețurile și disponibilitatea se pot schimba.
+</Note>
+
+Contextul extins este disponibil pentru:
+
+* **Utilizatori API și pay-as-you-go**: acces complet la contextul de 1M
+* **Abonați Pro, Max, Teams și Enterprise**: disponibil cu [extra usage](https://support.claude.com/en/articles/12429409-extra-usage-for-paid-claude-plans) activat
+
+Selectarea unui model 1M nu schimbă imediat facturarea. Sesiunea ta folosește tarife standard până depășește 200K token-uri de context. Dincolo de 200K token-uri, cererile sunt taxate la [prețurile pentru context lung](https://platform.claude.com/docs/en/about-claude/pricing#long-context-pricing) cu [limite de rată](https://platform.claude.com/docs/en/api/rate-limits#long-context-rate-limits) dedicate. Pentru abonați, token-urile dincolo de 200K sunt facturate ca extra usage și nu prin abonament.
+
+Dacă contul tău suportă context de 1M, opțiunea apare în selectorul de model (`/model`) în ultimele versiuni ale Claude Code. Dacă nu o vezi, încearcă să repornești sesiunea.
+
+Poți folosi și sufixul `[1m]` cu aliasuri de model sau nume complete de model:
+
+```bash 
+# Use the sonnet[1m] alias
+/model sonnet[1m]
+
+# Or append [1m] to a full model name
+/model claude-sonnet-4-6[1m]
+```
+
+## Verificarea modelului curent
+
+Poți vedea ce model folosești momentan în mai multe moduri:
+
+1. În [status line](/docs/statusline) (dacă este configurat)
+2. În `/status`, care afișează și informațiile despre cont.
+
+## Variabile de mediu
+
+Poți folosi următoarele variabile de mediu, care trebuie să fie **nume de model** complete (sau echivalentul pentru furnizorul tău API), pentru a controla numele de model la care se mapează aliasurile.
+
+| Variabilă de mediu              | Descriere                                                                                    |
+| -------------------------------- | -------------------------------------------------------------------------------------------- |
+| `ANTHROPIC_DEFAULT_OPUS_MODEL`   | Modelul folosit pentru `opus`, sau pentru `opusplan` când Plan Mode este activ.               |
+| `ANTHROPIC_DEFAULT_SONNET_MODEL` | Modelul folosit pentru `sonnet`, sau pentru `opusplan` când Plan Mode nu este activ.          |
+| `ANTHROPIC_DEFAULT_HAIKU_MODEL`  | Modelul folosit pentru `haiku`, sau [funcționalitatea de fundal](/docs/costs#background-token-usage) |
+| `CLAUDE_CODE_SUBAGENT_MODEL`     | Modelul folosit pentru [subagenți](/docs/sub-agents)                                           |
+
+Notă: `ANTHROPIC_SMALL_FAST_MODEL` este depreciat în favoarea `ANTHROPIC_DEFAULT_HAIKU_MODEL`.
+
+### Fixarea modelelor pentru deployment-uri terțe părți
+
+Când faci deployment Claude Code prin [Bedrock](/docs/amazon-bedrock), [Vertex AI](/docs/google-vertex-ai) sau [Foundry](/docs/microsoft-foundry), fixează versiunile modelelor înainte de a face rollout către utilizatori.
+
+Fără fixare, Claude Code folosește aliasuri de model (`sonnet`, `opus`, `haiku`) care se rezolvă la ultima versiune. Când Anthropic lansează un model nou, utilizatorii ale căror conturi nu au noua versiune activată vor întâmpina probleme fără a primi avertismente.
+
+<Warning>
+  Setează toate cele trei variabile de mediu ale modelelor la ID-uri specifice de versiune ca parte a setup-ului inițial. Dacă sari peste acest pas, o actualizare Claude Code poate afecta utilizatorii fără nicio acțiune din partea ta.
+</Warning>
+
+Folosește următoarele variabile de mediu cu ID-uri de model specifice versiunii pentru furnizorul tău:
+
+| Provider  | Exemplu                                                                 |
+| :-------- | :---------------------------------------------------------------------- |
+| Bedrock   | `export ANTHROPIC_DEFAULT_OPUS_MODEL='us.anthropic.claude-opus-4-6-v1'` |
+| Vertex AI | `export ANTHROPIC_DEFAULT_OPUS_MODEL='claude-opus-4-6'`                 |
+| Foundry   | `export ANTHROPIC_DEFAULT_OPUS_MODEL='claude-opus-4-6'`                 |
+
+Aplică același pattern pentru `ANTHROPIC_DEFAULT_SONNET_MODEL` și `ANTHROPIC_DEFAULT_HAIKU_MODEL`. Pentru ID-urile de model curente și legacy la toți furnizorii, vezi [Prezentarea modelelor](https://platform.claude.com/docs/en/about-claude/models/overview). Pentru a face upgrade utilizatorilor la o versiune nouă de model, actualizează aceste variabile de mediu și fă redeploy.
+
+<Note>
+  Lista de permisiuni `settings.availableModels` se aplică în continuare când folosești furnizori terți. Filtrarea se face pe baza aliasului de model (`opus`, `sonnet`, `haiku`), nu pe ID-ul de model specific furnizorului.
+</Note>
+
+### Configurarea prompt caching
+
+Claude Code folosește automat [prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) pentru a optimiza performanța și a reduce costurile. Poți dezactiva prompt caching global sau pentru niveluri specifice de model:
+
+| Variabilă de mediu             | Descriere                                                                                      |
+| ------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `DISABLE_PROMPT_CACHING`        | Setează la `1` pentru a dezactiva prompt caching pentru toate modelele (are prioritate față de setările per model) |
+| `DISABLE_PROMPT_CACHING_HAIKU`  | Setează la `1` pentru a dezactiva prompt caching doar pentru modelele Haiku                     |
+| `DISABLE_PROMPT_CACHING_SONNET` | Setează la `1` pentru a dezactiva prompt caching doar pentru modelele Sonnet                    |
+| `DISABLE_PROMPT_CACHING_OPUS`   | Setează la `1` pentru a dezactiva prompt caching doar pentru modelele Opus                      |
+
+Aceste variabile de mediu îți oferă control granular asupra comportamentului prompt caching. Setarea globală `DISABLE_PROMPT_CACHING` are prioritate față de setările specifice per model, permițându-ți să dezactivezi rapid tot caching-ul când este necesar. Setările per model sunt utile pentru control selectiv, de exemplu când faci debugging pe modele specifice sau lucrezi cu furnizori cloud care pot avea implementări diferite de caching.

@@ -1,0 +1,532 @@
+---
+title: "Monitorizare"
+description: "Află cum să activezi și să configurezi OpenTelemetry pentru Claude Code."
+---
+
+Urmărește utilizarea Claude Code, costurile și activitatea tool-urilor în organizația ta prin exportul datelor de telemetrie prin OpenTelemetry (OTel). Claude Code exportă metrici ca date time-series prin protocolul standard de metrici, și evenimente prin protocolul de logs/events. Configurează backend-urile de metrici și logs pentru a se potrivi cerințelor tale de monitorizare.
+
+## Început rapid
+
+Configurează OpenTelemetry folosind variabile de mediu:
+
+```bash 
+# 1. Enable telemetry
+export CLAUDE_CODE_ENABLE_TELEMETRY=1
+
+# 2. Choose exporters (both are optional - configure only what you need)
+export OTEL_METRICS_EXPORTER=otlp       # Options: otlp, prometheus, console
+export OTEL_LOGS_EXPORTER=otlp          # Options: otlp, console
+
+# 3. Configure OTLP endpoint (for OTLP exporter)
+export OTEL_EXPORTER_OTLP_PROTOCOL=grpc
+export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317
+
+# 4. Set authentication (if required)
+export OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer your-token"
+
+# 5. For debugging: reduce export intervals
+export OTEL_METRIC_EXPORT_INTERVAL=10000  # 10 seconds (default: 60000ms)
+export OTEL_LOGS_EXPORT_INTERVAL=5000     # 5 seconds (default: 5000ms)
+
+# 6. Run Claude Code
+claude
+```
+
+<Note>
+  Intervalele implicite de export sunt de 60 de secunde pentru metrici și 5 secunde pentru logs. În timpul configurării, s-ar putea să vrei să folosești intervale mai scurte pentru troubleshooting. Nu uita să le resetezi pentru utilizare în producție.
+</Note>
+
+Pentru opțiuni complete de configurare, vezi [specificația OpenTelemetry](https://github.com/open-telemetry/opentelemetry-specification/blob/main/specification/protocol/exporter.md#configuration-options).
+
+## Configurare administrativă
+
+Administratorii pot configura setările OpenTelemetry pentru toți utilizatorii prin [fișierul de setări gestionate](/docs/settings#settings-files). Aceasta permite controlul centralizat al setărilor de telemetrie în organizație. Vezi [precedența setărilor](/docs/settings#settings-precedence) pentru mai multe informații despre cum sunt aplicate setările.
+
+Exemplu de configurare a setărilor gestionate:
+
+```json 
+{
+  "env": {
+    "CLAUDE_CODE_ENABLE_TELEMETRY": "1",
+    "OTEL_METRICS_EXPORTER": "otlp",
+    "OTEL_LOGS_EXPORTER": "otlp",
+    "OTEL_EXPORTER_OTLP_PROTOCOL": "grpc",
+    "OTEL_EXPORTER_OTLP_ENDPOINT": "http://collector.example.com:4317",
+    "OTEL_EXPORTER_OTLP_HEADERS": "Authorization=Bearer example-token"
+  }
+}
+```
+
+<Note>
+  Setările gestionate pot fi distribuite prin MDM (Mobile Device Management) sau alte soluții de management al dispozitivelor. Variabilele de mediu definite în fișierul de setări gestionate au precedență ridicată și nu pot fi suprascrise de utilizatori.
+</Note>
+
+## Detalii de configurare
+
+### Variabile de configurare comune
+
+| Variabilă de mediu                                  | Descriere                                                                                                             | Valori exemplu                       |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| `CLAUDE_CODE_ENABLE_TELEMETRY`                      | Activează colectarea telemetriei (obligatoriu)                                                                         | `1`                                  |
+| `OTEL_METRICS_EXPORTER`                             | Tipuri de exporter de metrici, separate prin virgulă                                                                  | `console`, `otlp`, `prometheus`      |
+| `OTEL_LOGS_EXPORTER`                                | Tipuri de exporter de logs/events, separate prin virgulă                                                              | `console`, `otlp`                    |
+| `OTEL_EXPORTER_OTLP_PROTOCOL`                       | Protocol pentru exporter-ul OTLP, se aplică tuturor semnalelor                                                        | `grpc`, `http/json`, `http/protobuf` |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`                       | Endpoint-ul colectorului OTLP pentru toate semnalele                                                                  | `http://localhost:4317`              |
+| `OTEL_EXPORTER_OTLP_METRICS_PROTOCOL`               | Protocol pentru metrici, suprascrie setarea generală                                                                  | `grpc`, `http/json`, `http/protobuf` |
+| `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`               | Endpoint OTLP pentru metrici, suprascrie setarea generală                                                             | `http://localhost:4318/v1/metrics`   |
+| `OTEL_EXPORTER_OTLP_LOGS_PROTOCOL`                  | Protocol pentru logs, suprascrie setarea generală                                                                     | `grpc`, `http/json`, `http/protobuf` |
+| `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`                  | Endpoint OTLP pentru logs, suprascrie setarea generală                                                                | `http://localhost:4318/v1/logs`      |
+| `OTEL_EXPORTER_OTLP_HEADERS`                        | Header-e de autentificare pentru OTLP                                                                                 | `Authorization=Bearer token`         |
+| `OTEL_EXPORTER_OTLP_METRICS_CLIENT_KEY`             | Cheie client pentru autentificare mTLS                                                                                | Calea către fișierul cheii client    |
+| `OTEL_EXPORTER_OTLP_METRICS_CLIENT_CERTIFICATE`     | Certificat client pentru autentificare mTLS                                                                           | Calea către fișierul certificatului  |
+| `OTEL_METRIC_EXPORT_INTERVAL`                       | Interval de export în milisecunde (implicit: 60000)                                                                   | `5000`, `60000`                      |
+| `OTEL_LOGS_EXPORT_INTERVAL`                         | Interval de export logs în milisecunde (implicit: 5000)                                                               | `1000`, `10000`                      |
+| `OTEL_LOG_USER_PROMPTS`                             | Activează logarea conținutului prompt-urilor utilizatorului (implicit: dezactivat)                                     | `1` pentru activare                  |
+| `OTEL_LOG_TOOL_DETAILS`                             | Activează logarea numelor serverelor/tool-urilor MCP și numelor de skill-uri în evenimentele de tool-uri (implicit: dezactivat) | `1` pentru activare                  |
+| `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE` | Preferință de temporalitate a metricilor (implicit: `delta`). Setează la `cumulative` dacă backend-ul tău așteaptă temporalitate cumulativă | `delta`, `cumulative`                |
+| `CLAUDE_CODE_OTEL_HEADERS_HELPER_DEBOUNCE_MS`       | Interval pentru reîmprospătarea header-elor dinamice (implicit: 1740000ms / 29 minute)                                | `900000`                             |
+
+### Controlul cardinalității metricilor
+
+Următoarele variabile de mediu controlează ce atribute sunt incluse în metrici pentru a gestiona cardinalitatea:
+
+| Variabilă de mediu                  | Descriere                                       | Valoare implicită | Exemplu pentru dezactivare |
+| ----------------------------------- | ----------------------------------------------- | ----------------- | -------------------------- |
+| `OTEL_METRICS_INCLUDE_SESSION_ID`   | Include atributul session.id în metrici         | `true`            | `false`                    |
+| `OTEL_METRICS_INCLUDE_VERSION`      | Include atributul app.version în metrici        | `false`           | `true`                     |
+| `OTEL_METRICS_INCLUDE_ACCOUNT_UUID` | Include atributul user.account\_uuid în metrici | `true`            | `false`                    |
+
+Aceste variabile ajută la controlul cardinalității metricilor, care afectează cerințele de stocare și performanța query-urilor în backend-ul de metrici. O cardinalitate mai mică înseamnă în general performanță mai bună și costuri de stocare mai mici, dar date mai puțin granulare pentru analiză.
+
+### Header-e dinamice
+
+Pentru mediile enterprise care necesită autentificare dinamică, poți configura un script pentru a genera header-e dinamic:
+
+#### Configurare prin setări
+
+Adaugă în `.claude/settings.json`:
+
+```json 
+{
+  "otelHeadersHelper": "/bin/generate_opentelemetry_headers.sh"
+}
+```
+
+#### Cerințe pentru script
+
+Scriptul trebuie să producă JSON valid cu perechi cheie-valoare de tip string reprezentând header-e HTTP:
+
+```bash 
+#!/bin/bash
+# Example: Multiple headers
+echo "{\"Authorization\": \"Bearer $(get-token.sh)\", \"X-API-Key\": \"$(get-api-key.sh)\"}"
+```
+
+#### Comportament de reîmprospătare
+
+Scriptul de header-e rulează la pornire și periodic după aceea pentru a suporta reîmprospătarea token-urilor. Implicit, scriptul rulează la fiecare 29 de minute. Personalizează intervalul cu variabila de mediu `CLAUDE_CODE_OTEL_HEADERS_HELPER_DEBOUNCE_MS`.
+
+### Suport pentru organizații cu mai multe echipe
+
+Organizațiile cu mai multe echipe sau departamente pot adăuga atribute personalizate pentru a distinge între diferite grupuri folosind variabila de mediu `OTEL_RESOURCE_ATTRIBUTES`:
+
+```bash 
+# Add custom attributes for team identification
+export OTEL_RESOURCE_ATTRIBUTES="department=engineering,team.id=platform,cost_center=eng-123"
+```
+
+Aceste atribute personalizate vor fi incluse în toate metricile și evenimentele, permițându-ți să:
+
+* Filtrezi metricile per echipă sau departament
+* Urmărești costurile per centru de cost
+* Creezi dashboard-uri specifice echipei
+* Configurezi alerte pentru echipe specifice
+
+<Warning>
+  **Cerințe importante de formatare pentru OTEL\_RESOURCE\_ATTRIBUTES:**
+
+  Variabila de mediu `OTEL_RESOURCE_ATTRIBUTES` folosește perechi cheie=valoare separate prin virgulă cu cerințe stricte de formatare:
+
+  * **Spațiile nu sunt permise**: Valorile nu pot conține spații. De exemplu, `user.organizationName=My Company` nu este valid
+  * **Format**: Trebuie să fie perechi cheie=valoare separate prin virgulă: `key1=value1,key2=value2`
+  * **Caractere permise**: Doar caractere US-ASCII, excluzând caracterele de control, spațiile, ghilimelele duble, virgulele, punctele și virgulele și backslash-urile
+  * **Caractere speciale**: Caracterele din afara intervalului permis trebuie codificate cu procente
+
+  **Exemple:**
+
+  ```bash 
+  # ❌ Invalid - contains spaces
+  export OTEL_RESOURCE_ATTRIBUTES="org.name=John's Organization"
+
+  # ✅ Valid - use underscores or camelCase instead
+  export OTEL_RESOURCE_ATTRIBUTES="org.name=Johns_Organization"
+  export OTEL_RESOURCE_ATTRIBUTES="org.name=JohnsOrganization"
+
+  # ✅ Valid - percent-encode special characters if needed
+  export OTEL_RESOURCE_ATTRIBUTES="org.name=John%27s%20Organization"
+  ```
+
+  Notă: încadrarea valorilor între ghilimele nu escapează spațiile. De exemplu, `org.name="My Company"` rezultă în valoarea literală `"My Company"` (cu ghilimele incluse), nu `My Company`.
+</Warning>
+
+### Exemple de configurare
+
+Setează aceste variabile de mediu înainte de a rula `claude`. Fiecare bloc arată o configurare completă pentru un exporter sau scenariu de deployment diferit:
+
+```bash 
+# Console debugging (1-second intervals)
+export CLAUDE_CODE_ENABLE_TELEMETRY=1
+export OTEL_METRICS_EXPORTER=console
+export OTEL_METRIC_EXPORT_INTERVAL=1000
+
+# OTLP/gRPC
+export CLAUDE_CODE_ENABLE_TELEMETRY=1
+export OTEL_METRICS_EXPORTER=otlp
+export OTEL_EXPORTER_OTLP_PROTOCOL=grpc
+export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317
+
+# Prometheus
+export CLAUDE_CODE_ENABLE_TELEMETRY=1
+export OTEL_METRICS_EXPORTER=prometheus
+
+# Multiple exporters
+export CLAUDE_CODE_ENABLE_TELEMETRY=1
+export OTEL_METRICS_EXPORTER=console,otlp
+export OTEL_EXPORTER_OTLP_PROTOCOL=http/json
+
+# Different endpoints/backends for metrics and logs
+export CLAUDE_CODE_ENABLE_TELEMETRY=1
+export OTEL_METRICS_EXPORTER=otlp
+export OTEL_LOGS_EXPORTER=otlp
+export OTEL_EXPORTER_OTLP_METRICS_PROTOCOL=http/protobuf
+export OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://metrics.example.com:4318
+export OTEL_EXPORTER_OTLP_LOGS_PROTOCOL=grpc
+export OTEL_EXPORTER_OTLP_LOGS_ENDPOINT=http://logs.example.com:4317
+
+# Metrics only (no events/logs)
+export CLAUDE_CODE_ENABLE_TELEMETRY=1
+export OTEL_METRICS_EXPORTER=otlp
+export OTEL_EXPORTER_OTLP_PROTOCOL=grpc
+export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317
+
+# Events/logs only (no metrics)
+export CLAUDE_CODE_ENABLE_TELEMETRY=1
+export OTEL_LOGS_EXPORTER=otlp
+export OTEL_EXPORTER_OTLP_PROTOCOL=grpc
+export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317
+```
+
+## Metrici și evenimente disponibile
+
+### Atribute standard
+
+Toate metricile și evenimentele partajează aceste atribute standard:
+
+| Atribut             | Descriere                                                                        | Controlat de                                        |
+| ------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `session.id`        | Identificator unic de sesiune                                                    | `OTEL_METRICS_INCLUDE_SESSION_ID` (implicit: true)  |
+| `app.version`       | Versiunea curentă Claude Code                                                    | `OTEL_METRICS_INCLUDE_VERSION` (implicit: false)    |
+| `organization.id`   | UUID-ul organizației (când este autentificat)                                     | Inclus întotdeauna când este disponibil              |
+| `user.account_uuid` | UUID-ul contului (când este autentificat)                                         | `OTEL_METRICS_INCLUDE_ACCOUNT_UUID` (implicit: true)|
+| `user.id`           | Identificator anonim de dispozitiv/instalare, generat per instalare Claude Code   | Inclus întotdeauna                                  |
+| `user.email`        | Adresa de email a utilizatorului (când este autentificat prin OAuth)              | Inclus întotdeauna când este disponibil              |
+| `terminal.type`     | Tipul terminalului, precum `iTerm.app`, `vscode`, `cursor` sau `tmux`            | Inclus întotdeauna când este detectat                |
+
+### Metrici
+
+Claude Code exportă următoarele metrici:
+
+| Nume metrică                          | Descriere                                           | Unitate |
+| ------------------------------------- | --------------------------------------------------- | ------- |
+| `claude_code.session.count`           | Numărul de sesiuni CLI pornite                       | count   |
+| `claude_code.lines_of_code.count`     | Numărul de linii de cod modificate                   | count   |
+| `claude_code.pull_request.count`      | Numărul de pull request-uri create                   | count   |
+| `claude_code.commit.count`            | Numărul de commit-uri git create                     | count   |
+| `claude_code.cost.usage`              | Costul sesiunii Claude Code                          | USD     |
+| `claude_code.token.usage`             | Numărul de token-uri folosite                        | tokens  |
+| `claude_code.code_edit_tool.decision` | Numărul de decizii de permisiune pentru tool-uri de editare | count   |
+| `claude_code.active_time.total`       | Timpul total activ în secunde                        | s       |
+
+### Detalii metrici
+
+Fiecare metrică include atributele standard listate mai sus. Metricile cu atribute suplimentare specifice contextului sunt notate mai jos.
+
+#### Contor de sesiuni
+
+Incrementat la începutul fiecărei sesiuni.
+
+**Atribute**:
+
+* Toate [atributele standard](#standard-attributes)
+
+#### Contor de linii de cod
+
+Incrementat când codul este adăugat sau eliminat.
+
+**Atribute**:
+
+* Toate [atributele standard](#standard-attributes)
+* `type`: (`"added"`, `"removed"`)
+
+#### Contor de pull request-uri
+
+Incrementat la crearea pull request-urilor prin Claude Code.
+
+**Atribute**:
+
+* Toate [atributele standard](#standard-attributes)
+
+#### Contor de commit-uri
+
+Incrementat la crearea commit-urilor git prin Claude Code.
+
+**Atribute**:
+
+* Toate [atributele standard](#standard-attributes)
+
+#### Contor de costuri
+
+Incrementat după fiecare cerere API.
+
+**Atribute**:
+
+* Toate [atributele standard](#standard-attributes)
+* `model`: Identificatorul modelului (de exemplu, "claude-sonnet-4-6")
+
+#### Contor de token-uri
+
+Incrementat după fiecare cerere API.
+
+**Atribute**:
+
+* Toate [atributele standard](#standard-attributes)
+* `type`: (`"input"`, `"output"`, `"cacheRead"`, `"cacheCreation"`)
+* `model`: Identificatorul modelului (de exemplu, "claude-sonnet-4-6")
+
+#### Contor de decizii pentru tool-uri de editare a codului
+
+Incrementat când utilizatorul acceptă sau respinge utilizarea tool-urilor Edit, Write sau NotebookEdit.
+
+**Atribute**:
+
+* Toate [atributele standard](#standard-attributes)
+* `tool_name`: Numele tool-ului (`"Edit"`, `"Write"`, `"NotebookEdit"`)
+* `decision`: Decizia utilizatorului (`"accept"`, `"reject"`)
+* `source`: Sursa deciziei - `"config"`, `"hook"`, `"user_permanent"`, `"user_temporary"`, `"user_abort"` sau `"user_reject"`
+* `language`: Limbajul de programare al fișierului editat, precum `"TypeScript"`, `"Python"`, `"JavaScript"` sau `"Markdown"`. Returnează `"unknown"` pentru extensii de fișiere nerecunoscute.
+
+#### Contor de timp activ
+
+Urmărește timpul efectiv petrecut utilizând activ Claude Code, excluzând timpul inactiv. Această metrică este incrementată în timpul interacțiunilor utilizatorului (tastare, citirea răspunsurilor) și în timpul procesării CLI (execuția tool-urilor, generarea răspunsurilor AI).
+
+**Atribute**:
+
+* Toate [atributele standard](#standard-attributes)
+* `type`: `"user"` pentru interacțiuni de la tastatură, `"cli"` pentru execuția tool-urilor și răspunsurile AI
+
+### Evenimente
+
+Claude Code exportă următoarele evenimente prin OpenTelemetry logs/events (când `OTEL_LOGS_EXPORTER` este configurat):
+
+#### Atribute de corelație a evenimentelor
+
+Când un utilizator trimite un prompt, Claude Code poate face mai multe apeluri API și rula mai multe tool-uri. Atributul `prompt.id` îți permite să legi toate aceste evenimente de prompt-ul unic care le-a declanșat.
+
+| Atribut     | Descriere                                                                           |
+| ----------- | ----------------------------------------------------------------------------------- |
+| `prompt.id` | Identificator UUID v4 care leagă toate evenimentele produse în timpul procesării unui singur prompt |
+
+Pentru a urmări toată activitatea declanșată de un singur prompt, filtrează evenimentele după o valoare specifică `prompt.id`. Aceasta returnează evenimentul user\_prompt, orice evenimente api\_request și orice evenimente tool\_result care au avut loc în timpul procesării acelui prompt.
+
+<Note>
+  `prompt.id` este exclus intenționat din metrici deoarece fiecare prompt generează un ID unic, ceea ce ar crea un număr în continuă creștere de serii temporale. Folosește-l doar pentru analiză la nivel de eveniment și jurnale de audit.
+</Note>
+
+#### Eveniment prompt utilizator
+
+Logat când un utilizator trimite un prompt.
+
+**Nume eveniment**: `claude_code.user_prompt`
+
+**Atribute**:
+
+* Toate [atributele standard](#standard-attributes)
+* `event.name`: `"user_prompt"`
+* `event.timestamp`: Timestamp ISO 8601
+* `event.sequence`: contor monoton crescător pentru ordonarea evenimentelor în cadrul unei sesiuni
+* `prompt_length`: Lungimea prompt-ului
+* `prompt`: Conținutul prompt-ului (redactat implicit, activează cu `OTEL_LOG_USER_PROMPTS=1`)
+
+#### Eveniment rezultat tool
+
+Logat când un tool finalizează execuția.
+
+**Nume eveniment**: `claude_code.tool_result`
+
+**Atribute**:
+
+* Toate [atributele standard](#standard-attributes)
+* `event.name`: `"tool_result"`
+* `event.timestamp`: Timestamp ISO 8601
+* `event.sequence`: contor monoton crescător pentru ordonarea evenimentelor în cadrul unei sesiuni
+* `tool_name`: Numele tool-ului
+* `success`: `"true"` sau `"false"`
+* `duration_ms`: Timp de execuție în milisecunde
+* `error`: Mesaj de eroare (dacă a eșuat)
+* `decision_type`: Fie `"accept"`, fie `"reject"`
+* `decision_source`: Sursa deciziei - `"config"`, `"hook"`, `"user_permanent"`, `"user_temporary"`, `"user_abort"` sau `"user_reject"`
+* `tool_result_size_bytes`: Dimensiunea rezultatului tool-ului în bytes
+* `mcp_server_scope`: Identificator de scop al serverului MCP (pentru tool-urile MCP)
+* `tool_parameters`: String JSON conținând parametri specifici tool-ului (când sunt disponibili)
+  * Pentru tool-ul Bash: include `bash_command`, `full_command`, `timeout`, `description`, `dangerouslyDisableSandbox` și `git_commit_id` (SHA-ul commit-ului, când o comandă `git commit` reușește)
+  * Pentru tool-urile MCP (când `OTEL_LOG_TOOL_DETAILS=1`): include `mcp_server_name`, `mcp_tool_name`
+  * Pentru tool-ul Skill (când `OTEL_LOG_TOOL_DETAILS=1`): include `skill_name`
+
+#### Eveniment cerere API
+
+Logat pentru fiecare cerere API către Claude.
+
+**Nume eveniment**: `claude_code.api_request`
+
+**Atribute**:
+
+* Toate [atributele standard](#standard-attributes)
+* `event.name`: `"api_request"`
+* `event.timestamp`: Timestamp ISO 8601
+* `event.sequence`: contor monoton crescător pentru ordonarea evenimentelor în cadrul unei sesiuni
+* `model`: Modelul folosit (de exemplu, "claude-sonnet-4-6")
+* `cost_usd`: Costul estimat în USD
+* `duration_ms`: Durata cererii în milisecunde
+* `input_tokens`: Numărul de token-uri de input
+* `output_tokens`: Numărul de token-uri de output
+* `cache_read_tokens`: Numărul de token-uri citite din cache
+* `cache_creation_tokens`: Numărul de token-uri folosite pentru crearea cache-ului
+* `speed`: `"fast"` sau `"normal"`, indicând dacă modul rapid a fost activ
+
+#### Eveniment eroare API
+
+Logat când o cerere API către Claude eșuează.
+
+**Nume eveniment**: `claude_code.api_error`
+
+**Atribute**:
+
+* Toate [atributele standard](#standard-attributes)
+* `event.name`: `"api_error"`
+* `event.timestamp`: Timestamp ISO 8601
+* `event.sequence`: contor monoton crescător pentru ordonarea evenimentelor în cadrul unei sesiuni
+* `model`: Modelul folosit (de exemplu, "claude-sonnet-4-6")
+* `error`: Mesaj de eroare
+* `status_code`: Codul de stare HTTP ca string, sau `"undefined"` pentru erori non-HTTP
+* `duration_ms`: Durata cererii în milisecunde
+* `attempt`: Numărul încercării (pentru cererile reîncercate)
+* `speed`: `"fast"` sau `"normal"`, indicând dacă modul rapid a fost activ
+
+#### Eveniment decizie tool
+
+Logat când se ia o decizie de permisiune pentru un tool (acceptare/respingere).
+
+**Nume eveniment**: `claude_code.tool_decision`
+
+**Atribute**:
+
+* Toate [atributele standard](#standard-attributes)
+* `event.name`: `"tool_decision"`
+* `event.timestamp`: Timestamp ISO 8601
+* `event.sequence`: contor monoton crescător pentru ordonarea evenimentelor în cadrul unei sesiuni
+* `tool_name`: Numele tool-ului (de exemplu, "Read", "Edit", "Write", "NotebookEdit")
+* `decision`: Fie `"accept"`, fie `"reject"`
+* `source`: Sursa deciziei - `"config"`, `"hook"`, `"user_permanent"`, `"user_temporary"`, `"user_abort"` sau `"user_reject"`
+
+## Interpretarea datelor de metrici și evenimente
+
+Metricile și evenimentele exportate susțin o gamă de analize:
+
+### Monitorizarea utilizării
+
+| Metrică                                                       | Oportunitate de analiză                                   |
+| ------------------------------------------------------------- | --------------------------------------------------------- |
+| `claude_code.token.usage`                                     | Defalcă pe `type` (input/output), utilizator, echipă sau model |
+| `claude_code.session.count`                                   | Urmărește adopția și engagement-ul în timp                 |
+| `claude_code.lines_of_code.count`                             | Măsoară productivitatea urmărind adăugările/eliminările de cod |
+| `claude_code.commit.count` & `claude_code.pull_request.count` | Înțelege impactul asupra fluxurilor de development        |
+
+### Monitorizarea costurilor
+
+Metrica `claude_code.cost.usage` ajută la:
+
+* Urmărirea tendințelor de utilizare pe echipe sau per individ
+* Identificarea sesiunilor cu utilizare ridicată pentru optimizare
+
+<Note>
+  Metricile de cost sunt aproximări. Pentru datele oficiale de facturare, consultă provider-ul tău API (Claude Console, AWS Bedrock sau Google Cloud Vertex).
+</Note>
+
+### Alerte și segmentare
+
+Alerte comune de luat în considerare:
+
+* Creșteri bruște ale costurilor
+* Consum neobișnuit de token-uri
+* Volum mare de sesiuni de la utilizatori specifici
+
+Toate metricile pot fi segmentate după `user.account_uuid`, `organization.id`, `session.id`, `model` și `app.version`.
+
+### Analiza evenimentelor
+
+Datele de evenimente oferă informații detaliate despre interacțiunile Claude Code:
+
+**Pattern-uri de utilizare a tool-urilor**: analizează evenimentele de rezultat ale tool-urilor pentru a identifica:
+
+* Tool-urile cele mai frecvent utilizate
+* Ratele de succes ale tool-urilor
+* Timpii medii de execuție ai tool-urilor
+* Pattern-uri de erori pe tip de tool
+
+**Monitorizare performanță**: urmărește duratele cererilor API și timpii de execuție ai tool-urilor pentru a identifica blocajele de performanță.
+
+## Alegerea backend-ului
+
+Alegerea backend-urilor de metrici și logs determină tipurile de analize pe care le poți efectua:
+
+### Pentru metrici
+
+* **Baze de date time series (de exemplu, Prometheus)**: Calcule de rată, metrici agregate
+* **Stocări columnare (de exemplu, ClickHouse)**: Query-uri complexe, analiză de utilizatori unici
+* **Platforme de observabilitate complete (de exemplu, Honeycomb, Datadog)**: Query-uri avansate, vizualizare, alerte
+
+### Pentru evenimente/logs
+
+* **Sisteme de agregare a log-urilor (de exemplu, Elasticsearch, Loki)**: Căutare full-text, analiză de log-uri
+* **Stocări columnare (de exemplu, ClickHouse)**: Analiză structurată a evenimentelor
+* **Platforme de observabilitate complete (de exemplu, Honeycomb, Datadog)**: Corelație între metrici și evenimente
+
+Pentru organizațiile care necesită metrici de Daily/Weekly/Monthly Active User (DAU/WAU/MAU), ia în considerare backend-uri care suportă query-uri eficiente de valori unice.
+
+## Informații despre serviciu
+
+Toate metricile și evenimentele sunt exportate cu următoarele atribute de resursă:
+
+* `service.name`: `claude-code`
+* `service.version`: Versiunea curentă Claude Code
+* `os.type`: Tipul sistemului de operare (de exemplu, `linux`, `darwin`, `windows`)
+* `os.version`: String-ul versiunii sistemului de operare
+* `host.arch`: Arhitectura gazdei (de exemplu, `amd64`, `arm64`)
+* `wsl.version`: Numărul versiunii WSL (prezent doar când rulează pe Windows Subsystem for Linux)
+* Meter Name: `com.anthropic.claude_code`
+
+## Resurse pentru măsurarea ROI
+
+Pentru un ghid complet de măsurare a return on investment pentru Claude Code, inclusiv configurarea telemetriei, analiza costurilor, metrici de productivitate și raportare automatizată, vezi [Ghidul de măsurare a ROI pentru Claude Code](https://github.com/anthropics/claude-code-monitoring-guide). Acest repository oferă configurații Docker Compose gata de utilizare, setări Prometheus și OpenTelemetry, și template-uri pentru generarea rapoartelor de productivitate integrate cu tool-uri precum Linear.
+
+## Securitate și confidențialitate
+
+* Telemetria este opt-in și necesită configurare explicită
+* Conținutul brut al fișierelor și fragmentele de cod nu sunt incluse în metrici sau evenimente. Evenimentele de execuție a tool-urilor includ comenzi bash și căi de fișiere în câmpul `tool_parameters`, care poate conține valori sensibile. Dacă comenzile tale pot include secrete, configurează backend-ul de telemetrie pentru a filtra sau redacta `tool_parameters`
+* Când ești autentificat prin OAuth, `user.email` este inclus în atributele de telemetrie. Dacă aceasta este o preocupare pentru organizația ta, colaborează cu backend-ul de telemetrie pentru a filtra sau redacta acest câmp
+* Conținutul prompt-urilor utilizatorului nu este colectat implicit. Se înregistrează doar lungimea prompt-ului. Pentru a include conținutul prompt-ului, setează `OTEL_LOG_USER_PROMPTS=1`
+* Numele serverelor/tool-urilor MCP și numele skill-urilor nu sunt logate implicit deoarece pot dezvălui configurații specifice utilizatorului. Pentru a le include, setează `OTEL_LOG_TOOL_DETAILS=1`
+
+## Monitorizarea Claude Code pe Amazon Bedrock
+
+Pentru ghidaj detaliat de monitorizare a utilizării Claude Code pe Amazon Bedrock, vezi [Implementarea monitorizării Claude Code (Bedrock)](https://github.com/aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock/blob/main/assets/docs/MONITORING.md).

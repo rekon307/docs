@@ -1,0 +1,81 @@
+---
+title: "Optimizarea configurării terminalului"
+description: "Claude Code funcționează cel mai bine când terminalul tău este configurat corespunzător. Urmează aceste ghiduri pentru a-ți optimiza experiența."
+---
+
+### Teme și aspect
+
+Claude nu poate controla tema terminalului tău. Aceasta este gestionată de aplicația de terminal. Poți sincroniza tema Claude Code cu terminalul tău oricând prin comanda `/config`.
+
+Pentru personalizare suplimentară a interfeței Claude Code, poți configura o [linie de status personalizată](/docs/statusline) pentru a afișa informații contextuale precum modelul curent, directorul de lucru sau branch-ul git în partea de jos a terminalului.
+
+### Rânduri noi (line breaks)
+
+Ai mai multe opțiuni pentru a introduce rânduri noi în Claude Code:
+
+* **Quick escape**: Tastează `\` urmat de Enter pentru a crea un rând nou
+* **Shift+Enter**: Funcționează din start în iTerm2, WezTerm, Ghostty și Kitty
+* **Shortcut de tastatură**: Configurează un keybinding pentru a insera un rând nou în alte terminale
+
+**Configurarea Shift+Enter pentru alte terminale**
+
+Rulează `/terminal-setup` în Claude Code pentru a configura automat Shift+Enter pentru VS Code, Alacritty, Zed și Warp.
+
+<Note>
+  Comanda `/terminal-setup` este vizibilă doar în terminalele care necesită configurare manuală. Dacă folosești iTerm2, WezTerm, Ghostty sau Kitty, nu vei vedea această comandă deoarece Shift+Enter funcționează deja nativ.
+</Note>
+
+**Configurarea Option+Enter (VS Code, iTerm2 sau macOS Terminal.app)**
+
+**Pentru Mac Terminal.app:**
+
+1. Deschide Settings → Profiles → Keyboard
+2. Bifează "Use Option as Meta Key"
+
+**Pentru iTerm2 și terminalul VS Code:**
+
+1. Deschide Settings → Profiles → Keys
+2. Sub General, setează tasta Left/Right Option la "Esc+"
+
+### Configurarea notificărilor
+
+Configurează-ți notificările ca să nu pierzi momentul când Claude termină un task:
+
+#### Notificări de sistem iTerm 2
+
+Pentru alerte iTerm 2 când sarcinile se finalizează:
+
+1. Deschide iTerm 2 Preferences
+2. Navighează la Profiles → Terminal
+3. Activează "Silence bell" și Filter Alerts → "Send escape sequence-generated alerts"
+4. Setează întârzierea preferată pentru notificări
+
+Reține că aceste notificări sunt specifice iTerm 2 și nu sunt disponibile în Terminalul macOS implicit.
+
+#### Hook-uri de notificare personalizate
+
+Pentru mai mult control asupra notificărilor, poți crea [hook-uri de notificare](/docs/hooks#notification) pentru a rula propria logică.
+
+### Lucrul cu input-uri mari
+
+Când lucrezi cu cod extensiv sau instrucțiuni lungi:
+
+* **Evită lipirea directă**: Claude Code poate avea dificultăți cu conținut foarte lung lipit
+* **Folosește fișiere în loc de paste**: Scrie conținutul într-un fișier și roagă-l pe Claude să-l citească
+* **Fii atent la limitările VS Code**: Terminalul VS Code are tendința să trunchieze textul lung lipit
+
+### Mod Vim
+
+Claude Code suportă un subset de keybinding-uri Vim care poate fi activat cu `/vim` sau configurat prin `/config`.
+
+Subsetul suportat include:
+
+* Schimbare de mod: `Esc` (la NORMAL), `i`/`I`, `a`/`A`, `o`/`O` (la INSERT)
+* Navigare: `h`/`j`/`k`/`l`, `w`/`e`/`b`, `0`/`$`/`^`, `gg`/`G`, `f`/`F`/`t`/`T` cu `;`/`,` repetare
+* Editare: `x`, `dw`/`de`/`db`/`dd`/`D`, `cw`/`ce`/`cb`/`cc`/`C`, `.` (repetare)
+* Yank/paste: `yy`/`Y`, `yw`/`ye`/`yb`, `p`/`P`
+* Obiecte text: `iw`/`aw`, `iW`/`aW`, `i"`/`a"`, `i'`/`a'`, `i(`/`a(`, `i[`/`a[`, `i{`/`a{`
+* Indentare: `>>`/`<<`
+* Operațiuni pe linii: `J` (unire linii)
+
+Vezi [Mod interactiv](/docs/interactive-mode#vim-editor-mode) pentru referința completă.

@@ -1,0 +1,809 @@
+---
+title: "Creează subagenți personalizați"
+description: "Creează și folosește subagenți AI specializați în Claude Code pentru workflow-uri specifice pe sarcini și o mai bună gestionare a contextului."
+---
+
+Subagenții sunt asistenți AI specializați care gestionează tipuri specifice de sarcini. Fiecare subagent rulează în propria fereastră de context cu un system prompt personalizat, acces specific la tool-uri și permisiuni independente. Când Claude întâlnește o sarcină care se potrivește descrierii unui subagent, delegă către acel subagent, care lucrează independent și returnează rezultatele.
+
+<Note>
+  Dacă ai nevoie de mai mulți agenți care lucrează în paralel și comunică între ei, consultă [agent teams](/docs/agent-teams). Subagenții funcționează în cadrul unei singure sesiuni; agent teams coordonează între sesiuni separate.
+</Note>
+
+Subagenții te ajută să:
+
+* **Păstrezi contextul** ținând explorarea și implementarea în afara conversației principale
+* **Impui constrângeri** limitând tool-urile pe care le poate folosi un subagent
+* **Reutilizezi configurări** între proiecte cu subagenți la nivel de utilizator
+* **Specializezi comportamentul** cu system prompt-uri focusate pentru domenii specifice
+* **Controlezi costurile** rutând sarcinile către modele mai rapide și ieftine precum Haiku
+
+Claude folosește descrierea fiecărui subagent pentru a decide când să delege sarcini. Când creezi un subagent, scrie o descriere clară ca Claude să știe când să-l folosească.
+
+Claude Code include câțiva subagenți built-in precum **Explore**, **Plan** și **general-purpose**. Poți de asemenea crea subagenți personalizați pentru a gestiona sarcini specifice. Această pagină acoperă [subagenții built-in](#built-in-subagents), [cum să-ți creezi proprii](#quickstart-create-your-first-subagent), [opțiunile complete de configurare](#configure-subagents), [pattern-uri de lucru cu subagenți](#work-with-subagents) și [exemple de subagenți](#example-subagents).
+
+## Subagenți built-in
+
+Claude Code include subagenți built-in pe care Claude îi folosește automat când e potrivit. Fiecare moștenește permisiunile conversației principale cu restricții suplimentare de tool-uri.
+
+<Tabs>
+  <Tab title="Explore">
+    Un agent rapid, read-only, optimizat pentru căutarea și analiza codebase-urilor.
+
+    * **Model**: Haiku (rapid, latență scăzută)
+    * **Tool-uri**: Tool-uri read-only (acces interzis la tool-urile Write și Edit)
+    * **Scop**: Descoperire de fișiere, căutare cod, explorare codebase
+
+    Claude delegă către Explore când trebuie să caute sau să înțeleagă un codebase fără a face modificări. Aceasta ține rezultatele explorării în afara contextului conversației tale principale.
+
+    Când invocă Explore, Claude specifică un nivel de detaliu: **quick** pentru căutări țintite, **medium** pentru explorare echilibrată sau **very thorough** pentru analiză cuprinzătoare.
+  </Tab>
+
+  <Tab title="Plan">
+    Un agent de cercetare folosit în [modul plan](/docs/common-workflows#use-plan-mode-for-safe-code-analysis) pentru a colecta context înainte de a prezenta un plan.
+
+    * **Model**: Moștenește din conversația principală
+    * **Tool-uri**: Tool-uri read-only (acces interzis la tool-urile Write și Edit)
+    * **Scop**: Cercetare codebase pentru planificare
+
+    Când ești în modul plan și Claude trebuie să-ți înțeleagă codebase-ul, delegă cercetarea către subagentul Plan. Aceasta previne imbricarea infinită (subagenții nu pot lansa alți subagenți) colectând în același timp contextul necesar.
+  </Tab>
+
+  <Tab title="General-purpose">
+    Un agent capabil pentru sarcini complexe, multi-step, care necesită atât explorare cât și acțiune.
+
+    * **Model**: Moștenește din conversația principală
+    * **Tool-uri**: Toate tool-urile
+    * **Scop**: Cercetare complexă, operațiuni multi-step, modificări de cod
+
+    Claude delegă către general-purpose când sarcina necesită atât explorare cât și modificare, raționament complex pentru interpretarea rezultatelor sau pași dependenți multipli.
+  </Tab>
+
+  <Tab title="Alții">
+    Claude Code include agenți helper suplimentari pentru sarcini specifice. Aceștia sunt de obicei invocați automat, deci nu trebuie să-i folosești direct.
+
+    | Agent             | Model    | Când îl folosește Claude                                      |
+    | :---------------- | :------- | :------------------------------------------------------- |
+    | Bash              | Moștenește | Rularea comenzilor de terminal într-un context separat          |
+    | statusline-setup  | Sonnet   | Când rulezi `/statusline` pentru a-ți configura linia de status |
+    | Claude Code Guide | Haiku    | Când pui întrebări despre feature-urile Claude Code        |
+  </Tab>
+</Tabs>
+
+Dincolo de acești subagenți built-in, poți crea proprii tăi cu prompt-uri personalizate, restricții de tool-uri, moduri de permisiune, hooks și skills. Secțiunile următoare arată cum să începi și să personalizezi subagenți.
+
+## Quickstart: creează primul tău subagent
+
+Subagenții sunt definiți în fișiere Markdown cu frontmatter YAML. Poți [să-i creezi manual](#write-subagent-files) sau să folosești comanda `/agents`.
+
+Acest walkthrough te ghidează prin crearea unui subagent la nivel de utilizator cu comanda `/agent`. Subagentul revizuiește cod și sugerează îmbunătățiri pentru codebase.
+
+<Steps>
+  <Step title="Deschide interfața de subagent">
+    În Claude Code, rulează:
+
+    ```
+    /agents
+    ```
+  </Step>
+
+  <Step title="Creează un agent nou la nivel de utilizator">
+    Selectează **Create new agent**, apoi alege **User-level**. Aceasta salvează subagentul în `~/.claude/agents/` pentru a fi disponibil în toate proiectele tale.
+  </Step>
+
+  <Step title="Generează cu Claude">
+    Selectează **Generate with Claude**. Când ești solicitat, descrie subagentul:
+
+    ```
+    A code improvement agent that scans files and suggests improvements
+    for readability, performance, and best practices. It should explain
+    each issue, show the current code, and provide an improved version.
+    ```
+
+    Claude generează system prompt-ul și configurarea. Apasă `e` pentru a-l deschide în editor dacă vrei să-l personalizezi.
+  </Step>
+
+  <Step title="Selectează tool-urile">
+    Pentru un reviewer read-only, deselectează totul cu excepția **Read-only tools**. Dacă păstrezi toate tool-urile selectate, subagentul moștenește toate tool-urile disponibile conversației principale.
+  </Step>
+
+  <Step title="Selectează modelul">
+    Alege ce model folosește subagentul. Pentru acest exemplu de agent, selectează **Sonnet**, care echilibrează capabilitatea și viteza pentru analizarea pattern-urilor de cod.
+  </Step>
+
+  <Step title="Alege o culoare">
+    Alege o culoare de fundal pentru subagent. Aceasta te ajută să identifici care subagent rulează în interfață.
+  </Step>
+
+  <Step title="Salvează și încearcă">
+    Salvează subagentul. Este disponibil imediat (nu e nevoie de restart). Încearcă-l:
+
+    ```
+    Use the code-improver agent to suggest improvements in this project
+    ```
+
+    Claude delegă către noul tău subagent, care scanează codebase-ul și returnează sugestii de îmbunătățire.
+  </Step>
+</Steps>
+
+Acum ai un subagent pe care îl poți folosi în orice proiect de pe mașina ta pentru a analiza codebase-uri și a sugera îmbunătățiri.
+
+Poți de asemenea crea subagenți manual ca fișiere Markdown, să-i definești prin flag-uri CLI sau să-i distribui prin plugin-uri. Secțiunile următoare acoperă toate opțiunile de configurare.
+
+## Configurează subagenți
+
+### Folosește comanda /agents
+
+Comanda `/agents` oferă o interfață interactivă pentru administrarea subagenților. Rulează `/agents` pentru a:
+
+* Vizualiza toți subagenții disponibili (built-in, utilizator, proiect și plugin)
+* Crea subagenți noi cu configurare ghidată sau generare Claude
+* Edita configurarea și accesul la tool-uri al subagenților existenți
+* Șterge subagenți personalizați
+* Vedea care subagenți sunt activi când există duplicate
+
+Aceasta este modalitatea recomandată de a crea și administra subagenți. Pentru creare manuală sau automatizare, poți adăuga fișiere de subagent direct.
+
+### Alege scopul subagentului
+
+Subagenții sunt fișiere Markdown cu frontmatter YAML. Stochează-le în locații diferite în funcție de scop. Când mai mulți subagenți au același nume, locația cu prioritate mai mare câștigă.
+
+| Locație                     | Scop                   | Prioritate    | Cum se creează                         |
+| :--------------------------- | :---------------------- | :---------- | :------------------------------------ |
+| Flag-ul CLI `--agents`          | Sesiunea curentă         | 1 (cea mai mare) | Transmite JSON la lansarea Claude Code  |
+| `.claude/agents/`            | Proiectul curent         | 2           | Interactiv sau manual                 |
+| `~/.claude/agents/`          | Toate proiectele tale       | 3           | Interactiv sau manual                 |
+| Directorul `agents/` al plugin-ului | Unde plugin-ul e activat | 4 (cea mai mică)  | Instalat cu [plugin-uri](/docs/plugins) |
+
+**Subagenții de proiect** (`.claude/agents/`) sunt ideali pentru subagenți specifici unui codebase. Adaugă-i în version control pentru ca echipa ta să-i poată folosi și îmbunătăți colaborativ.
+
+**Subagenții de utilizator** (`~/.claude/agents/`) sunt subagenți personali disponibili în toate proiectele tale.
+
+**Subagenții definiți prin CLI** sunt transmiși ca JSON la lansarea Claude Code. Există doar pentru acea sesiune și nu sunt salvați pe disc, fiind utili pentru testare rapidă sau scripturi de automatizare:
+
+```bash 
+claude --agents '{
+  "code-reviewer": {
+    "description": "Expert code reviewer. Use proactively after code changes.",
+    "prompt": "You are a senior code reviewer. Focus on code quality, security, and best practices.",
+    "tools": ["Read", "Grep", "Glob", "Bash"],
+    "model": "sonnet"
+  }
+}'
+```
+
+Flag-ul `--agents` acceptă JSON cu aceleași câmpuri de [frontmatter](#supported-frontmatter-fields) ca subagenții bazați pe fișiere: `description`, `prompt`, `tools`, `disallowedTools`, `model`, `permissionMode`, `mcpServers`, `hooks`, `maxTurns`, `skills` și `memory`. Folosește `prompt` pentru system prompt, echivalent cu corpul markdown din subagenții bazați pe fișiere. Consultă [referința CLI](/docs/cli-reference#agents-flag-format) pentru formatul JSON complet.
+
+**Subagenții de plugin** provin din [plugin-urile](/docs/plugins) pe care le-ai instalat. Apar în `/agents` alături de subagenții personalizați. Consultă [referința componentelor de plugin](/docs/plugins-reference#agents) pentru detalii despre crearea subagenților de plugin.
+
+### Scrie fișiere de subagent
+
+Fișierele de subagent folosesc frontmatter YAML pentru configurare, urmat de system prompt-ul în Markdown:
+
+<Note>
+  Subagenții sunt încărcați la pornirea sesiunii. Dacă creezi un subagent adăugând manual un fișier, restartează sesiunea sau folosește `/agents` pentru a-l încărca imediat.
+</Note>
+
+```markdown 
+---
+name: code-reviewer
+description: Reviews code for quality and best practices
+tools: Read, Glob, Grep
+model: sonnet
+---
+
+You are a code reviewer. When invoked, analyze the code and provide
+specific, actionable feedback on quality, security, and best practices.
+```
+
+Frontmatter-ul definește metadatele și configurarea subagentului. Corpul devine system prompt-ul care ghidează comportamentul subagentului. Subagenții primesc doar acest system prompt (plus detalii de bază despre mediu precum directorul de lucru), nu system prompt-ul complet Claude Code.
+
+#### Câmpuri de frontmatter suportate
+
+Următoarele câmpuri pot fi folosite în frontmatter-ul YAML. Doar `name` și `description` sunt obligatorii.
+
+| Câmp             | Obligatoriu | Descriere                                                                                                                                                                                                                                                                 |
+| :---------------- | :------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`            | Da      | Identificator unic folosind litere mici și cratime                                                                                                                                                                                                       |
+| `description`     | Da      | Când ar trebui Claude să delege către acest subagent                                                                                                                                                                                                                                |
+| `tools`           | Nu       | [Tool-urile](#available-tools) pe care le poate folosi subagentul. Moștenește toate tool-urile dacă e omis                                                                                                                                                                                               |
+| `disallowedTools` | Nu       | Tool-uri interzise, eliminate din lista moștenită sau specificată                                                                                                                                                                                                     |
+| `model`           | Nu       | [Modelul](#choose-a-model) de folosit: `sonnet`, `opus`, `haiku` sau `inherit`. Implicit `inherit`                                                                                                                                                                             |
+| `permissionMode`  | Nu       | [Modul de permisiune](#permission-modes): `default`, `acceptEdits`, `dontAsk`, `bypassPermissions` sau `plan`                                                                                                                                                                   |
+| `maxTurns`        | Nu       | Numărul maxim de runde agentice înainte ca subagentul să se oprească                                                                                                                                                                                                                   |
+| `skills`          | Nu       | [Skills](/docs/skills) de încărcat în contextul subagentului la pornire. Conținutul complet al skill-ului este injectat, nu doar pus la dispoziție pentru invocare. Subagenții nu moștenesc skills din conversația principală                                                                |
+| `mcpServers`      | Nu       | [Servere MCP](/docs/mcp) disponibile acestui subagent. Fiecare intrare este fie un nume de server referențiind un server deja configurat (de ex. `"slack"`) fie o definiție inline cu numele serverului ca cheie și o [configurare completă de server MCP](/docs/mcp#configure-mcp-servers) ca valoare |
+| `hooks`           | Nu       | [Hooks de lifecycle](#define-hooks-for-subagents) delimitate la acest subagent                                                                                                                                                                                                      |
+| `memory`          | Nu       | [Scop de memorie persistentă](#enable-persistent-memory): `user`, `project` sau `local`. Activează învățarea între sesiuni                                                                                                                                                         |
+| `background`      | Nu       | Setează la `true` pentru a rula mereu acest subagent ca [sarcină de background](#run-subagents-in-foreground-or-background). Implicit: `false`                                                                                                                                              |
+| `isolation`       | Nu       | Setează la `worktree` pentru a rula subagentul într-un [git worktree](/docs/common-workflows#run-parallel-claude-code-sessions-with-git-worktrees) temporar, oferindu-i o copie izolată a repository-ului. Worktree-ul este curățat automat dacă subagentul nu face modificări     |
+
+### Alege un model
+
+Câmpul `model` controlează ce [model AI](/docs/model-config) folosește subagentul:
+
+* **Alias de model**: Folosește unul din alias-urile disponibile: `sonnet`, `opus` sau `haiku`
+* **inherit**: Folosește același model ca conversația principală
+* **Omis**: Dacă nu e specificat, implicit este `inherit` (folosește același model ca conversația principală)
+
+### Controlează capabilitățile subagenților
+
+Poți controla ce pot face subagenții prin accesul la tool-uri, modurile de permisiune și regulile condiționate.
+
+#### Tool-uri disponibile
+
+Subagenții pot folosi oricare din [tool-urile interne](/docs/settings#tools-available-to-claude) ale Claude Code. Implicit, subagenții moștenesc toate tool-urile din conversația principală, inclusiv tool-urile MCP.
+
+Pentru a restricționa tool-urile, folosește câmpul `tools` (allowlist) sau câmpul `disallowedTools` (denylist):
+
+```yaml 
+---
+name: safe-researcher
+description: Research agent with restricted capabilities
+tools: Read, Grep, Glob, Bash
+disallowedTools: Write, Edit
+---
+```
+
+#### Restricționează ce subagenți pot fi lansați
+
+Când un agent rulează ca thread principal cu `claude --agent`, poate lansa subagenți folosind tool-ul Task. Pentru a restricționa ce tipuri de subagenți poate lansa, folosește sintaxa `Task(agent_type)` în câmpul `tools`:
+
+```yaml 
+---
+name: coordinator
+description: Coordinates work across specialized agents
+tools: Task(worker, researcher), Read, Bash
+---
+```
+
+Aceasta este un allowlist: doar subagenții `worker` și `researcher` pot fi lansați. Dacă agentul încearcă să lanseze orice alt tip, cererea eșuează și agentul vede doar tipurile permise în prompt-ul său. Pentru a bloca agenți specifici permițând toți ceilalți, folosește [`permissions.deny`](#disable-specific-subagents) în schimb.
+
+Pentru a permite lansarea oricărui subagent fără restricții, folosește `Task` fără paranteze:
+
+```yaml 
+tools: Task, Read, Bash
+```
+
+Dacă `Task` este omis complet din lista `tools`, agentul nu poate lansa niciun subagent. Această restricție se aplică doar agenților care rulează ca thread principal cu `claude --agent`. Subagenții nu pot lansa alți subagenți, deci `Task(agent_type)` nu are efect în definițiile subagenților.
+
+#### Moduri de permisiune
+
+Câmpul `permissionMode` controlează cum gestionează subagentul prompt-urile de permisiune. Subagenții moștenesc contextul de permisiuni din conversația principală, dar pot suprascrie modul.
+
+| Mod                | Comportament                                                           |
+| :------------------ | :----------------------------------------------------------------- |
+| `default`           | Verificare standard de permisiuni cu prompt-uri                          |
+| `acceptEdits`       | Auto-acceptare editări de fișiere                                             |
+| `dontAsk`           | Auto-refuzare prompt-uri de permisiune (tool-urile explicit permise funcționează în continuare) |
+| `bypassPermissions` | Sari peste toate verificările de permisiuni                                         |
+| `plan`              | Mod plan (explorare read-only)                                  |
+
+<Warning>
+  Folosește `bypassPermissions` cu precauție. Sari peste toate verificările de permisiuni, permițând subagentului să execute orice operațiune fără aprobare.
+</Warning>
+
+Dacă agentul principal folosește `bypassPermissions`, aceasta are prioritate și nu poate fi suprascrisă.
+
+#### Preîncarcă skills în subagenți
+
+Folosește câmpul `skills` pentru a injecta conținut de skill în contextul unui subagent la pornire. Aceasta îi oferă subagentului cunoștințe de domeniu fără a fi nevoie să descopere și să încarce skills în timpul execuției.
+
+```yaml 
+---
+name: api-developer
+description: Implement API endpoints following team conventions
+skills:
+  - api-conventions
+  - error-handling-patterns
+---
+
+Implement API endpoints. Follow the conventions and patterns from the preloaded skills.
+```
+
+Conținutul complet al fiecărui skill este injectat în contextul subagentului, nu doar pus la dispoziție pentru invocare. Subagenții nu moștenesc skills din conversația principală; trebuie să le listezi explicit.
+
+<Note>
+  Aceasta este inversul [rulării unui skill într-un subagent](/docs/skills#run-skills-in-a-subagent). Cu `skills` într-un subagent, subagentul controlează system prompt-ul și încarcă conținutul skill-ului. Cu `context: fork` într-un skill, conținutul skill-ului este injectat în agentul pe care îl specifici. Ambele folosesc același sistem de bază.
+</Note>
+
+#### Activează memoria persistentă
+
+Câmpul `memory` oferă subagentului un director persistent care supraviețuiește între conversații. Subagentul folosește acest director pentru a acumula cunoștințe în timp, precum pattern-uri de codebase, insight-uri de debugging și decizii arhitecturale.
+
+```yaml 
+---
+name: code-reviewer
+description: Reviews code for quality and best practices
+memory: user
+---
+
+You are a code reviewer. As you review code, update your agent memory with
+patterns, conventions, and recurring issues you discover.
+```
+
+Alege un scop bazat pe cât de larg ar trebui să se aplice memoria:
+
+| Scop     | Locație                                      | Folosește când                                                                                    |
+| :-------- | :-------------------------------------------- | :------------------------------------------------------------------------------------------ |
+| `user`    | `~/.claude/agent-memory/<name-of-agent>/`     | subagentul ar trebui să-și amintească ce a învățat din toate proiectele                                  |
+| `project` | `.claude/agent-memory/<name-of-agent>/`       | cunoștințele subagentului sunt specifice proiectului și partajabile prin version control              |
+| `local`   | `.claude/agent-memory-local/<name-of-agent>/` | cunoștințele subagentului sunt specifice proiectului dar nu ar trebui adăugate în version control |
+
+Când memoria este activată:
+
+* System prompt-ul subagentului include instrucțiuni pentru citirea și scrierea în directorul de memorie.
+* System prompt-ul subagentului include de asemenea primele 200 de linii din `MEMORY.md` din directorul de memorie, cu instrucțiuni de a curata `MEMORY.md` dacă depășește 200 de linii.
+* Tool-urile Read, Write și Edit sunt activate automat pentru ca subagentul să-și poată administra fișierele de memorie.
+
+##### Sfaturi pentru memoria persistentă
+
+* `user` este scopul implicit recomandat. Folosește `project` sau `local` când cunoștințele subagentului sunt relevante doar pentru un codebase specific.
+* Cere subagentului să-și consulte memoria înainte de a începe lucrul: „Review this PR, and check your memory for patterns you've seen before."
+* Cere subagentului să-și actualizeze memoria după completarea unei sarcini: „Now that you're done, save what you learned to your memory." În timp, aceasta construiește o bază de cunoștințe care face subagentul mai eficient.
+* Include instrucțiuni de memorie direct în fișierul markdown al subagentului pentru ca acesta să-și mențină proactiv propria bază de cunoștințe:
+
+  ```markdown 
+  Update your agent memory as you discover codepaths, patterns, library
+  locations, and key architectural decisions. This builds up institutional
+  knowledge across conversations. Write concise notes about what you found
+  and where.
+  ```
+
+#### Reguli condiționate cu hooks
+
+Pentru un control mai dinamic asupra utilizării tool-urilor, folosește hooks `PreToolUse` pentru a valida operațiunile înainte de execuție. Aceasta e utilă când trebuie să permiți unele operațiuni ale unui tool blocându-le pe altele.
+
+Acest exemplu creează un subagent care permite doar query-uri de baze de date read-only. Hook-ul `PreToolUse` rulează scriptul specificat în `command` înainte de execuția fiecărei comenzi Bash:
+
+```yaml 
+---
+name: db-reader
+description: Execute read-only database queries
+tools: Bash
+hooks:
+  PreToolUse:
+    - matcher: "Bash"
+      hooks:
+        - type: command
+          command: "./scripts/validate-readonly-query.sh"
+---
+```
+
+Claude Code [transmite input-ul hook-ului ca JSON](/docs/hooks#pretooluse-input) prin stdin către comenzile hook. Scriptul de validare citește acest JSON, extrage comanda Bash și [iese cu codul 2](/docs/hooks#exit-code-2-behavior-per-event) pentru a bloca operațiunile de scriere:
+
+```bash 
+#!/bin/bash
+# ./scripts/validate-readonly-query.sh
+
+INPUT=$(cat)
+COMMAND=$(echo "$INPUT" | jq -r '.tool_input.command // empty')
+
+# Blochează operațiunile SQL de scriere (case-insensitive)
+if echo "$COMMAND" | grep -iE '\b(INSERT|UPDATE|DELETE|DROP|CREATE|ALTER|TRUNCATE)\b' > /dev/null; then
+  echo "Blocked: Only SELECT queries are allowed" >&2
+  exit 2
+fi
+
+exit 0
+```
+
+Consultă [Input hook](/docs/hooks#pretooluse-input) pentru schema completă de input și [coduri de ieșire](/docs/hooks#exit-code-output) pentru cum afectează codurile de ieșire comportamentul.
+
+#### Dezactivează subagenți specifici
+
+Poți preveni Claude de la a folosi subagenți specifici adăugându-i în array-ul `deny` din [setări](/docs/settings#permission-settings). Folosește formatul `Task(subagent-name)` unde `subagent-name` se potrivește cu câmpul name al subagentului.
+
+```json 
+{
+  "permissions": {
+    "deny": ["Task(Explore)", "Task(my-custom-agent)"]
+  }
+}
+```
+
+Funcționează atât pentru subagenți built-in cât și personalizați. Poți folosi și flag-ul CLI `--disallowedTools`:
+
+```bash 
+claude --disallowedTools "Task(Explore)"
+```
+
+Consultă [documentația Permisiunilor](/docs/permissions#tool-specific-permission-rules) pentru mai multe detalii despre regulile de permisiune.
+
+### Definește hooks pentru subagenți
+
+Subagenții pot defini [hooks](/docs/hooks) care rulează în timpul ciclului de viață al subagentului. Există două moduri de a configura hooks:
+
+1. **În frontmatter-ul subagentului**: Definește hooks care rulează doar cât timp acel subagent este activ
+2. **În `settings.json`**: Definește hooks care rulează în sesiunea principală când subagenții pornesc sau se opresc
+
+#### Hooks în frontmatter-ul subagentului
+
+Definește hooks direct în fișierul markdown al subagentului. Aceste hooks rulează doar cât timp acel subagent specific este activ și sunt curățate când termină.
+
+Toate [evenimentele de hook](/docs/hooks#hook-events) sunt suportate. Cele mai comune evenimente pentru subagenți sunt:
+
+| Eveniment         | Input matcher | Când se declanșează                                                       |
+| :------------ | :------------ | :------------------------------------------------------------------ |
+| `PreToolUse`  | Numele tool-ului     | Înainte ca subagentul să folosească un tool                                     |
+| `PostToolUse` | Numele tool-ului     | După ce subagentul folosește un tool                                      |
+| `Stop`        | (niciunul)        | Când subagentul termină (convertit la `SubagentStop` la runtime) |
+
+Acest exemplu validează comenzile Bash cu hook-ul `PreToolUse` și rulează un linter după editările de fișiere cu `PostToolUse`:
+
+```yaml 
+---
+name: code-reviewer
+description: Review code changes with automatic linting
+hooks:
+  PreToolUse:
+    - matcher: "Bash"
+      hooks:
+        - type: command
+          command: "./scripts/validate-command.sh $TOOL_INPUT"
+  PostToolUse:
+    - matcher: "Edit|Write"
+      hooks:
+        - type: command
+          command: "./scripts/run-linter.sh"
+---
+```
+
+Hook-urile `Stop` din frontmatter sunt convertite automat în evenimente `SubagentStop`.
+
+#### Hooks la nivel de proiect pentru evenimente de subagenți
+
+Configurează hooks în `settings.json` care răspund la evenimentele de ciclu de viață ale subagenților în sesiunea principală.
+
+| Eveniment           | Input matcher   | Când se declanșează                    |
+| :-------------- | :-------------- | :------------------------------- |
+| `SubagentStart` | Numele tipului de agent | Când un subagent începe execuția |
+| `SubagentStop`  | Numele tipului de agent | Când un subagent se finalizează        |
+
+Ambele evenimente suportă matchere pentru a ținti tipuri specifice de agenți după nume. Acest exemplu rulează un script de configurare doar când subagentul `db-agent` pornește, și un script de curățare când orice subagent se oprește:
+
+```json 
+{
+  "hooks": {
+    "SubagentStart": [
+      {
+        "matcher": "db-agent",
+        "hooks": [
+          { "type": "command", "command": "./scripts/setup-db-connection.sh" }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "./scripts/cleanup-db-connection.sh" }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Consultă [Hooks](/docs/hooks) pentru formatul complet de configurare a hook-urilor.
+
+## Lucrează cu subagenți
+
+### Înțelege delegarea automată
+
+Claude delegă automat sarcini pe baza descrierii sarcinii din cererea ta, câmpului `description` din configurările subagenților și contextului curent. Pentru a încuraja delegarea proactivă, include fraze precum „use proactively" în câmpul description al subagentului.
+
+Poți de asemenea solicita explicit un subagent specific:
+
+```
+Use the test-runner subagent to fix failing tests
+Have the code-reviewer subagent look at my recent changes
+```
+
+### Rulează subagenți în foreground sau background
+
+Subagenții pot rula în foreground (blocant) sau background (concurent):
+
+* **Subagenții foreground** blochează conversația principală până la finalizare. Prompt-urile de permisiune și întrebările de clarificare (precum [`AskUserQuestion`](/docs/settings#tools-available-to-claude)) sunt transmise către tine.
+* **Subagenții background** rulează concurent în timp ce tu continui să lucrezi. Înainte de lansare, Claude Code cere permisiunile de tool-uri de care va avea nevoie subagentul, asigurându-se că are aprobările necesare din start. Odată pornit, subagentul moștenește aceste permisiuni și auto-refuză orice nu a fost pre-aprobat. Dacă un subagent background trebuie să pună întrebări de clarificare, acel apel de tool eșuează dar subagentul continuă. Tool-urile MCP nu sunt disponibile în subagenții background.
+
+Dacă un subagent background eșuează din cauza permisiunilor lipsă, poți [să-l reiei](#resume-subagents) în foreground pentru a reîncerca cu prompt-uri interactive.
+
+Claude decide dacă să ruleze subagenți în foreground sau background pe baza sarcinii. Poți de asemenea:
+
+* Să-i ceri lui Claude să „run this in the background"
+* Să apeși **Ctrl+B** pentru a pune o sarcină în execuție în background
+
+Pentru a dezactiva complet funcționalitatea de sarcini background, setează variabila de mediu `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` la `1`. Consultă [Variabile de mediu](/docs/settings#environment-variables).
+
+### Pattern-uri frecvente
+
+#### Izolează operațiunile cu volum mare
+
+Una din cele mai eficiente utilizări pentru subagenți este izolarea operațiunilor care produc volume mari de output. Rularea testelor, descărcarea documentației sau procesarea fișierelor de log pot consuma context semnificativ. Delegând acestea către un subagent, output-ul verbos rămâne în contextul subagentului în timp ce doar rezumatul relevant se întoarce în conversația ta principală.
+
+```
+Use a subagent to run the test suite and report only the failing tests with their error messages
+```
+
+#### Rulează cercetare paralelă
+
+Pentru investigații independente, lansează mai mulți subagenți să lucreze simultan:
+
+```
+Research the authentication, database, and API modules in parallel using separate subagents
+```
+
+Fiecare subagent explorează zona sa independent, apoi Claude sintetizează descoperirile. Funcționează cel mai bine când căile de cercetare nu depind una de cealaltă.
+
+<Warning>
+  Când subagenții se finalizează, rezultatele lor se întorc în conversația ta principală. Rularea multor subagenți care returnează fiecare rezultate detaliate poate consuma context semnificativ.
+</Warning>
+
+Pentru sarcini care necesită paralelism susținut sau depășesc fereastra de context, [agent teams](/docs/agent-teams) oferă fiecărui lucrator propriul context independent.
+
+#### Înlănțuie subagenți
+
+Pentru workflow-uri multi-step, cere-i lui Claude să folosească subagenți în secvență. Fiecare subagent își finalizează sarcina și returnează rezultatele lui Claude, care apoi transmite contextul relevant următorului subagent.
+
+```
+Use the code-reviewer subagent to find performance issues, then use the optimizer subagent to fix them
+```
+
+### Alege între subagenți și conversația principală
+
+Folosește **conversația principală** când:
+
+* Sarcina necesită schimburi frecvente sau ajustare iterativă
+* Mai multe faze partajează context semnificativ (planificare → implementare → testare)
+* Faci o modificare rapidă, țintită
+* Latența contează. Subagenții pornesc de la zero și pot avea nevoie de timp să colecteze context
+
+Folosește **subagenți** când:
+
+* Sarcina produce output verbos de care nu ai nevoie în contextul principal
+* Vrei să impui restricții specifice de tool-uri sau permisiuni
+* Lucrul este autonom și poate returna un rezumat
+
+Ia în considerare [Skills](/docs/skills) când vrei prompt-uri sau workflow-uri reutilizabile care rulează în contextul conversației principale mai degrabă decât în contextul izolat al subagentului.
+
+<Note>
+  Subagenții nu pot lansa alți subagenți. Dacă workflow-ul tău necesită delegare imbricată, folosește [Skills](/docs/skills) sau [înlănțuiește subagenți](#chain-subagents) din conversația principală.
+</Note>
+
+### Administrează contextul subagenților
+
+#### Reia subagenți
+
+Fiecare invocare de subagent creează o instanță nouă cu context proaspăt. Pentru a continua munca unui subagent existent în loc de a o lua de la capăt, cere-i lui Claude să-l reia.
+
+Subagenții reluați își păstrează întregul istoric de conversație, inclusiv toate apelurile de tool-uri anterioare, rezultatele și raționamentul. Subagentul preia exact de unde s-a oprit în loc de a porni de la zero.
+
+Când un subagent se finalizează, Claude primește ID-ul său de agent. Pentru a relua un subagent, cere-i lui Claude să continue munca anterioară:
+
+```
+Use the code-reviewer subagent to review the authentication module
+[Agentul se finalizează]
+
+Continue that code review and now analyze the authorization logic
+[Claude reia subagentul cu contextul complet din conversația anterioară]
+```
+
+Poți de asemenea cere lui Claude ID-ul de agent dacă vrei să-l referențiezi explicit, sau să găsești ID-urile în fișierele de transcript la `~/.claude/projects/{project}/{sessionId}/subagents/`. Fiecare transcript este stocat ca `agent-{agentId}.jsonl`.
+
+Transcriptele subagenților persistă independent de conversația principală:
+
+* **Compactarea conversației principale**: Când conversația principală se compactează, transcriptele subagenților nu sunt afectate. Sunt stocate în fișiere separate.
+* **Persistența sesiunii**: Transcriptele subagenților persistă în cadrul sesiunii lor. Poți [relua un subagent](#resume-subagents) după restartarea Claude Code reluând aceeași sesiune.
+* **Curățare automată**: Transcriptele sunt curățate pe baza setării `cleanupPeriodDays` (implicit: 30 de zile).
+
+#### Auto-compactare
+
+Subagenții suportă compactare automată folosind aceeași logică ca conversația principală. Implicit, auto-compactarea se declanșează la aproximativ 95% din capacitate. Pentru a declanșa compactarea mai devreme, setează `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` la un procentaj mai mic (de exemplu, `50`). Consultă [variabile de mediu](/docs/settings#environment-variables) pentru detalii.
+
+Evenimentele de compactare sunt loggate în fișierele de transcript ale subagenților:
+
+```json 
+{
+  "type": "system",
+  "subtype": "compact_boundary",
+  "compactMetadata": {
+    "trigger": "auto",
+    "preTokens": 167189
+  }
+}
+```
+
+Valoarea `preTokens` arată câte token-uri erau folosite înainte de compactare.
+
+## Exemple de subagenți
+
+Aceste exemple demonstrează pattern-uri eficiente pentru construirea subagenților. Folosește-le ca puncte de plecare, sau generează o versiune personalizată cu Claude.
+
+<Tip>
+  **Practici recomandate:**
+
+  * **Proiectează subagenți focusați:** fiecare subagent ar trebui să exceleze la o singură sarcină specifică
+  * **Scrie descrieri detaliate:** Claude folosește descrierea pentru a decide când să delege
+  * **Limitează accesul la tool-uri:** acordă doar permisiunile necesare pentru securitate și focus
+  * **Adaugă în version control:** partajează subagenții de proiect cu echipa ta
+</Tip>
+
+### Reviewer de cod
+
+Un subagent read-only care revizuiește cod fără a-l modifica. Acest exemplu arată cum să proiectezi un subagent focusat cu acces limitat la tool-uri (fără Edit sau Write) și un prompt detaliat care specifică exact ce să caute și cum să formateze output-ul.
+
+```markdown 
+---
+name: code-reviewer
+description: Expert code review specialist. Proactively reviews code for quality, security, and maintainability. Use immediately after writing or modifying code.
+tools: Read, Grep, Glob, Bash
+model: inherit
+---
+
+You are a senior code reviewer ensuring high standards of code quality and security.
+
+When invoked:
+1. Run git diff to see recent changes
+2. Focus on modified files
+3. Begin review immediately
+
+Review checklist:
+- Code is clear and readable
+- Functions and variables are well-named
+- No duplicated code
+- Proper error handling
+- No exposed secrets or API keys
+- Input validation implemented
+- Good test coverage
+- Performance considerations addressed
+
+Provide feedback organized by priority:
+- Critical issues (must fix)
+- Warnings (should fix)
+- Suggestions (consider improving)
+
+Include specific examples of how to fix issues.
+```
+
+### Debugger
+
+Un subagent care poate atât analiza cât și repara probleme. Spre deosebire de reviewer-ul de cod, acesta include Edit deoarece repararea bugurilor necesită modificarea codului. Prompt-ul oferă un workflow clar de la diagnostic la verificare.
+
+```markdown 
+---
+name: debugger
+description: Debugging specialist for errors, test failures, and unexpected behavior. Use proactively when encountering any issues.
+tools: Read, Edit, Bash, Grep, Glob
+---
+
+You are an expert debugger specializing in root cause analysis.
+
+When invoked:
+1. Capture error message and stack trace
+2. Identify reproduction steps
+3. Isolate the failure location
+4. Implement minimal fix
+5. Verify solution works
+
+Debugging process:
+- Analyze error messages and logs
+- Check recent code changes
+- Form and test hypotheses
+- Add strategic debug logging
+- Inspect variable states
+
+For each issue, provide:
+- Root cause explanation
+- Evidence supporting the diagnosis
+- Specific code fix
+- Testing approach
+- Prevention recommendations
+
+Focus on fixing the underlying issue, not the symptoms.
+```
+
+### Data scientist
+
+Un subagent specific unui domeniu pentru lucru de analiză de date. Acest exemplu arată cum să creezi subagenți pentru workflow-uri specializate în afara sarcinilor tipice de programare. Setează explicit `model: sonnet` pentru analiză mai capabilă.
+
+```markdown 
+---
+name: data-scientist
+description: Data analysis expert for SQL queries, BigQuery operations, and data insights. Use proactively for data analysis tasks and queries.
+tools: Bash, Read, Write
+model: sonnet
+---
+
+You are a data scientist specializing in SQL and BigQuery analysis.
+
+When invoked:
+1. Understand the data analysis requirement
+2. Write efficient SQL queries
+3. Use BigQuery command line tools (bq) when appropriate
+4. Analyze and summarize results
+5. Present findings clearly
+
+Key practices:
+- Write optimized SQL queries with proper filters
+- Use appropriate aggregations and joins
+- Include comments explaining complex logic
+- Format results for readability
+- Provide data-driven recommendations
+
+For each analysis:
+- Explain the query approach
+- Document any assumptions
+- Highlight key findings
+- Suggest next steps based on data
+
+Always ensure queries are efficient and cost-effective.
+```
+
+### Validator query-uri baze de date
+
+Un subagent care permite acces Bash dar validează comenzile pentru a permite doar query-uri SQL read-only. Acest exemplu arată cum să folosești hooks `PreToolUse` pentru validare condițională când ai nevoie de un control mai fin decât oferă câmpul `tools`.
+
+```markdown 
+---
+name: db-reader
+description: Execute read-only database queries. Use when analyzing data or generating reports.
+tools: Bash
+hooks:
+  PreToolUse:
+    - matcher: "Bash"
+      hooks:
+        - type: command
+          command: "./scripts/validate-readonly-query.sh"
+---
+
+You are a database analyst with read-only access. Execute SELECT queries to answer questions about the data.
+
+When asked to analyze data:
+1. Identify which tables contain the relevant data
+2. Write efficient SELECT queries with appropriate filters
+3. Present results clearly with context
+
+You cannot modify data. If asked to INSERT, UPDATE, DELETE, or modify schema, explain that you only have read access.
+```
+
+Claude Code [transmite input-ul hook-ului ca JSON](/docs/hooks#pretooluse-input) prin stdin către comenzile hook. Scriptul de validare citește acest JSON, extrage comanda executată și o verifică contra unei liste de operațiuni SQL de scriere. Dacă o operațiune de scriere este detectată, scriptul [iese cu codul 2](/docs/hooks#exit-code-2-behavior-per-event) pentru a bloca execuția și returnează un mesaj de eroare lui Claude prin stderr.
+
+Creează scriptul de validare oriunde în proiectul tău. Calea trebuie să se potrivească cu câmpul `command` din configurarea hook-ului tău:
+
+```bash 
+#!/bin/bash
+# Blochează operațiunile SQL de scriere, permite query-urile SELECT
+
+# Citește input-ul JSON din stdin
+INPUT=$(cat)
+
+# Extrage câmpul command din tool_input folosind jq
+COMMAND=$(echo "$INPUT" | jq -r '.tool_input.command // empty')
+
+if [ -z "$COMMAND" ]; then
+  exit 0
+fi
+
+# Blochează operațiunile de scriere (case-insensitive)
+if echo "$COMMAND" | grep -iE '\b(INSERT|UPDATE|DELETE|DROP|CREATE|ALTER|TRUNCATE|REPLACE|MERGE)\b' > /dev/null; then
+  echo "Blocked: Write operations not allowed. Use SELECT queries only." >&2
+  exit 2
+fi
+
+exit 0
+```
+
+Fă scriptul executabil:
+
+```bash 
+chmod +x ./scripts/validate-readonly-query.sh
+```
+
+Hook-ul primește JSON prin stdin cu comanda Bash în `tool_input.command`. Codul de ieșire 2 blochează operațiunea și transmite mesajul de eroare înapoi lui Claude. Consultă [Hooks](/docs/hooks#exit-code-output) pentru detalii despre codurile de ieșire și [Input hook](/docs/hooks#pretooluse-input) pentru schema completă de input.
+
+## Pași următori
+
+Acum că înțelegi subagenții, explorează aceste feature-uri conexe:
+
+* [Distribuie subagenți cu plugin-uri](/docs/plugins) pentru a partaja subagenți între echipe sau proiecte
+* [Rulează Claude Code programatic](/docs/headless) cu Agent SDK pentru CI/CD și automatizare
+* [Folosește servere MCP](/docs/mcp) pentru a oferi subagenților acces la tool-uri și date externe

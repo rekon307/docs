@@ -1,0 +1,138 @@
+---
+title: "Securitate"
+description: "Află despre măsurile de securitate ale Claude Code și bunele practici pentru o utilizare sigură."
+---
+
+## Cum abordăm securitatea
+
+### Fundația de securitate
+
+Securitatea codului tău este esențială. Claude Code este construit cu securitatea în centrul său, dezvoltat conform programului complet de securitate al Anthropic. Află mai multe și accesează resursele (raportul SOC 2 Type 2, certificatul ISO 27001 etc.) la [Anthropic Trust Center](https://trust.anthropic.com).
+
+### Arhitectură bazată pe permisiuni
+
+Claude Code folosește implicit permisiuni stricte de tip read-only. Când sunt necesare acțiuni suplimentare (editarea fișierelor, rularea testelor, executarea comenzilor), Claude Code cere permisiune explicită. Utilizatorii controlează dacă aprobă acțiunile o singură dată sau le permit automat.
+
+Am proiectat Claude Code să fie transparent și securizat. De exemplu, cerem aprobare pentru comenzile bash înainte de a le executa, oferindu-ți control direct. Această abordare permite utilizatorilor și organizațiilor să configureze permisiunile direct.
+
+Pentru configurarea detaliată a permisiunilor, vezi [Permisiuni](/docs/permissions).
+
+### Protecții integrate
+
+Pentru a diminua riscurile în sistemele bazate pe agenți:
+
+* **Tool bash izolat**: [Sandbox](/docs/sandboxing) pentru comenzile bash cu izolare la nivel de sistem de fișiere și rețea, reducând solicitările de permisiuni menținând securitatea. Activează cu `/sandbox` pentru a defini limitele în care Claude Code poate lucra autonom
+* **Restricție de acces la scriere**: Claude Code poate scrie doar în directorul în care a fost pornit și subdirectoarele sale — nu poate modifica fișiere în directoarele părinte fără permisiune explicită. Deși Claude Code poate citi fișiere din afara directorului de lucru (util pentru accesarea bibliotecilor și dependențelor de sistem), operațiunile de scriere sunt strict limitate la scopul proiectului, creând o limită clară de securitate
+* **Mai puține solicitări de aprobare**: Suport pentru allowlisting al comenzilor sigure frecvent utilizate per utilizator, per codebase sau per organizație
+* **Modul Accept Edits**: Aprobă mai multe editări simultan, menținând solicitările de permisiuni pentru comenzile cu efecte secundare
+
+### Responsabilitatea utilizatorului
+
+Claude Code are doar permisiunile pe care i le acorzi. Ești responsabil pentru revizuirea codului și comenzilor propuse înainte de aprobare.
+
+## Protecție împotriva prompt injection
+
+Prompt injection este o tehnică prin care un atacator încearcă să suprascrie sau să manipuleze instrucțiunile unui asistent AI prin inserarea de text malițios. Claude Code include mai multe mecanisme de protecție împotriva acestor atacuri:
+
+### Protecții principale
+
+* **Sistem de permisiuni**: Operațiunile sensibile necesită aprobare explicită
+* **Analiză context-aware**: Detectează instrucțiuni potențial dăunătoare analizând cererea completă
+* **Validarea input-ului**: Previne injectarea de comenzi prin procesarea input-urilor utilizatorului
+* **Blocklist de comenzi**: Blochează implicit comenzile riscante care descarcă conținut arbitrar de pe web, precum `curl` și `wget`. Când sunt permise explicit, fii atent la [limitările pattern-urilor de permisiuni](/docs/permissions#tool-specific-permission-rules)
+
+### Măsuri de confidențialitate
+
+Am implementat mai multe măsuri de protecție pentru datele tale, inclusiv:
+
+* Perioade limitate de stocare pentru informațiile sensibile (vezi [Privacy Center](https://privacy.anthropic.com/en/articles/10023548-how-long-do-you-store-my-data) pentru mai multe detalii)
+* Acces restricționat la datele sesiunii utilizatorului
+* Control al utilizatorului asupra preferințelor de antrenare cu date. Utilizatorii consumer pot modifica [setările de confidențialitate](https://claude.ai/settings/privacy) în orice moment.
+
+Pentru detalii complete, consultă [Termenii comerciali de serviciu](https://www.anthropic.com/legal/commercial-terms) (pentru utilizatorii Team, Enterprise și API) sau [Termenii consumer](https://www.anthropic.com/legal/consumer-terms) (pentru utilizatorii Free, Pro și Max) și [Politica de confidențialitate](https://www.anthropic.com/legal/privacy).
+
+### Măsuri suplimentare de protecție
+
+* **Aprobare pentru cereri de rețea**: Tool-urile care fac cereri de rețea necesită implicit aprobarea utilizatorului
+* **Ferestre de context izolate**: Web fetch folosește o fereastră de context separată pentru a evita injectarea de prompt-uri potențial malițioase
+* **Verificarea încrederii**: Prima rulare într-un codebase și serverele MCP noi necesită verificare de încredere
+  * Notă: Verificarea încrederii este dezactivată la rularea non-interactivă cu flag-ul `-p`
+* **Detectarea injectării de comenzi**: Comenzile bash suspecte necesită aprobare manuală chiar dacă au fost anterior în allowlist
+* **Fail-closed matching**: Comenzile care nu se regăsesc în allowlist necesită implicit aprobare manuală
+* **Descrieri în limbaj natural**: Comenzile bash complexe includ explicații pentru înțelegerea utilizatorului
+* **Stocare securizată a credențialelor**: Cheile API și token-urile sunt criptate. Vezi [Gestionarea credențialelor](/docs/authentication#credential-management)
+
+<Warning>
+  **Risc de securitate Windows WebDAV**: Când rulezi Claude Code pe Windows, recomandăm să nu activezi WebDAV și să nu permiți Claude Code să acceseze căi precum `\\*` care pot conține subdirectoare WebDAV. [WebDAV a fost depreciat de Microsoft](https://learn.microsoft.com/en-us/windows/whats-new/deprecated-features#:~:text=The%20Webclient%20\(WebDAV\)%20service%20is%20deprecated) din cauza riscurilor de securitate. Activarea WebDAV poate permite Claude Code să declanșeze cereri de rețea către servere remote, ocolind sistemul de permisiuni.
+</Warning>
+
+**Bune practici pentru lucrul cu conținut nesigur**:
+
+1. Revizuiește comenzile sugerate înainte de aprobare
+2. Evită să trimiți conținut nesigur direct către Claude
+3. Verifică modificările propuse pentru fișierele critice
+4. Folosește mașini virtuale (VM-uri) pentru a rula scripturi și a face apeluri de tool-uri, mai ales când interacționezi cu servicii web externe
+5. Raportează comportamentul suspect cu `/bug`
+
+<Warning>
+  Deși aceste protecții reduc semnificativ riscul, niciun sistem nu este complet
+  imun la toate atacurile. Menține întotdeauna bune practici de securitate când
+  lucrezi cu orice tool AI.
+</Warning>
+
+## Securitate MCP
+
+Claude Code permite utilizatorilor să configureze servere Model Context Protocol (MCP). Lista serverelor MCP permise este configurată în codul sursă, ca parte a setărilor Claude Code pe care inginerii le adaugă în source control.
+
+Încurajăm fie scrierea propriilor servere MCP, fie utilizarea serverelor MCP de la provideri în care ai încredere. Poți configura permisiunile Claude Code pentru serverele MCP. Anthropic nu gestionează și nu auditează niciun server MCP.
+
+## Securitate IDE
+
+Vezi [Securitate și confidențialitate VS Code](/docs/vs-code#security-and-privacy) pentru mai multe informații despre rularea Claude Code într-un IDE.
+
+## Securitate la execuția în cloud
+
+Când folosești [Claude Code pe web](/docs/claude-code-on-the-web), sunt active controale de securitate suplimentare:
+
+* **Mașini virtuale izolate**: Fiecare sesiune cloud rulează într-un VM izolat, gestionat de Anthropic
+* **Controale de acces la rețea**: Accesul la rețea este limitat implicit și poate fi configurat pentru a fi dezactivat sau pentru a permite doar anumite domenii
+* **Protecția credențialelor**: Autentificarea este gestionată printr-un proxy securizat care folosește o credențială cu scop limitat în interiorul sandbox-ului, care este apoi tradusă în token-ul tău real de autentificare GitHub
+* **Restricții de branch**: Operațiunile git push sunt restricționate la branch-ul curent de lucru
+* **Logare de audit**: Toate operațiunile din mediile cloud sunt logate pentru compliance și audit
+* **Curățare automată**: Mediile cloud sunt terminate automat după finalizarea sesiunii
+
+Pentru mai multe detalii despre execuția în cloud, vezi [Claude Code pe web](/docs/claude-code-on-the-web).
+
+## Bune practici de securitate
+
+### Lucrul cu cod sensibil
+
+* Revizuiește toate modificările sugerate înainte de aprobare
+* Folosește setări de permisiuni specifice proiectului pentru repository-urile sensibile
+* Ia în considerare utilizarea [devcontainer-elor](/docs/devcontainer) pentru izolare suplimentară
+* Auditează regulat setările de permisiuni cu `/permissions`
+
+### Securitate la nivel de echipă
+
+* Folosește [setări gestionate](/docs/permissions#managed-settings) pentru a impune standardele organizaționale
+* Partajează configurațiile de permisiuni aprobate prin version control
+* Instruiește membrii echipei cu privire la bunele practici de securitate
+* Monitorizează utilizarea Claude Code prin [metrici OpenTelemetry](/docs/monitoring-usage)
+* Auditează sau blochează modificările de setări în timpul sesiunilor cu [hook-uri `ConfigChange`](/docs/hooks#configchange)
+
+### Raportarea problemelor de securitate
+
+Dacă descoperi o vulnerabilitate de securitate în Claude Code:
+
+1. Nu o divulga public
+2. Raportează prin [programul nostru HackerOne](https://hackerone.com/anthropic-vdp/reports/new?type=team\&report_type=vulnerability)
+3. Include pași detaliați de reproducere
+4. Permite-ne timp să remediem problema înainte de divulgarea publică
+
+## Resurse asociate
+
+* [Sandboxing](/docs/sandboxing) - Izolare la nivel de sistem de fișiere și rețea pentru comenzile bash
+* [Permisiuni](/docs/permissions) - Configurarea permisiunilor și controalelor de acces
+* [Monitorizare utilizare](/docs/monitoring-usage) - Urmărirea și auditarea activității Claude Code
+* [Development container-e](/docs/devcontainer) - Medii securizate și izolate
+* [Anthropic Trust Center](https://trust.anthropic.com) - Certificări de securitate și compliance

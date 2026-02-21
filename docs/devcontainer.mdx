@@ -1,0 +1,78 @@
+---
+title: "Containere de development"
+description: "Află despre containerul de development Claude Code pentru echipele care au nevoie de medii standardizate și sigure."
+---
+
+[Setup-ul de referință devcontainer](https://github.com/anthropics/claude-code/tree/main/.devcontainer) și [Dockerfile-ul](https://github.com/anthropics/claude-code/blob/main/.devcontainer/Dockerfile) asociat oferă un container de development preconfigurat pe care îl poți folosi ca atare sau personaliza pentru nevoile tale. Acest devcontainer funcționează cu extensia [Dev Containers](https://code.visualstudio.com/docs/devcontainers/containers) din Visual Studio Code și tool-uri similare.
+
+Măsurile de securitate îmbunătățite ale containerului (izolare și reguli de firewall) îți permit să rulezi `claude --dangerously-skip-permissions` pentru a ocoli prompt-urile de permisiune pentru operare nesupravegheată.
+
+<Warning>
+  Deși devcontainer-ul oferă protecții substanțiale, niciun sistem nu este complet imun la toate atacurile.
+  Când este executat cu `--dangerously-skip-permissions`, devcontainer-ele nu previn un proiect malițios să exfiltreze orice este accesibil în devcontainer, inclusiv credențialele Claude Code.
+  Recomandăm folosirea devcontainer-elor doar când dezvolți cu repository-uri de încredere.
+  Menține mereu bune practici de securitate și monitorizează activitățile lui Claude.
+</Warning>
+
+## Feature-uri cheie
+
+* **Node.js production-ready**: Construit pe Node.js 20 cu dependențe esențiale de development
+* **Securitate integrată**: Firewall personalizat care restricționează accesul la rețea doar la serviciile necesare
+* **Tool-uri practice pentru developeri**: Include git, ZSH cu îmbunătățiri de productivitate, fzf și altele
+* **Integrare nativă cu VS Code**: Extensii preconfigurate și setări optimizate
+* **Persistența sesiunii**: Păstrează istoricul comenzilor și configurațiile între repornirile containerului
+* **Funcționează peste tot**: Compatibil cu medii de development macOS, Windows și Linux
+
+## Începe în 4 pași
+
+1. Instalează VS Code și extensia Remote - Containers
+2. Clonează repository-ul cu [implementarea de referință Claude Code](https://github.com/anthropics/claude-code/tree/main/.devcontainer)
+3. Deschide repository-ul în VS Code
+4. Când ești rugat, apasă "Reopen in Container" (sau folosește Command Palette: Cmd+Shift+P → "Remote-Containers: Reopen in Container")
+
+## Detalierea configurării
+
+Setup-ul devcontainer constă din trei componente principale:
+
+* [**devcontainer.json**](https://github.com/anthropics/claude-code/blob/main/.devcontainer/devcontainer.json): Controlează setările containerului, extensiile și mount-urile de volume
+* [**Dockerfile**](https://github.com/anthropics/claude-code/blob/main/.devcontainer/Dockerfile): Definește imaginea containerului și tool-urile instalate
+* [**init-firewall.sh**](https://github.com/anthropics/claude-code/blob/main/.devcontainer/init-firewall.sh): Stabilește regulile de securitate a rețelei
+
+## Feature-uri de securitate
+
+Containerul implementează o abordare de securitate pe mai multe straturi cu configurația sa de firewall:
+
+* **Control precis al accesului**: Restricționează conexiunile outbound doar la domeniile din whitelist (npm registry, GitHub, Claude API, etc.)
+* **Conexiuni outbound permise**: Firewall-ul permite conexiunile DNS și SSH outbound
+* **Politică default-deny**: Blochează tot celălalt acces extern la rețea
+* **Verificare la pornire**: Validează regulile de firewall când containerul se inițializează
+* **Izolare**: Creează un mediu de development securizat, separat de sistemul tău principal
+
+## Opțiuni de personalizare
+
+Configurația devcontainer este ușor de personalizat:
+
+* Adaugă sau elimină extensii VS Code în funcție de workflow-ul tău
+* Modifică alocările de resurse pentru diferite medii hardware
+* Ajustează permisiunile de acces la rețea
+* Personalizează configurațiile shell-ului și tool-urile de development
+
+## Exemple de cazuri de utilizare
+
+### Lucru securizat cu clienți
+
+Folosește devcontainer-e pentru a izola diferite proiecte de clienți, asigurându-te că codul și credențialele nu se împart niciodată între medii.
+
+### Onboarding-ul echipei
+
+Membrii noi ai echipei pot obține un mediu de development complet configurat în câteva minute, cu toate tool-urile și setările necesare preinstalate.
+
+### Medii CI/CD standardizate
+
+Oglindește configurația devcontainer-ului în pipeline-urile CI/CD pentru a te asigura că mediile de development și producție sunt identice.
+
+## Resurse conexe
+
+* [Documentație devcontainers VS Code](https://code.visualstudio.com/docs/devcontainers/containers)
+* [Bune practici de securitate Claude Code](/docs/security)
+* [Configurare rețea enterprise](/docs/network-config)

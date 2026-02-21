@@ -1,0 +1,581 @@
+---
+title: "Setări Claude Code"
+description: "Configurează Claude Code cu setări la nivel global și de proiect, și variabile de mediu."
+---
+
+Claude Code oferă o varietate de setări pentru a-i configura comportamentul conform nevoilor tale. Poți configura Claude Code rulând comanda `/config` în REPL-ul interactiv, care deschide o interfață cu tab-uri de Setări unde poți vizualiza informații de stare și modifica opțiuni de configurare.
+
+## Domenii de configurare
+
+Claude Code folosește un **sistem de domenii** pentru a determina unde se aplică configurările și cu cine sunt partajate. Înțelegerea domeniilor te ajută să decizi cum să configurezi Claude Code pentru uz personal, colaborare în echipă sau deployment enterprise.
+
+### Domenii disponibile
+
+| Domeniu     | Locație                              | Pe cine afectează                    | Partajat cu echipa?    |
+| :---------- | :----------------------------------- | :----------------------------------- | :--------------------- |
+| **Managed** | `managed-settings.json` la nivel de sistem | Toți utilizatorii de pe mașină     | Da (deployat de IT)    |
+| **User**    | Directorul `~/.claude/`              | Tu, pe toate proiectele              | Nu                     |
+| **Project** | `.claude/` în repository             | Toți colaboratorii pe acest repository | Da (comis în git)    |
+| **Local**   | Fișiere `.claude/*.local.*`          | Tu, doar în acest repository         | Nu (ignorat de git)    |
+
+### Când să folosești fiecare domeniu
+
+**Domeniul Managed** este pentru:
+
+* Politici de securitate care trebuie aplicate la nivel de organizație
+* Cerințe de conformitate care nu pot fi suprascrise
+* Configurări standardizate deployate de IT/DevOps
+
+**Domeniul User** este cel mai bun pentru:
+
+* Preferințe personale pe care le vrei peste tot (teme, setări de editor)
+* Tool-uri și plugin-uri pe care le folosești pe toate proiectele
+* Chei API și autentificare (stocate securizat)
+
+**Domeniul Project** este cel mai bun pentru:
+
+* Setări partajate în echipă (permisiuni, hook-uri, servere MCP)
+* Plugin-uri pe care întreaga echipă ar trebui să le aibă
+* Standardizarea tool-urilor pentru colaboratori
+
+**Domeniul Local** este cel mai bun pentru:
+
+* Suprascrieri personale pentru un proiect specific
+* Testarea configurărilor înainte de a le partaja cu echipa
+* Setări specifice mașinii care nu ar funcționa pentru alții
+
+### Cum interacționează domeniile
+
+Când aceeași setare este configurată în mai multe domenii, domeniile mai specifice au prioritate:
+
+1. **Managed** (cea mai mare) - nu poate fi suprascris de nimic
+2. **Argumente din linia de comandă** - suprascrieri temporare de sesiune
+3. **Local** - suprascrie setările de proiect și utilizator
+4. **Project** - suprascrie setările utilizator
+5. **User** (cea mai mică) - se aplică când nimic altceva nu specifică setarea
+
+De exemplu, dacă o permisiune este permisă în setările utilizator dar refuzată în setările de proiect, setarea de proiect are prioritate și permisiunea este blocată.
+
+### Ce folosește domenii
+
+Domeniile se aplică la multe funcționalități Claude Code:
+
+| Funcționalitate | Locație User              | Locație Project                    | Locație Local                  |
+| :-------------- | :------------------------ | :--------------------------------- | :----------------------------- |
+| **Setări**      | `~/.claude/settings.json` | `.claude/settings.json`            | `.claude/settings.local.json`  |
+| **Subagenți**   | `~/.claude/agents/`       | `.claude/agents/`                  | —                              |
+| **Servere MCP** | `~/.claude.json`          | `.mcp.json`                        | `~/.claude.json` (per-proiect) |
+| **Plugin-uri**  | `~/.claude/settings.json` | `.claude/settings.json`            | `.claude/settings.local.json`  |
+| **CLAUDE.md**   | `~/.claude/CLAUDE.md`     | `CLAUDE.md` sau `.claude/CLAUDE.md` | `CLAUDE.local.md`             |
+
+***
+
+## Fișiere de setări
+
+Fișierul `settings.json` este mecanismul nostru oficial pentru configurarea Claude Code prin setări ierarhice:
+
+* **Setările utilizator** sunt definite în `~/.claude/settings.json` și se aplică tuturor proiectelor.
+* **Setările de proiect** sunt salvate în directorul proiectului tău:
+  * `.claude/settings.json` pentru setări care sunt comise în controlul sursei și partajate cu echipa ta
+  * `.claude/settings.local.json` pentru setări care nu sunt comise, utile pentru preferințe personale și experimentare. Claude Code va configura git să ignore `.claude/settings.local.json` când este creat.
+* **Setări gestionate**: Pentru organizațiile care au nevoie de control centralizat, Claude Code suportă fișiere `managed-settings.json` și `managed-mcp.json` care pot fi deployate în directoare de sistem:
+
+  * macOS: `/Library/Application Support/ClaudeCode/`
+  * Linux și WSL: `/etc/claude-code/`
+  * Windows: `C:\Program Files\ClaudeCode\`
+
+  <Note>
+    Acestea sunt căi la nivel de sistem (nu directoare home ale utilizatorului precum `~/Library/...`) care necesită privilegii de administrator. Sunt concepute pentru a fi deployate de administratorii IT.
+  </Note>
+
+  Vezi [Setări gestionate](/docs/permissions#managed-settings) și [Configurare MCP gestionată](/docs/mcp#managed-mcp-configuration) pentru detalii. Pentru organizațiile fără infrastructură de gestionare a dispozitivelor, vezi [setări gestionate pe server](/docs/server-managed-settings).
+
+  <Note>
+    Deployment-urile gestionate pot restricționa și **adăugarea de marketplace-uri de plugin-uri** folosind `strictKnownMarketplaces`. Pentru mai multe informații, vezi [Restricții gestionate de marketplace](/docs/plugin-marketplaces#managed-marketplace-restrictions).
+  </Note>
+* **Alte configurări** sunt stocate în `~/.claude.json`. Acest fișier conține preferințele tale (temă, setări de notificare, mod editor), sesiunea OAuth, configurări de [servere MCP](/docs/mcp) pentru domeniile user și local, starea per-proiect (tool-uri permise, setări de trust) și diverse cache-uri. Serverele MCP cu domeniu de proiect sunt stocate separat în `.mcp.json`.
+
+<Note>
+  Claude Code creează automat backup-uri cu timestamp ale fișierelor de configurare și reține cele mai recente cinci backup-uri pentru a preveni pierderea datelor.
+</Note>
+
+```JSON Exemplu settings.json
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(npm run lint)",
+      "Bash(npm run test *)",
+      "Read(~/.zshrc)"
+    ],
+    "deny": [
+      "Bash(curl *)",
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./secrets/**)"
+    ]
+  },
+  "env": {
+    "CLAUDE_CODE_ENABLE_TELEMETRY": "1",
+    "OTEL_METRICS_EXPORTER": "otlp"
+  },
+  "companyAnnouncements": [
+    "Welcome to Acme Corp! Review our code guidelines at docs.acme.com",
+    "Reminder: Code reviews required for all PRs",
+    "New security policy in effect"
+  ]
+}
+```
+
+Linia `$schema` din exemplul de mai sus indică spre [schema JSON oficială](https://json.schemastore.org/claude-code-settings.json) pentru setările Claude Code. Adăugarea ei la `settings.json` activează autocompletarea și validarea inline în VS Code, Cursor și orice alt editor care suportă validarea JSON Schema.
+
+### Setări disponibile
+
+`settings.json` suportă o serie de opțiuni:
+
+| Cheie                             | Descriere                                                                                                                                                                                                                                                                       | Exemplu                                                                 |
+| :-------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :---------------------------------------------------------------------- |
+| `apiKeyHelper`                    | Script personalizat, executat în `/bin/sh`, pentru a genera o valoare de autentificare. Această valoare va fi trimisă ca header-e `X-Api-Key` și `Authorization: Bearer` pentru request-urile de model                                                                            | `/bin/generate_temp_api_key.sh`                                         |
+| `cleanupPeriodDays`               | Sesiunile inactive mai mult decât această perioadă sunt șterse la pornire. Setarea pe `0` șterge imediat toate sesiunile. (implicit: 30 zile)                                                                                                                                    | `20`                                                                    |
+| `companyAnnouncements`            | Anunț de afișat utilizatorilor la pornire. Dacă sunt furnizate mai multe anunțuri, vor fi ciclate aleator.                                                                                                                                                                       | `["Welcome to Acme Corp! Review our code guidelines at docs.acme.com"]` |
+| `env`                             | Variabile de mediu care vor fi aplicate fiecărei sesiuni                                                                                                                                                                                                                         | `{"FOO": "bar"}`                                                        |
+| `attribution`                     | Personalizează atribuirea pentru commit-uri git și pull request-uri. Vezi [Setări de atribuire](#setări-de-atribuire)                                                                                                                                                             | `{"commit": "🤖 Generated with Claude Code", "pr": ""}`                 |
+| `includeCoAuthoredBy`             | **Depreciat**: Folosește `attribution` în schimb. Dacă se include linia `co-authored-by Claude` în commit-uri git și pull request-uri (implicit: `true`)                                                                                                                         | `false`                                                                 |
+| `permissions`                     | Vezi tabelul de mai jos pentru structura permisiunilor.                                                                                                                                                                                                                           |                                                                         |
+| `hooks`                           | Configurează comenzi personalizate de rulat la evenimente din ciclul de viață. Vezi [documentația hook-urilor](/docs/hooks) pentru format                                                                                                                                            | Vezi [hook-uri](/docs/hooks)                                              |
+| `disableAllHooks`                 | Dezactivează toate [hook-urile](/docs/hooks) și orice [linie de stare](/docs/statusline) personalizată                                                                                                                                                                                | `true`                                                                  |
+| `allowManagedHooksOnly`           | (Doar setări gestionate) Împiedică încărcarea hook-urilor de utilizator, proiect și plugin. Permite doar hook-uri gestionate și SDK. Vezi [Configurare hook-uri](#configurare-hook-uri)                                                                                            | `true`                                                                  |
+| `allowManagedPermissionRulesOnly` | (Doar setări gestionate) Împiedică setările utilizator și de proiect să definească reguli de permisiuni `allow`, `ask` sau `deny`. Se aplică doar regulile din setările gestionate. Vezi [Setări doar managed](/docs/permissions#managed-only-settings)                               | `true`                                                                  |
+| `model`                           | Suprascrie modelul implicit de folosit pentru Claude Code                                                                                                                                                                                                                         | `"claude-sonnet-4-6"`                                                   |
+| `availableModels`                 | Restricționează ce modele pot selecta utilizatorii prin `/model`, `--model`, tool-ul Config sau `ANTHROPIC_MODEL`. Nu afectează opțiunea Default. Vezi [Restricționarea selecției de model](/docs/model-config#restrict-model-selection)                                              | `["sonnet", "haiku"]`                                                   |
+| `otelHeadersHelper`               | Script pentru generarea de header-e OpenTelemetry dinamice. Rulează la pornire și periodic (vezi [Header-e dinamice](/docs/monitoring-usage#dynamic-headers))                                                                                                                        | `/bin/generate_otel_headers.sh`                                         |
+| `statusLine`                      | Configurează o linie de stare personalizată pentru afișarea contextului. Vezi [documentația `statusLine`](/docs/statusline)                                                                                                                                                          | `{"type": "command", "command": "~/.claude/statusline.sh"}`             |
+| `fileSuggestion`                  | Configurează un script personalizat pentru autocompletarea fișierelor cu `@`. Vezi [Setări de sugestii fișiere](#setări-de-sugestii-fișiere)                                                                                                                                       | `{"type": "command", "command": "~/.claude/file-suggestion.sh"}`        |
+| `respectGitignore`                | Controlează dacă picker-ul de fișiere `@` respectă pattern-urile `.gitignore`. Când `true` (implicit), fișierele care se potrivesc pattern-urilor `.gitignore` sunt excluse din sugestii                                                                                           | `false`                                                                 |
+| `outputStyle`                     | Configurează un stil de output pentru a ajusta system prompt-ul. Vezi [documentația stilurilor de output](/docs/output-styles)                                                                                                                                                       | `"Explanatory"`                                                         |
+| `forceLoginMethod`                | Folosește `claudeai` pentru a restricționa autentificarea la conturi Claude.ai, `console` pentru a restricționa la conturi Claude Console (facturare utilizare API)                                                                                                               | `claudeai`                                                              |
+| `forceLoginOrgUUID`               | Specifică UUID-ul unei organizații pentru a o selecta automat în timpul autentificării, sărind pasul de selecție a organizației. Necesită ca `forceLoginMethod` să fie setat                                                                                                       | `"xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"`                                |
+| `enableAllProjectMcpServers`      | Aprobă automat toate serverele MCP definite în fișierele `.mcp.json` ale proiectului                                                                                                                                                                                              | `true`                                                                  |
+| `enabledMcpjsonServers`           | Listă de servere MCP specifice din fișierele `.mcp.json` de aprobat                                                                                                                                                                                                               | `["memory", "github"]`                                                  |
+| `disabledMcpjsonServers`          | Listă de servere MCP specifice din fișierele `.mcp.json` de respins                                                                                                                                                                                                               | `["filesystem"]`                                                        |
+| `allowedMcpServers`               | Când este setat în managed-settings.json, lista de permise a serverelor MCP pe care utilizatorii le pot configura. Nedefinit = fără restricții, array gol = blocare. Se aplică tuturor domeniilor. Lista de interzise are prioritate. Vezi [Configurare MCP gestionată](/docs/mcp#managed-mcp-configuration) | `[{ "serverName": "github" }]`                                          |
+| `deniedMcpServers`                | Când este setat în managed-settings.json, lista de interzise a serverelor MCP blocate explicit. Se aplică tuturor domeniilor inclusiv serverelor gestionate. Lista de interzise are prioritate față de lista de permise. Vezi [Configurare MCP gestionată](/docs/mcp#managed-mcp-configuration) | `[{ "serverName": "filesystem" }]`                                      |
+| `strictKnownMarketplaces`         | Când este setat în managed-settings.json, lista de permise a marketplace-urilor de plugin-uri pe care utilizatorii le pot adăuga. Nedefinit = fără restricții, array gol = blocare. Se aplică doar adăugărilor de marketplace-uri. Vezi [Restricții gestionate de marketplace](/docs/plugin-marketplaces#managed-marketplace-restrictions) | `[{ "source": "github", "repo": "acme-corp/plugins" }]`                 |
+| `awsAuthRefresh`                  | Script personalizat care modifică directorul `.aws` (vezi [configurare avansată de credențiale](/docs/amazon-bedrock#advanced-credential-configuration))                                                                                                                             | `aws sso login --profile myprofile`                                     |
+| `awsCredentialExport`             | Script personalizat care produce JSON cu credențiale AWS (vezi [configurare avansată de credențiale](/docs/amazon-bedrock#advanced-credential-configuration))                                                                                                                         | `/bin/generate_aws_grant.sh`                                            |
+| `alwaysThinkingEnabled`           | Activează [gândirea extinsă](/docs/common-workflows#use-extended-thinking-thinking-mode) implicit pentru toate sesiunile. De obicei configurat prin comanda `/config` în loc de editare directă                                                                                      | `true`                                                                  |
+| `plansDirectory`                  | Personalizează unde sunt stocate fișierele de plan. Calea este relativă la rădăcina proiectului. Implicit: `~/.claude/plans`                                                                                                                                                      | `"./plans"`                                                             |
+| `showTurnDuration`                | Arată mesaje de durată a turului după răspunsuri (de ex. „Cooked for 1m 6s"). Setează pe `false` pentru a ascunde aceste mesaje                                                                                                                                                   | `true`                                                                  |
+| `spinnerVerbs`                    | Personalizează verbele de acțiune arătate în spinner și mesajele de durată a turului. Setează `mode` pe `"replace"` pentru a folosi doar verbele tale, sau `"append"` pentru a le adăuga la cele implicite                                                                         | `{"mode": "append", "verbs": ["Pondering", "Crafting"]}`                |
+| `language`                        | Configurează limba preferată de răspuns a lui Claude (de ex., `"japanese"`, `"spanish"`, `"french"`). Claude va răspunde implicit în această limbă                                                                                                                                 | `"japanese"`                                                            |
+| `autoUpdatesChannel`              | Canalul de release de urmat pentru actualizări. Folosește `"stable"` pentru o versiune de obicei veche de o săptămână care sare versiunile cu regresii majore, sau `"latest"` (implicit) pentru cel mai recent release                                                              | `"stable"`                                                              |
+| `spinnerTipsEnabled`              | Arată sfaturi în spinner în timp ce Claude lucrează. Setează pe `false` pentru a dezactiva sfaturile (implicit: `true`)                                                                                                                                                            | `false`                                                                 |
+| `spinnerTipsOverride`             | Suprascrie sfaturile din spinner cu șiruri personalizate. `tips`: array de șiruri de sfaturi. `excludeDefault`: dacă `true`, arată doar sfaturi personalizate; dacă `false` sau absent, sfaturile personalizate sunt combinate cu cele built-in                                     | `{ "excludeDefault": true, "tips": ["Use our internal tool X"] }`       |
+| `terminalProgressBarEnabled`      | Activează bara de progres din terminal care arată progresul în terminale suportate precum Windows Terminal și iTerm2 (implicit: `true`)                                                                                                                                            | `false`                                                                 |
+| `prefersReducedMotion`            | Reduce sau dezactivează animațiile UI (spinner-e, shimmer, efecte flash) pentru accesibilitate                                                                                                                                                                                    | `true`                                                                  |
+| `teammateMode`                    | Cum afișează coechiperii din [echipa de agenți](/docs/agent-teams): `auto` (alege panouri divizate în tmux sau iTerm2, in-process altfel), `in-process` sau `tmux`. Vezi [configurarea echipelor de agenți](/docs/agent-teams#set-up-agent-teams)                                       | `"in-process"`                                                          |
+
+### Setări de permisiuni
+
+| Chei                           | Descriere                                                                                                                                                                                                                                        | Exemplu                                                                |
+| :----------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------- |
+| `allow`                        | Array de reguli de permisiuni pentru a permite utilizarea tool-urilor. Vezi [Sintaxa regulilor de permisiuni](#sintaxa-regulilor-de-permisiuni) mai jos pentru detalii de potrivire a pattern-urilor                                                | `[ "Bash(git diff *)" ]`                                               |
+| `ask`                          | Array de reguli de permisiuni pentru a cere confirmare la utilizarea tool-urilor. Vezi [Sintaxa regulilor de permisiuni](#sintaxa-regulilor-de-permisiuni) mai jos                                                                                  | `[ "Bash(git push *)" ]`                                               |
+| `deny`                         | Array de reguli de permisiuni pentru a refuza utilizarea tool-urilor. Folosește pentru a exclude fișiere sensibile din accesul Claude Code. Vezi [Sintaxa regulilor de permisiuni](#sintaxa-regulilor-de-permisiuni) și [Limitări ale permisiunilor Bash](/docs/permissions#tool-specific-permission-rules) | `[ "WebFetch", "Bash(curl *)", "Read(./.env)", "Read(./secrets/**)" ]` |
+| `additionalDirectories`        | [Directoare de lucru](/docs/permissions#working-directories) suplimentare la care Claude are acces                                                                                                                                                   | `[ "../docs/" ]`                                                       |
+| `defaultMode`                  | [Modul de permisiuni](/docs/permissions#permission-modes) implicit la deschiderea Claude Code                                                                                                                                                        | `"acceptEdits"`                                                        |
+| `disableBypassPermissionsMode` | Setează pe `"disable"` pentru a preveni activarea modului `bypassPermissions`. Aceasta dezactivează flag-ul `--dangerously-skip-permissions` din linia de comandă. Vezi [setări gestionate](/docs/permissions#managed-settings)                        | `"disable"`                                                            |
+
+### Sintaxa regulilor de permisiuni
+
+Regulile de permisiuni urmează formatul `Tool` sau `Tool(specifier)`. Regulile se evaluează în ordine: regulile deny mai întâi, apoi ask, apoi allow. Prima regulă care se potrivește câștigă.
+
+Exemple rapide:
+
+| Regulă                         | Efect                                    |
+| :----------------------------- | :--------------------------------------- |
+| `Bash`                         | Potrivește toate comenzile Bash           |
+| `Bash(npm run *)`              | Potrivește comenzile care încep cu `npm run` |
+| `Read(./.env)`                 | Potrivește citirea fișierului `.env`      |
+| `WebFetch(domain:example.com)` | Potrivește request-urile fetch către example.com |
+
+Pentru referința completă a sintaxei regulilor, inclusiv comportamentul wildcard, pattern-uri specifice tool-urilor pentru Read, Edit, WebFetch, MCP și Task, și limitările de securitate ale pattern-urilor Bash, vezi [Sintaxa regulilor de permisiuni](/docs/permissions#permission-rule-syntax).
+
+### Setări Sandbox
+
+Configurează comportamentul avansat de sandboxing. Sandboxing-ul izolează comenzile bash de sistemul tău de fișiere și rețea. Vezi [Sandboxing](/docs/sandboxing) pentru detalii.
+
+**Restricțiile de sistem de fișiere și rețea** sunt configurate prin reguli de permisiuni Read, Edit și WebFetch, nu prin aceste setări de sandbox.
+
+| Chei                          | Descriere                                                                                                                                                                                                                                                                                                                         | Exemplu                         |
+| :---------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------ |
+| `enabled`                     | Activează sandboxing-ul bash (macOS, Linux și WSL2). Implicit: false                                                                                                                                                                                                                                                              | `true`                          |
+| `autoAllowBashIfSandboxed`    | Auto-aprobă comenzile bash când sunt sandboxate. Implicit: true                                                                                                                                                                                                                                                                   | `true`                          |
+| `excludedCommands`            | Comenzi care ar trebui să ruleze în afara sandbox-ului                                                                                                                                                                                                                                                                             | `["git", "docker"]`             |
+| `allowUnsandboxedCommands`    | Permite comenzilor să ruleze în afara sandbox-ului prin parametrul `dangerouslyDisableSandbox`. Când setat pe `false`, mecanismul de escape `dangerouslyDisableSandbox` este complet dezactivat și toate comenzile trebuie să ruleze sandboxate (sau să fie în `excludedCommands`). Util pentru politici enterprise care necesită sandboxing strict. Implicit: true | `false`                         |
+| `network.allowUnixSockets`    | Căi de socket Unix accesibile în sandbox (pentru agenți SSH etc.)                                                                                                                                                                                                                                                                 | `["~/.ssh/agent-socket"]`       |
+| `network.allowAllUnixSockets` | Permite toate conexiunile Unix socket în sandbox. Implicit: false                                                                                                                                                                                                                                                                 | `true`                          |
+| `network.allowLocalBinding`   | Permite legarea la porturi localhost (doar macOS). Implicit: false                                                                                                                                                                                                                                                                | `true`                          |
+| `network.allowedDomains`      | Array de domenii de permis pentru traficul de rețea de ieșire. Suportă wildcard-uri (de ex., `*.example.com`).                                                                                                                                                                                                                   | `["github.com", "*.npmjs.org"]` |
+| `network.httpProxyPort`       | Portul proxy HTTP folosit dacă dorești să aduci propriul proxy. Dacă nu este specificat, Claude va rula propriul proxy.                                                                                                                                                                                                           | `8080`                          |
+| `network.socksProxyPort`      | Portul proxy SOCKS5 folosit dacă dorești să aduci propriul proxy. Dacă nu este specificat, Claude va rula propriul proxy.                                                                                                                                                                                                        | `8081`                          |
+| `enableWeakerNestedSandbox`   | Activează sandbox mai slab pentru medii Docker neprivilegiate (doar Linux și WSL2). **Reduce securitatea.** Implicit: false                                                                                                                                                                                                       | `true`                          |
+
+**Exemplu de configurare:**
+
+```json 
+{
+  "sandbox": {
+    "enabled": true,
+    "autoAllowBashIfSandboxed": true,
+    "excludedCommands": ["docker"],
+    "network": {
+      "allowedDomains": ["github.com", "*.npmjs.org", "registry.yarnpkg.com"],
+      "allowUnixSockets": [
+        "/var/run/docker.sock"
+      ],
+      "allowLocalBinding": true
+    }
+  },
+  "permissions": {
+    "deny": [
+      "Read(.envrc)",
+      "Read(~/.aws/**)"
+    ]
+  }
+}
+```
+
+**Restricțiile de sistem de fișiere și rețea** folosesc reguli standard de permisiuni:
+
+* Folosește reguli deny `Read` pentru a bloca Claude să citească fișiere sau directoare specifice
+* Folosește reguli allow `Edit` pentru a permite lui Claude să scrie în directoare dincolo de directorul curent de lucru
+* Folosește reguli deny `Edit` pentru a bloca scrierile pe căi specifice
+* Folosește reguli allow/deny `WebFetch` pentru a controla ce domenii de rețea poate accesa Claude
+
+### Setări de atribuire
+
+Claude Code adaugă atribuire la commit-urile git și pull request-uri. Acestea sunt configurate separat:
+
+* Commit-urile folosesc [trailere git](https://git-scm.com/docs/git-interpret-trailers) (precum `Co-Authored-By`) implicit, care pot fi personalizate sau dezactivate
+* Descrierile pull request-urilor sunt text simplu
+
+| Chei     | Descriere                                                                              |
+| :------- | :------------------------------------------------------------------------------------- |
+| `commit` | Atribuire pentru commit-uri git, inclusiv orice trailere. Șir gol ascunde atribuirea commit-ului |
+| `pr`     | Atribuire pentru descrierile pull request-urilor. Șir gol ascunde atribuirea PR-ului   |
+
+**Atribuirea implicită la commit:**
+
+```
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+   Co-Authored-By: Claude Sonnet 4.6 <noreply@anthropic.com>
+```
+
+**Atribuirea implicită la pull request:**
+
+```
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+
+**Exemplu:**
+
+```json 
+{
+  "attribution": {
+    "commit": "Generated with AI\n\nCo-Authored-By: AI <ai@example.com>",
+    "pr": ""
+  }
+}
+```
+
+<Note>
+  Setarea `attribution` are prioritate față de setarea depreciată `includeCoAuthoredBy`. Pentru a ascunde toată atribuirea, setează `commit` și `pr` pe șiruri goale.
+</Note>
+
+### Setări de sugestii fișiere
+
+Configurează o comandă personalizată pentru autocompletarea căilor de fișiere cu `@`. Sugestia de fișiere built-in folosește traversare rapidă a sistemului de fișiere, dar monorepo-urile mari pot beneficia de indexare specifică proiectului precum un index de fișiere pre-construit sau tool-uri personalizate.
+
+```json 
+{
+  "fileSuggestion": {
+    "type": "command",
+    "command": "~/.claude/file-suggestion.sh"
+  }
+}
+```
+
+Comanda rulează cu aceleași variabile de mediu ca [hook-urile](/docs/hooks), inclusiv `CLAUDE_PROJECT_DIR`. Primește JSON prin stdin cu un câmp `query`:
+
+```json 
+{"query": "src/comp"}
+```
+
+Produce căi de fișiere separate prin linie nouă pe stdout (limitat în prezent la 15):
+
+```
+src/components/Button.tsx
+src/components/Modal.tsx
+src/components/Form.tsx
+```
+
+**Exemplu:**
+
+```bash 
+#!/bin/bash
+query=$(cat | jq -r '.query')
+your-repo-file-index --query "$query" | head -20
+```
+
+### Configurare hook-uri
+
+**Doar setări gestionate**: Controlează ce hook-uri au voie să ruleze. Această setare poate fi configurată doar în [setări gestionate](#fișiere-de-setări) și oferă administratorilor control strict asupra execuției hook-urilor.
+
+**Comportament când `allowManagedHooksOnly` este `true`:**
+
+* Hook-urile gestionate și SDK sunt încărcate
+* Hook-urile de utilizator, proiect și plugin sunt blocate
+
+**Configurare:**
+
+```json 
+{
+  "allowManagedHooksOnly": true
+}
+```
+
+### Precedența setărilor
+
+Setările se aplică în ordinea precedenței. De la cea mai mare la cea mai mică:
+
+1. **Setări gestionate** ([`managed-settings.json`](/docs/permissions#managed-settings) sau [setări gestionate pe server](/docs/server-managed-settings))
+   * Politici deployate de IT/DevOps în directoare de sistem, sau livrate de pe serverele Anthropic pentru clienții Claude for Enterprise
+   * Nu pot fi suprascrise de setările utilizator sau de proiect
+
+2. **Argumente din linia de comandă**
+   * Suprascrieri temporare pentru o sesiune specifică
+
+3. **Setări locale de proiect** (`.claude/settings.local.json`)
+   * Setări personale specifice proiectului
+
+4. **Setări partajate de proiect** (`.claude/settings.json`)
+   * Setări de proiect partajate cu echipa în controlul sursei
+
+5. **Setări utilizator** (`~/.claude/settings.json`)
+   * Setări globale personale
+
+Această ierarhie asigură că politicile organizaționale sunt întotdeauna aplicate permițând în același timp echipelor și indivizilor să-și personalizeze experiența.
+
+De exemplu, dacă setările tale de utilizator permit `Bash(npm run *)` dar setările partajate ale unui proiect le interzic, setarea de proiect are prioritate și comanda este blocată.
+
+### Puncte cheie despre sistemul de configurare
+
+* **Fișiere de memorie (`CLAUDE.md`)**: Conțin instrucțiuni și context pe care Claude le încarcă la pornire
+* **Fișiere de setări (JSON)**: Configurează permisiuni, variabile de mediu și comportamentul tool-urilor
+* **Skill-uri**: Prompt-uri personalizate care pot fi invocate cu `/skill-name` sau încărcate automat de Claude
+* **Servere MCP**: Extind Claude Code cu tool-uri și integrări suplimentare
+* **Precedență**: Configurările de nivel superior (Managed) suprascriu cele de nivel inferior (User/Project)
+* **Moștenire**: Setările sunt combinate, cu setări mai specifice adăugând la sau suprascriind cele mai generale
+
+### System prompt
+
+System prompt-ul intern al Claude Code nu este publicat. Pentru a adăuga instrucțiuni personalizate, folosește fișiere `CLAUDE.md` sau flag-ul `--append-system-prompt`.
+
+### Excluderea fișierelor sensibile
+
+Pentru a preveni accesul Claude Code la fișiere care conțin informații sensibile precum chei API, secrete și fișiere de mediu, folosește setarea `permissions.deny` din fișierul `.claude/settings.json`:
+
+```json 
+{
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./secrets/**)",
+      "Read(./config/credentials.json)",
+      "Read(./build)"
+    ]
+  }
+}
+```
+
+Aceasta înlocuiește configurarea depreciată `ignorePatterns`. Fișierele care se potrivesc acestor pattern-uri sunt excluse din descoperirea fișierelor și rezultatele căutării, iar operațiunile de citire pe aceste fișiere sunt refuzate.
+
+## Configurare subagenți
+
+Claude Code suportă subagenți AI personalizați care pot fi configurați atât la nivel de utilizator, cât și de proiect. Acești subagenți sunt stocați ca fișiere Markdown cu frontmatter YAML:
+
+* **Subagenți utilizator**: `~/.claude/agents/` - Disponibili pe toate proiectele tale
+* **Subagenți proiect**: `.claude/agents/` - Specifici proiectului tău și pot fi partajați cu echipa
+
+Fișierele de subagenți definesc asistenți AI specializați cu prompt-uri personalizate și permisiuni de tool-uri. Află mai multe despre crearea și utilizarea subagenților în [documentația subagenților](/docs/sub-agents).
+
+## Configurare plugin-uri
+
+Claude Code suportă un sistem de plugin-uri care îți permite să extinzi funcționalitatea cu skill-uri, agenți, hook-uri și servere MCP. Plugin-urile sunt distribuite prin marketplace-uri și pot fi configurate atât la nivel de utilizator, cât și de repository.
+
+### Setări de plugin-uri
+
+Setări legate de plugin-uri în `settings.json`:
+
+```json 
+{
+  "enabledPlugins": {
+    "formatter@acme-tools": true,
+    "deployer@acme-tools": true,
+    "analyzer@security-plugins": false
+  },
+  "extraKnownMarketplaces": {
+    "acme-tools": {
+      "source": "github",
+      "repo": "acme-corp/claude-plugins"
+    }
+  }
+}
+```
+
+#### `enabledPlugins`
+
+Controlează ce plugin-uri sunt activate. Format: `"plugin-name@marketplace-name": true/false`
+
+**Domenii**:
+
+* **Setări utilizator** (`~/.claude/settings.json`): Preferințe personale de plugin-uri
+* **Setări proiect** (`.claude/settings.json`): Plugin-uri specifice proiectului partajate cu echipa
+* **Setări locale** (`.claude/settings.local.json`): Suprascrieri per-mașină (necomise)
+
+#### `extraKnownMarketplaces`
+
+Definește marketplace-uri suplimentare care ar trebui disponibilizate pentru repository. Folosit de obicei în setările la nivel de repository pentru a asigura că membrii echipei au acces la sursele de plugin-uri necesare.
+
+### Gestionarea plugin-urilor
+
+Folosește comanda `/plugin` pentru a gestiona plugin-urile interactiv:
+
+* Navighează prin plugin-urile disponibile din marketplace-uri
+* Instalează/dezinstalează plugin-uri
+* Activează/dezactivează plugin-uri
+* Vizualizează detaliile plugin-urilor (comenzi, agenți, hook-uri furnizate)
+* Adaugă/elimină marketplace-uri
+
+Află mai multe despre sistemul de plugin-uri în [documentația plugin-urilor](/docs/plugins).
+
+## Variabile de mediu
+
+Claude Code suportă următoarele variabile de mediu pentru a-i controla comportamentul:
+
+<Note>
+  Toate variabilele de mediu pot fi configurate și în [`settings.json`](#setări-disponibile). Aceasta este utilă ca modalitate de a seta automat variabile de mediu pentru fiecare sesiune, sau de a distribui un set de variabile de mediu pentru întreaga echipă sau organizație.
+</Note>
+
+| Variabilă                                      | Scop                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| :--------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ANTHROPIC_API_KEY`                            | Cheie API trimisă ca header `X-Api-Key`, de obicei pentru Claude SDK (pentru utilizare interactivă, rulează `/login`)                                                                                                                                                                                                                                                                                                                                                                                 |
+| `ANTHROPIC_AUTH_TOKEN`                         | Valoare personalizată pentru header-ul `Authorization` (valoarea setată aici va fi prefixată cu `Bearer `)                                                                                                                                                                                                                                                                                                                                                                                             |
+| `ANTHROPIC_MODEL`                              | Numele setării de model de folosit (vezi [Configurare model](/docs/model-config#environment-variables))                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `CLAUDE_CODE_USE_BEDROCK`                      | Folosește [Bedrock](/docs/amazon-bedrock)                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `CLAUDE_CODE_USE_VERTEX`                       | Folosește [Vertex](/docs/google-vertex-ai)                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `CLAUDE_CODE_USE_FOUNDRY`                      | Folosește [Microsoft Foundry](/docs/microsoft-foundry)                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `CLAUDE_CODE_DISABLE_AUTO_MEMORY`              | Setează pe `1` pentru a dezactiva [memoria automată](/docs/memory#auto-memory). Setează pe `0` pentru a forța pornirea memoriei automate în timpul lansării treptate                                                                                                                                                                                                                                                                                                                                      |
+| `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`     | Echivalent cu setarea `DISABLE_AUTOUPDATER`, `DISABLE_BUG_COMMAND`, `DISABLE_ERROR_REPORTING` și `DISABLE_TELEMETRY`                                                                                                                                                                                                                                                                                                                                                                                  |
+| `CLAUDE_CODE_MAX_OUTPUT_TOKENS`                | Setează numărul maxim de token-uri de output pentru majoritatea request-urilor. Implicit: 32.000. Maxim: 64.000                                                                                                                                                                                                                                                                                                                                                                                        |
+| `MAX_MCP_OUTPUT_TOKENS`                        | Numărul maxim de token-uri permise în răspunsurile tool-urilor MCP (implicit: 25000)                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `MCP_TIMEOUT`                                  | Timeout în milisecunde pentru pornirea serverului MCP                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `DISABLE_AUTOUPDATER`                          | Setează pe `1` pentru a dezactiva actualizările automate                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `DISABLE_TELEMETRY`                            | Setează pe `1` pentru a renunța la telemetria Statsig                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `HTTP_PROXY`                                   | Specifică serverul proxy HTTP pentru conexiuni de rețea                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `HTTPS_PROXY`                                  | Specifică serverul proxy HTTPS pentru conexiuni de rețea                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+
+Pentru lista completă a variabilelor de mediu, consultă documentația originală în engleză deoarece lista este foarte extinsă și conține în principal chei tehnice care rămân neschimbate.
+
+## Tool-uri disponibile pentru Claude
+
+Claude Code are acces la un set de tool-uri puternice care îl ajută să înțeleagă și să modifice codebase-ul tău:
+
+| Tool                | Descriere                                                                                                                                                                                                                                                                                                                                                                   | Permisiune necesară |
+| :------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------ |
+| **AskUserQuestion** | Pune întrebări cu alegere multiplă pentru a aduna cerințe sau a clarifica ambiguități                                                                                                                                                                                                                                                                                        | Nu                  |
+| **Bash**            | Execută comenzi shell în mediul tău (vezi [Comportamentul tool-ului Bash](#comportamentul-tool-ului-bash) mai jos)                                                                                                                                                                                                                                                           | Da                  |
+| **TaskOutput**      | Recuperează output-ul unui task din fundal (shell bash sau subagent)                                                                                                                                                                                                                                                                                                         | Nu                  |
+| **Edit**            | Face editări specifice în fișiere                                                                                                                                                                                                                                                                                                                                            | Da                  |
+| **ExitPlanMode**    | Solicită utilizatorului să iasă din modul plan și să înceapă codarea                                                                                                                                                                                                                                                                                                         | Da                  |
+| **Glob**            | Găsește fișiere pe baza potrivirii de pattern-uri                                                                                                                                                                                                                                                                                                                            | Nu                  |
+| **Grep**            | Caută pattern-uri în conținutul fișierelor                                                                                                                                                                                                                                                                                                                                   | Nu                  |
+| **KillShell**       | Oprește un shell bash din fundal după ID-ul său                                                                                                                                                                                                                                                                                                                              | Nu                  |
+| **MCPSearch**       | Caută și încarcă tool-uri MCP când [căutarea de tool-uri](/docs/mcp#scale-with-mcp-tool-search) este activată                                                                                                                                                                                                                                                                  | Nu                  |
+| **NotebookEdit**    | Modifică celule din notebook-uri Jupyter                                                                                                                                                                                                                                                                                                                                     | Da                  |
+| **Read**            | Citește conținutul fișierelor                                                                                                                                                                                                                                                                                                                                                | Nu                  |
+| **Skill**           | Execută un [skill](/docs/skills#control-who-invokes-a-skill) în conversația principală                                                                                                                                                                                                                                                                                         | Da                  |
+| **Task**            | Rulează un sub-agent pentru a gestiona task-uri complexe, multi-pas                                                                                                                                                                                                                                                                                                          | Nu                  |
+| **TaskCreate**      | Creează un task nou în lista de task-uri                                                                                                                                                                                                                                                                                                                                     | Nu                  |
+| **TaskGet**         | Recuperează detalii complete pentru un task specific                                                                                                                                                                                                                                                                                                                          | Nu                  |
+| **TaskList**        | Listează toate task-urile cu starea lor curentă                                                                                                                                                                                                                                                                                                                               | Nu                  |
+| **TaskUpdate**      | Actualizează starea, dependențele, detaliile task-urilor sau le șterge                                                                                                                                                                                                                                                                                                       | Nu                  |
+| **WebFetch**        | Descarcă conținut de la un URL specificat                                                                                                                                                                                                                                                                                                                                    | Da                  |
+| **WebSearch**       | Efectuează căutări web cu filtrare pe domenii                                                                                                                                                                                                                                                                                                                                | Da                  |
+| **Write**           | Creează sau suprascrie fișiere                                                                                                                                                                                                                                                                                                                                               | Da                  |
+| **LSP**             | Inteligență de cod prin servere de limbaj. Raportează erori de tip și avertismente automat după editarea fișierelor. Suportă și operațiuni de navigare: salt la definiții, găsirea referințelor, informații despre tipuri, listarea simbolurilor, găsirea implementărilor, trasarea ierarhiilor de apeluri. Necesită un [plugin de inteligență de cod](/docs/discover-plugins#code-intelligence) și binarul serverului de limbaj | Nu                  |
+
+Regulile de permisiuni pot fi configurate folosind `/allowed-tools` sau în [setările de permisiuni](/docs/settings#available-settings). De asemenea vezi [Reguli de permisiuni specifice tool-urilor](/docs/permissions#tool-specific-permission-rules).
+
+### Comportamentul tool-ului Bash
+
+Tool-ul Bash execută comenzi shell cu următorul comportament de persistență:
+
+* **Directorul de lucru persistă**: Când Claude schimbă directorul de lucru (de exemplu, `cd /path/to/dir`), comenzile Bash ulterioare se vor executa în acel director. Poți folosi `CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR=1` pentru a reseta la directorul proiectului după fiecare comandă.
+* **Variabilele de mediu NU persistă**: Variabilele de mediu setate într-o comandă Bash (de exemplu, `export MY_VAR=value`) **nu** sunt disponibile în comenzile Bash ulterioare. Fiecare comandă Bash rulează într-un mediu shell proaspăt.
+
+Pentru a face variabilele de mediu disponibile în comenzile Bash, ai **trei opțiuni**:
+
+**Opțiunea 1: Activează mediul înainte de a porni Claude Code** (cea mai simplă abordare)
+
+Activează mediul tău virtual în terminal înainte de a lansa Claude Code:
+
+```bash 
+conda activate myenv
+# sau: source /path/to/venv/bin/activate
+claude
+```
+
+**Opțiunea 2: Setează CLAUDE\_ENV\_FILE înainte de a porni Claude Code** (configurare persistentă de mediu)
+
+Exportă calea către un script shell care conține configurarea mediului tău:
+
+```bash 
+export CLAUDE_ENV_FILE=/path/to/env-setup.sh
+claude
+```
+
+**Opțiunea 3: Folosește un hook SessionStart** (configurare specifică proiectului)
+
+Configurează în `.claude/settings.json`:
+
+```json 
+{
+  "hooks": {
+    "SessionStart": [{
+      "matcher": "startup",
+      "hooks": [{
+        "type": "command",
+        "command": "echo 'conda activate myenv' >> \"$CLAUDE_ENV_FILE\""
+      }]
+    }]
+  }
+}
+```
+
+Vezi [hook-uri SessionStart](/docs/hooks#persist-environment-variables) pentru mai multe detalii despre Opțiunea 3.
+
+### Extinderea tool-urilor cu hook-uri
+
+Poți rula comenzi personalizate înainte sau după ce orice tool se execută folosind [hook-uri Claude Code](/docs/hooks-guide).
+
+De exemplu, ai putea rula automat un formator Python după ce Claude modifică fișiere Python, sau preveni modificări la fișierele de configurare de producție blocând operațiunile Write pe anumite căi.
+
+## Vezi și
+
+* [Permisiuni](/docs/permissions): sistemul de permisiuni, sintaxa regulilor, pattern-uri specifice tool-urilor și politici gestionate
+* [Autentificare](/docs/authentication): configurarea accesului utilizatorilor la Claude Code
+* [Troubleshooting](/docs/troubleshooting): soluții pentru probleme comune de configurare

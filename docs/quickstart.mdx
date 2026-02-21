@@ -1,0 +1,332 @@
+---
+title: "Quickstart"
+description: "Bun venit în Claude Code!"
+---
+
+Acest ghid de quickstart te va ajuta să folosești asistență de programare bazată pe AI în doar câteva minute. La final, vei înțelege cum să folosești Claude Code pentru task-uri comune de development.
+
+## Înainte de a începe
+
+Asigură-te că ai:
+
+* Un terminal sau command prompt deschis
+* Un proiect de cod cu care să lucrezi
+* Un [abonament Claude](https://claude.com/pricing) (Pro, Max, Teams sau Enterprise), un cont [Claude Console](https://console.anthropic.com/) sau acces printr-un [provider cloud suportat](/docs/third-party-integrations)
+
+<Note>
+  Acest ghid acoperă CLI-ul de terminal. Claude Code este disponibil și pe [web](https://claude.ai/code), ca [aplicație desktop](/docs/desktop), în [VS Code](/docs/vs-code) și [IDE-uri JetBrains](/docs/jetbrains), în [Slack](/docs/slack) și în CI/CD cu [GitHub Actions](/docs/github-actions) și [GitLab](/docs/gitlab-ci-cd). Vezi [toate interfețele](/docs/overview#use-claude-code-everywhere).
+</Note>
+
+## Pasul 1: Instalează Claude Code
+
+Pentru a instala Claude Code, folosește una din următoarele metode:
+
+<Tabs>
+  <Tab title="Native Install (Recommended)">
+    **macOS, Linux, WSL:**
+
+    ```bash 
+    curl -fsSL https://claude.ai/install.sh | bash
+    ```
+
+    **Windows PowerShell:**
+
+    ```powershell 
+    irm https://claude.ai/install.ps1 | iex
+    ```
+
+    **Windows CMD:**
+
+    ```batch 
+    curl -fsSL https://claude.ai/install.cmd -o install.cmd && install.cmd && del install.cmd
+    ```
+
+    <Info>
+      Instalările native se actualizează automat în fundal pentru a te menține pe ultima versiune.
+    </Info>
+  </Tab>
+
+  <Tab title="Homebrew">
+    ```sh 
+    brew install --cask claude-code
+    ```
+
+    <Info>
+      Instalările prin Homebrew nu se actualizează automat. Rulează `brew upgrade claude-code` periodic pentru a obține cele mai noi feature-uri și fix-uri de securitate.
+    </Info>
+  </Tab>
+
+  <Tab title="WinGet">
+    ```powershell 
+    winget install Anthropic.ClaudeCode
+    ```
+
+    <Info>
+      Instalările prin WinGet nu se actualizează automat. Rulează `winget upgrade Anthropic.ClaudeCode` periodic pentru a obține cele mai noi feature-uri și fix-uri de securitate.
+    </Info>
+  </Tab>
+</Tabs>
+
+## Pasul 2: Autentifică-te în cont
+
+Claude Code necesită un cont pentru utilizare. Când pornești o sesiune interactivă cu comanda `claude`, va trebui să te autentifici:
+
+```bash 
+claude
+# Vei fi rugat să te autentifici la prima utilizare
+```
+
+```bash 
+/login
+# Urmează instrucțiunile pentru a te autentifica cu contul tău
+```
+
+Te poți autentifica folosind oricare din aceste tipuri de cont:
+
+* [Claude Pro, Max, Teams sau Enterprise](https://claude.com/pricing) (recomandat)
+* [Claude Console](https://console.anthropic.com/) (acces API cu credite preplătite). La prima autentificare, un workspace „Claude Code" este creat automat în Console pentru urmărirea centralizată a costurilor.
+* [Amazon Bedrock, Google Vertex AI sau Microsoft Foundry](/docs/third-party-integrations) (provideri cloud enterprise)
+
+Odată autentificat, credențialele tale sunt salvate și nu va trebui să te autentifici din nou. Pentru a schimba contul mai târziu, folosește comanda `/login`.
+
+## Pasul 3: Pornește prima sesiune
+
+Deschide terminalul în orice director de proiect și pornește Claude Code:
+
+```bash 
+cd /path/to/your/project
+claude
+```
+
+Vei vedea ecranul de bun venit Claude Code cu informații despre sesiune, conversații recente și ultimele actualizări. Scrie `/help` pentru comenzile disponibile sau `/resume` pentru a continua o conversație anterioară.
+
+<Tip>
+  După autentificare (Pasul 2), credențialele tale sunt stocate pe sistem. Află mai multe în [Gestionarea credențialelor](/docs/authentication#credential-management).
+</Tip>
+
+## Pasul 4: Pune prima întrebare
+
+Hai să începem cu înțelegerea codebase-ului tău. Încearcă una din aceste comenzi:
+
+```
+what does this project do?
+```
+
+Claude va analiza fișierele tale și va oferi un sumar. Poți pune și întrebări mai specifice:
+
+```
+what technologies does this project use?
+```
+
+```
+where is the main entry point?
+```
+
+```
+explain the folder structure
+```
+
+Poți să îl întrebi pe Claude și despre propriile capabilități:
+
+```
+what can Claude Code do?
+```
+
+```
+how do I create custom skills in Claude Code?
+```
+
+```
+can Claude Code work with Docker?
+```
+
+<Note>
+  Claude Code îți citește fișierele după necesitate - nu trebuie să adaugi context manual. Claude are acces și la propria documentație și poate răspunde la întrebări despre feature-urile și capabilitățile sale.
+</Note>
+
+## Pasul 5: Fă prima modificare de cod
+
+Acum hai să punem Claude Code să scrie cod efectiv. Încearcă un task simplu:
+
+```
+add a hello world function to the main file
+```
+
+Claude Code va:
+
+1. Găsi fișierul potrivit
+2. Îți arăta modificările propuse
+3. Cere aprobarea ta
+4. Face editarea
+
+<Note>
+  Claude Code cere întotdeauna permisiunea înainte de a modifica fișiere. Poți aproba modificări individual sau activa modul „Accept all" pentru o sesiune.
+</Note>
+
+## Pasul 6: Folosește Git cu Claude Code
+
+Claude Code face operațiunile Git conversaționale:
+
+```
+what files have I changed?
+```
+
+```
+commit my changes with a descriptive message
+```
+
+Poți solicita și operațiuni Git mai complexe:
+
+```
+create a new branch called feature/quickstart
+```
+
+```
+show me the last 5 commits
+```
+
+```
+help me resolve merge conflicts
+```
+
+## Pasul 7: Repară un bug sau adaugă un feature
+
+Claude este priceput la debugging și implementarea de feature-uri.
+
+Descrie ce vrei în limbaj natural:
+
+```
+add input validation to the user registration form
+```
+
+Sau repară probleme existente:
+
+```
+there's a bug where users can submit empty forms - fix it
+```
+
+Claude Code va:
+
+* Localiza codul relevant
+* Înțelege contextul
+* Implementa o soluție
+* Rula testele dacă sunt disponibile
+
+## Pasul 8: Încearcă și alte workflow-uri comune
+
+Există mai multe moduri de a lucra cu Claude:
+
+**Refactorizare cod**
+
+```
+refactor the authentication module to use async/await instead of callbacks
+```
+
+**Scriere teste**
+
+```
+write unit tests for the calculator functions
+```
+
+**Actualizare documentație**
+
+```
+update the README with installation instructions
+```
+
+**Code review**
+
+```
+review my changes and suggest improvements
+```
+
+<Tip>
+  **Reține**: Claude Code e un pair programmer AI. Vorbește-i cum ai vorbi unui coleg de încredere - descrie ce vrei să realizezi, și te va ajuta să ajungi acolo.
+</Tip>
+
+## Comenzi esențiale
+
+Iată cele mai importante comenzi pentru utilizarea zilnică:
+
+| Comandă             | Ce face                                                | Exemplu                             |
+| ------------------- | ------------------------------------------------------ | ----------------------------------- |
+| `claude`            | Pornește modul interactiv                              | `claude`                            |
+| `claude "task"`     | Rulează un task unic                                   | `claude "fix the build error"`      |
+| `claude -p "query"` | Rulează un query și iese                  | `claude -p "explain this function"` |
+| `claude -c`         | Continuă cea mai recentă conversație din directorul curent | `claude -c`                     |
+| `claude -r`         | Reia o conversație anterioară                          | `claude -r`                         |
+| `claude commit`     | Creează un commit Git                                  | `claude commit`                     |
+| `/clear`            | Șterge istoricul conversației                          | `/clear`                            |
+| `/help`             | Arată comenzile disponibile                            | `/help`                             |
+| `exit` sau Ctrl+C   | Ieși din Claude Code                                  | `exit`                              |
+
+Vezi [referința CLI](/docs/cli-reference) pentru o listă completă de comenzi.
+
+## Sfaturi pro pentru începători
+
+Pentru mai multe, vezi [bune practici](/docs/best-practices) și [workflow-uri comune](/docs/common-workflows).
+
+<AccordionGroup>
+  <Accordion title="Fii specific cu cererile tale">
+    În loc de: „fix the bug"
+
+    Încearcă: „fix the login bug where users see a blank screen after entering wrong credentials"
+  </Accordion>
+
+  <Accordion title="Folosește instrucțiuni pas cu pas">
+    Împarte task-urile complexe în pași:
+
+    ```
+    1. create a new database table for user profiles
+    2. create an API endpoint to get and update user profiles
+    3. build a webpage that allows users to see and edit their information
+    ```
+  </Accordion>
+
+  <Accordion title="Lasă-l pe Claude să exploreze mai întâi">
+    Înainte de a face modificări, lasă-l pe Claude să-ți înțeleagă codul:
+
+    ```
+    analyze the database schema
+    ```
+
+    ```
+    build a dashboard showing products that are most frequently returned by our UK customers
+    ```
+  </Accordion>
+
+  <Accordion title="Economisește timp cu shortcut-uri">
+    * Apasă `?` pentru a vedea toate shortcut-urile de tastatură disponibile
+    * Folosește Tab pentru autocompletarea comenzilor
+    * Apasă ↑ pentru istoricul comenzilor
+    * Scrie `/` pentru a vedea toate comenzile și skill-urile
+  </Accordion>
+</AccordionGroup>
+
+## Ce urmează?
+
+Acum că ai învățat bazele, explorează feature-uri mai avansate:
+
+<CardGroup cols={2}>
+  <Card title="Cum funcționează Claude Code" icon="microchip" href="/en/how-claude-code-works">
+    Înțelege bucla agentică, tool-urile integrate și cum interacționează Claude Code cu proiectul tău
+  </Card>
+
+  <Card title="Bune practici" icon="star" href="/en/best-practices">
+    Obține rezultate mai bune cu prompting eficient și configurarea proiectului
+  </Card>
+
+  <Card title="Workflow-uri comune" icon="graduation-cap" href="/en/common-workflows">
+    Ghiduri pas cu pas pentru task-uri comune
+  </Card>
+
+  <Card title="Extinde Claude Code" icon="puzzle-piece" href="/en/features-overview">
+    Personalizează cu CLAUDE.md, skill-uri, hooks, MCP și altele
+  </Card>
+</CardGroup>
+
+## Obținerea de ajutor
+
+* **În Claude Code**: Scrie `/help` sau întreabă „how do I..."
+* **Documentație**: Ești aici! Navighează celelalte ghiduri
+* **Comunitate**: Alătură-te [Discord-ului](https://www.anthropic.com/discord) nostru pentru sfaturi și suport

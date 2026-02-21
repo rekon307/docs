@@ -1,0 +1,382 @@
+---
+title: "Orchestrează echipe de sesiuni Claude Code"
+description: "Coordonează mai multe instanțe Claude Code care lucrează împreună ca o echipă, cu sarcini partajate, mesaje între agenți și management centralizat."
+---
+
+<Warning>
+  Agent teams sunt experimentale și dezactivate implicit. Activează-le adăugând `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` în [settings.json](/docs/settings) sau mediu. Agent teams au [limitări cunoscute](#limitations) privind reluarea sesiunilor, coordonarea sarcinilor și comportamentul la închidere.
+</Warning>
+
+Agent teams îți permit să coordonezi mai multe instanțe Claude Code care lucrează împreună. O sesiune acționează ca liderul echipei, coordonând munca, atribuind sarcini și sintetizând rezultatele. Colegii de echipă lucrează independent, fiecare în propria fereastră de context, și comunică direct între ei.
+
+Spre deosebire de [subagent](/docs/sub-agents), care rulează în cadrul unei singure sesiuni și pot returna rezultatul doar agentului principal, poți de asemenea interacționa cu colegii individuali direct fără a trece prin lider.
+
+Această pagină acoperă:
+
+* [Când să folosești agent teams](#when-to-use-agent-teams), inclusiv cele mai bune cazuri de utilizare și cum se compară cu subagent
+* [Pornirea unei echipe](#start-your-first-agent-team)
+* [Controlul colegilor de echipă](#control-your-agent-team), inclusiv modurile de afișare, atribuirea sarcinilor și delegarea
+* [Practici recomandate pentru lucru paralel](#best-practices)
+
+## Când să folosești agent teams
+
+Agent teams sunt cele mai eficiente pentru sarcini unde explorarea paralelă aduce valoare reală. Consultă [exemple de cazuri de utilizare](#use-case-examples) pentru scenarii complete. Cele mai potrivite cazuri de utilizare sunt:
+
+* **Cercetare și revizuire**: mai mulți colegi pot investiga diferite aspecte ale unei probleme simultan, apoi partaja și contesta descoperirile celorlalți
+* **Module sau feature-uri noi**: colegii pot deține fiecare o parte separată fără să interfere între ei
+* **Debugging cu ipoteze concurente**: colegii testează teorii diferite în paralel și converg pe răspuns mai rapid
+* **Coordonare cross-layer**: modificări care acoperă frontend, backend și teste, fiecare deținute de un coleg diferit
+
+Agent teams adaugă overhead de coordonare și consumă semnificativ mai multe token-uri decât o singură sesiune. Funcționează cel mai bine când colegii pot opera independent. Pentru sarcini secvențiale, editări pe același fișier sau lucru cu multe dependențe, o singură sesiune sau [subagent](/docs/sub-agents) sunt mai eficiente.
+
+### Comparare cu subagent
+
+Atât agent teams cât și [subagent](/docs/sub-agents) îți permit să paralelizezi lucrul, dar funcționează diferit. Alege pe baza dacă lucrătorii trebuie să comunice între ei:
+
+<Frame caption="Subagent raportează doar rezultate înapoi agentului principal și nu comunică niciodată între ei. În agent teams, colegii partajează o listă de sarcini, își preiau lucru și comunică direct între ei.">
+  <img src="https://mintcdn.com/claude-code/nsvRFSDNfpSU5nT7/images/subagents-vs-agent-teams-light.png?fit=max&auto=format&n=nsvRFSDNfpSU5nT7&q=85&s=2f8db9b4f3705dd3ab931fbe2d96e42a" className="dark:hidden" alt="Diagram comparing subagent and agent team architectures. Subagents are spawned by the main agent, do work, and report results back. Agent teams coordinate through a shared task list, with teammates communicating directly with each other." data-og-width="4245" width="4245" data-og-height="1615" height="1615" data-path="images/subagents-vs-agent-teams-light.png" data-optimize="true" data-opv="3" srcset="https://mintcdn.com/claude-code/nsvRFSDNfpSU5nT7/images/subagents-vs-agent-teams-light.png?w=280&fit=max&auto=format&n=nsvRFSDNfpSU5nT7&q=85&s=a2cfe413c2084b477be40ac8723d9d40 280w, https://mintcdn.com/claude-code/nsvRFSDNfpSU5nT7/images/subagents-vs-agent-teams-light.png?w=560&fit=max&auto=format&n=nsvRFSDNfpSU5nT7&q=85&s=c642c09a4c211b10b35eee7d7d0d149f 560w, https://mintcdn.com/claude-code/nsvRFSDNfpSU5nT7/images/subagents-vs-agent-teams-light.png?w=840&fit=max&auto=format&n=nsvRFSDNfpSU5nT7&q=85&s=40d286f77c8a4075346b4fcaa2b36248 840w, https://mintcdn.com/claude-code/nsvRFSDNfpSU5nT7/images/subagents-vs-agent-teams-light.png?w=1100&fit=max&auto=format&n=nsvRFSDNfpSU5nT7&q=85&s=923986caa23c0ef2c27d7e45f4dce6d1 1100w, https://mintcdn.com/claude-code/nsvRFSDNfpSU5nT7/images/subagents-vs-agent-teams-light.png?w=1650&fit=max&auto=format&n=nsvRFSDNfpSU5nT7&q=85&s=17a730a070db6d71d029a98b074c68e8 1650w, https://mintcdn.com/claude-code/nsvRFSDNfpSU5nT7/images/subagents-vs-agent-teams-light.png?w=2500&fit=max&auto=format&n=nsvRFSDNfpSU5nT7&q=85&s=e402533fc9e8b5e8d26a835cc4aa1742 2500w" />
+
+  <img src="https://mintcdn.com/claude-code/nsvRFSDNfpSU5nT7/images/subagents-vs-agent-teams-dark.png?fit=max&auto=format&n=nsvRFSDNfpSU5nT7&q=85&s=d573a037540f2ada6a9ae7d8285b46fd" className="hidden dark:block" alt="Diagram comparing subagent and agent team architectures. Subagents are spawned by the main agent, do work, and report results back. Agent teams coordinate through a shared task list, with teammates communicating directly with each other." data-og-width="4245" width="4245" data-og-height="1615" height="1615" data-path="images/subagents-vs-agent-teams-dark.png" data-optimize="true" data-opv="3" srcset="https://mintcdn.com/claude-code/nsvRFSDNfpSU5nT7/images/subagents-vs-agent-teams-dark.png?w=280&fit=max&auto=format&n=nsvRFSDNfpSU5nT7&q=85&s=06ca5b18b232855acc488357d8d01fa7 280w, https://mintcdn.com/claude-code/nsvRFSDNfpSU5nT7/images/subagents-vs-agent-teams-dark.png?w=560&fit=max&auto=format&n=nsvRFSDNfpSU5nT7&q=85&s=3d34daee83994781eb74b74d1ed511c4 560w, https://mintcdn.com/claude-code/nsvRFSDNfpSU5nT7/images/subagents-vs-agent-teams-dark.png?w=840&fit=max&auto=format&n=nsvRFSDNfpSU5nT7&q=85&s=82ea35ac837de7d674002de69689b9cf 840w, https://mintcdn.com/claude-code/nsvRFSDNfpSU5nT7/images/subagents-vs-agent-teams-dark.png?w=1100&fit=max&auto=format&n=nsvRFSDNfpSU5nT7&q=85&s=3653085214a9fc65d1f589044894a296 1100w, https://mintcdn.com/claude-code/nsvRFSDNfpSU5nT7/images/subagents-vs-agent-teams-dark.png?w=1650&fit=max&auto=format&n=nsvRFSDNfpSU5nT7&q=85&s=8e74b42694e428570e876d34f29e6ad6 1650w, https://mintcdn.com/claude-code/nsvRFSDNfpSU5nT7/images/subagents-vs-agent-teams-dark.png?w=2500&fit=max&auto=format&n=nsvRFSDNfpSU5nT7&q=85&s=3be00c56c6a0dcccbe15640020be0128 2500w" />
+</Frame>
+
+|                   | Subagent                                        | Agent teams                                         |
+| :---------------- | :----------------------------------------------- | :-------------------------------------------------- |
+| **Context**       | Fereastră de context proprie; rezultatele se întorc la apelant | Fereastră de context proprie; complet independenți               |
+| **Comunicare** | Raportează rezultate doar agentului principal       | Colegii comunică direct între ei               |
+| **Coordonare**  | Agentul principal administrează tot lucrul                      | Listă de sarcini partajată cu auto-coordonare             |
+| **Ideal pentru**      | Sarcini focusate unde contează doar rezultatul      | Lucru complex care necesită discuție și colaborare |
+| **Cost token-uri**    | Mai mic: rezultatele sunt sumarizate înapoi în contextul principal   | Mai mare: fiecare coleg e o instanță Claude separată |
+
+Folosește subagent când ai nevoie de task-uri rapide și focusate care returnează rezultatul. Folosește agent teams când colegii trebuie să partajeze descoperiri, să se conteste reciproc și să se coordoneze pe cont propriu.
+
+## Activează agent teams
+
+Agent teams sunt dezactivate implicit. Activează-le setând variabila de mediu `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` la `1`, fie în mediul shell-ului tău, fie prin [settings.json](/docs/settings):
+
+```json settings.json
+{
+  "env": {
+    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"
+  }
+}
+```
+
+## Pornește prima ta echipă de agenți
+
+După activarea agent teams, spune-i lui Claude să creeze o echipă de agenți și descrie sarcina și structura echipei dorită în limbaj natural. Claude creează echipa, lansează colegii și coordonează munca pe baza prompt-ului tău.
+
+Acest exemplu funcționează bine deoarece cele trei roluri sunt independente și pot explora problema fără a aștepta unul după altul:
+
+```
+I'm designing a CLI tool that helps developers track TODO comments across
+their codebase. Create an agent team to explore this from different angles: one
+teammate on UX, one on technical architecture, one playing devil's advocate.
+```
+
+De acolo, Claude creează o echipă cu o [listă de sarcini partajată](/docs/interactive-mode#task-list), lansează colegi pentru fiecare perspectivă, îi pune să exploreze problema, sintetizează descoperirile și încearcă să [curețe echipa](#clean-up-the-team) când termină.
+
+Terminalul liderului listează toți colegii și la ce lucrează. Folosește Shift+Down pentru a cicla prin colegi și a le trimite mesaje direct. După ultimul coleg, Shift+Down revine la lider.
+
+Dacă vrei fiecare coleg în propriul panou split, consultă [Alege un mod de afișare](#choose-a-display-mode).
+
+## Controlează echipa ta de agenți
+
+Spune-i liderului ce vrei în limbaj natural. El gestionează coordonarea echipei, atribuirea sarcinilor și delegarea pe baza instrucțiunilor tale.
+
+### Alege un mod de afișare
+
+Agent teams suportă două moduri de afișare:
+
+* **In-process**: toți colegii rulează în terminalul tău principal. Folosește Shift+Down pentru a cicla prin colegi și tastează pentru a le trimite mesaje direct. Funcționează în orice terminal, nu necesită configurare suplimentară.
+* **Split panes**: fiecare coleg primește propriul panou. Poți vedea output-ul tuturor deodată și da click într-un panou pentru a interacționa direct. Necesită tmux sau iTerm2.
+
+<Note>
+  `tmux` are limitări cunoscute pe anumite sisteme de operare și funcționează tradițional cel mai bine pe macOS. Folosirea `tmux -CC` în iTerm2 este punctul de intrare sugerat în `tmux`.
+</Note>
+
+Implicit este `"auto"`, care folosește split panes dacă rulezi deja în interiorul unei sesiuni tmux, și in-process altfel. Setarea `"tmux"` activează modul split-pane și detectează automat dacă să folosească tmux sau iTerm2 pe baza terminalului tău. Pentru a suprascrie, setează `teammateMode` în [settings.json](/docs/settings):
+
+```json 
+{
+  "teammateMode": "in-process"
+}
+```
+
+Pentru a forța modul in-process pentru o singură sesiune, transmite-l ca flag:
+
+```bash 
+claude --teammate-mode in-process
+```
+
+Modul split-pane necesită fie [tmux](https://github.com/tmux/tmux/wiki) fie iTerm2 cu [CLI-ul `it2`](https://github.com/mkusaka/it2). Pentru a instala manual:
+
+* **tmux**: instalează prin package manager-ul sistemului tău. Consultă [wiki-ul tmux](https://github.com/tmux/tmux/wiki/Installing) pentru instrucțiuni specifice platformei.
+* **iTerm2**: instalează [CLI-ul `it2`](https://github.com/mkusaka/it2), apoi activează Python API în **iTerm2 → Settings → General → Magic → Enable Python API**.
+
+### Specifică colegii și modelele
+
+Claude decide numărul de colegi de lansat pe baza sarcinii, sau poți specifica exact ce dorești:
+
+```
+Create a team with 4 teammates to refactor these modules in parallel.
+Use Sonnet for each teammate.
+```
+
+### Cere aprobare de plan de la colegi
+
+Pentru sarcini complexe sau riscante, poți cere colegilor să planifice înainte de a implementa. Colegul lucrează în mod plan read-only până când liderul îi aprobă abordarea:
+
+```
+Spawn an architect teammate to refactor the authentication module.
+Require plan approval before they make any changes.
+```
+
+Când un coleg termină de planificat, trimite o cerere de aprobare a planului liderului. Liderul revizuiește planul și fie îl aprobă, fie îl respinge cu feedback. Dacă e respins, colegul rămâne în modul plan, revizuiește pe baza feedback-ului și retrimite. Odată aprobat, colegul iese din modul plan și începe implementarea.
+
+Liderul ia decizii de aprobare autonom. Pentru a influența judecata liderului, dă-i criterii în prompt-ul tău, precum „only approve plans that include test coverage" sau „reject plans that modify the database schema."
+
+### Vorbește cu colegii direct
+
+Fiecare coleg este o sesiune Claude Code completă și independentă. Poți trimite mesaje oricărui coleg direct pentru a da instrucțiuni suplimentare, a pune întrebări de follow-up sau a redirecționa abordarea.
+
+* **Mod in-process**: folosește Shift+Down pentru a cicla prin colegi, apoi tastează pentru a le trimite un mesaj. Apasă Enter pentru a vizualiza sesiunea unui coleg, apoi Escape pentru a-i întrerupe tura curentă. Apasă Ctrl+T pentru a comuta lista de sarcini.
+* **Mod split-pane**: click în panoul unui coleg pentru a interacționa cu sesiunea lui direct. Fiecare coleg are vizualizare completă a propriului terminal.
+
+### Atribuie și preia sarcini
+
+Lista de sarcini partajată coordonează munca în echipă. Liderul creează sarcini și colegii lucrează la ele. Sarcinile au trei stări: pending, in progress și completed. Sarcinile pot depinde de alte sarcini: o sarcină pending cu dependențe nerezolvate nu poate fi preluată până nu sunt completate acele dependențe.
+
+Liderul poate atribui sarcini explicit, sau colegii pot prelua automat sarcini:
+
+* **Liderul atribuie**: spune-i liderului ce sarcină să dea cărui coleg
+* **Preluare automată**: după terminarea unei sarcini, un coleg preia următoarea sarcină neatribuită și neblocată pe cont propriu
+
+Preluarea sarcinilor folosește file locking pentru a preveni race conditions când mai mulți colegi încearcă să preia aceeași sarcină simultan.
+
+### Oprește colegii
+
+Pentru a încheia corect sesiunea unui coleg:
+
+```
+Ask the researcher teammate to shut down
+```
+
+Liderul trimite o cerere de oprire. Colegul poate aproba, ieșind corect, sau respinge cu o explicație.
+
+### Curăță echipa
+
+Când ai terminat, cere-i liderului să curețe:
+
+```
+Clean up the team
+```
+
+Aceasta elimină resursele partajate ale echipei. Când liderul rulează cleanup, verifică dacă sunt colegi activi și eșuează dacă vreunul încă rulează, deci oprește-i mai întâi.
+
+<Warning>
+  Folosește întotdeauna liderul pentru a curăța. Colegii nu ar trebui să ruleze cleanup deoarece contextul lor de echipă poate să nu se rezolve corect, lăsând potențial resurse într-o stare inconsistentă.
+</Warning>
+
+### Impune porți de calitate cu hooks
+
+Folosește [hooks](/docs/hooks) pentru a impune reguli când colegii termină lucrul sau sarcinile sunt completate:
+
+* [`TeammateIdle`](/docs/hooks#teammateidle): rulează când un coleg este pe cale să intre în standby. Iese cu codul 2 pentru a trimite feedback și a ține colegul la lucru.
+* [`TaskCompleted`](/docs/hooks#taskcompleted): rulează când o sarcină este pe cale să fie marcată completă. Iese cu codul 2 pentru a preveni completarea și a trimite feedback.
+
+## Cum funcționează agent teams
+
+Această secțiune acoperă arhitectura și mecanica din spatele agent teams. Dacă vrei să începi să le folosești, consultă [Controlează echipa ta de agenți](#control-your-agent-team) de mai sus.
+
+### Cum pornește Claude agent teams
+
+Există două moduri în care sunt pornite agent teams:
+
+* **Tu ceri o echipă**: dai lui Claude o sarcină care beneficiază de lucru paralel și ceri explicit o echipă de agenți. Claude creează una pe baza instrucțiunilor tale.
+* **Claude propune o echipă**: dacă Claude determină că sarcina ta ar beneficia de lucru paralel, poate sugera crearea unei echipe. Tu confirmi înainte de a proceda.
+
+În ambele cazuri, tu rămâi în control. Claude nu va crea o echipă fără aprobarea ta.
+
+### Arhitectură
+
+O echipă de agenți constă din:
+
+| Componentă     | Rol                                                                                       |
+| :------------ | :----------------------------------------------------------------------------------------- |
+| **Lider echipă** | Sesiunea principală Claude Code care creează echipa, lansează colegii și coordonează munca |
+| **Colegi** | Instanțe Claude Code separate care lucrează fiecare la sarcinile atribuite                            |
+| **Lista de sarcini** | Listă partajată de elemente de lucru pe care colegii le preiau și completează                                |
+| **Inbox**   | Sistem de mesagerie pentru comunicarea între agenți                                          |
+
+Consultă [Alege un mod de afișare](#choose-a-display-mode) pentru opțiunile de configurare a afișării. Mesajele colegilor ajung la lider automat.
+
+Sistemul administrează dependențele sarcinilor automat. Când un coleg completează o sarcină de care depind alte sarcini, sarcinile blocate se deblochează fără intervenție manuală.
+
+Echipele și sarcinile sunt stocate local:
+
+* **Configurare echipă**: `~/.claude/teams/{team-name}/config.json`
+* **Lista de sarcini**: `~/.claude/tasks/{team-name}/`
+
+Configurarea echipei conține un array `members` cu numele, ID-ul de agent și tipul de agent al fiecărui coleg. Colegii pot citi acest fișier pentru a descoperi alți membri ai echipei.
+
+### Permisiuni
+
+Colegii pornesc cu setările de permisiune ale liderului. Dacă liderul rulează cu `--dangerously-skip-permissions`, toți colegii fac la fel. După lansare, poți schimba modurile colegilor individuali, dar nu poți seta moduri per coleg la momentul lansării.
+
+### Context și comunicare
+
+Fiecare coleg are propria fereastră de context. La lansare, un coleg încarcă același context de proiect ca o sesiune obișnuită: CLAUDE.md, servere MCP și skills. Primește de asemenea prompt-ul de lansare de la lider. Istoricul conversației liderului nu se transferă.
+
+**Cum partajează informații colegii:**
+
+* **Livrare automată de mesaje**: când colegii trimit mesaje, acestea sunt livrate automat destinatarilor. Liderul nu trebuie să verifice manual actualizări.
+* **Notificări de standby**: când un coleg termină și se oprește, notifică automat liderul.
+* **Lista de sarcini partajată**: toți agenții pot vedea statusul sarcinilor și prelua lucru disponibil.
+
+**Mesageria colegilor:**
+
+* **message**: trimite un mesaj unui singur coleg specific
+* **broadcast**: trimite tuturor colegilor simultan. Folosește cu moderație, deoarece costurile cresc cu dimensiunea echipei.
+
+### Consum de token-uri
+
+Agent teams consumă semnificativ mai multe token-uri decât o singură sesiune. Fiecare coleg are propria fereastră de context, iar consumul de token-uri crește cu numărul de colegi activi. Pentru cercetare, revizuire și feature-uri noi, token-urile extra merită de obicei. Pentru sarcini de rutină, o singură sesiune e mai eficientă din punct de vedere al costurilor. Consultă [costurile token-urilor agent teams](/docs/costs#agent-team-token-costs) pentru ghidaj de consum.
+
+## Exemple de cazuri de utilizare
+
+Aceste exemple arată cum gestionează agent teams sarcini unde explorarea paralelă aduce valoare.
+
+### Rulează o revizuire de cod paralelă
+
+Un singur reviewer tinde să se concentreze pe un singur tip de problemă pe rând. Împărțirea criteriilor de revizuire în domenii independente înseamnă că securitatea, performanța și acoperirea de teste primesc toată atenția riguroasă simultan. Prompt-ul atribuie fiecărui coleg o perspectivă distinctă pentru a nu se suprapune:
+
+```
+Create an agent team to review PR #142. Spawn three reviewers:
+- One focused on security implications
+- One checking performance impact
+- One validating test coverage
+Have them each review and report findings.
+```
+
+Fiecare reviewer lucrează pe același PR dar aplică un filtru diferit. Liderul sintetizează descoperirile din toate cele trei după ce termină.
+
+### Investighează cu ipoteze concurente
+
+Când cauza rădăcină e neclară, un singur agent tinde să găsească o explicație plauzibilă și să se oprească din căutat. Prompt-ul combate asta făcându-i pe colegi să se conteste reciproc: treaba fiecăruia nu este doar să-și investigheze propria teorie ci și să le conteste pe ale celorlalți.
+
+```
+Users report the app exits after one message instead of staying connected.
+Spawn 5 agent teammates to investigate different hypotheses. Have them talk to
+each other to try to disprove each other's theories, like a scientific
+debate. Update the findings doc with whatever consensus emerges.
+```
+
+Structura de dezbatere e elementul esențial aici. Investigația secvențială suferă de ancorare: odată ce o teorie e explorată, investigația ulterioară e influențată în favoarea ei.
+
+Cu mai mulți investigatori independenți care încearcă activ să se infirme reciproc, teoria care supraviețuiește are șanse mult mai mari să fie cauza rădăcină reală.
+
+## Practici recomandate
+
+### Oferă colegilor suficient context
+
+Colegii încarcă automat contextul proiectului — inclusiv CLAUDE.md, servere MCP și skills — dar nu moștenesc istoricul conversației liderului. Consultă [Context și comunicare](#context-and-communication) pentru detalii. Include detalii specifice sarcinii în prompt-ul de lansare:
+
+```
+Spawn a security reviewer teammate with the prompt: "Review the authentication module
+at src/auth/ for security vulnerabilities. Focus on token handling, session
+management, and input validation. The app uses JWT tokens stored in
+httpOnly cookies. Report any issues with severity ratings."
+```
+
+### Dimensionează sarcinile corespunzător
+
+* **Prea mici**: overhead-ul de coordonare depășește beneficiul
+* **Prea mari**: colegii lucrează prea mult fără sincronizări, crescând riscul de efort irosit
+* **Dimensionate corect**: unități autonome care produc un deliverable clar, precum o funcție, un fișier de test sau o revizuire
+
+<Tip>
+  Liderul împarte munca în sarcini și le atribuie colegilor automat. Dacă nu creează suficiente sarcini, cere-i să împartă munca în bucăți mai mici. Având 5-6 sarcini per coleg menține pe toată lumea productivă și permite liderului să reatribuie lucru dacă cineva se blochează.
+</Tip>
+
+### Așteaptă ca colegii să termine
+
+Uneori liderul începe să implementeze sarcini el însuși în loc să aștepte colegii. Dacă observi asta:
+
+```
+Wait for your teammates to complete their tasks before proceeding
+```
+
+### Începe cu cercetare și revizuire
+
+Dacă ești nou la agent teams, începe cu sarcini care au limite clare și nu necesită scrierea de cod: revizuirea unui PR, cercetarea unei library sau investigarea unui bug. Aceste sarcini demonstrează valoarea explorării paralele fără provocările de coordonare care vin cu implementarea paralelă.
+
+### Evită conflictele de fișiere
+
+Doi colegi care editează același fișier duc la suprascrierea. Împarte munca astfel încât fiecare coleg să dețină un set diferit de fișiere.
+
+### Monitorizează și redirectează
+
+Verifică progresul colegilor, redirecționează abordările care nu funcționează și sintetizează descoperirile pe măsură ce apar. Lăsarea unei echipe să ruleze nesupravegheat prea mult timp crește riscul de efort irosit.
+
+## Troubleshooting
+
+### Colegii nu apar
+
+Dacă colegii nu apar după ce ceri lui Claude să creeze o echipă:
+
+* În modul in-process, colegii pot rula deja dar să nu fie vizibili. Apasă Shift+Down pentru a cicla prin colegii activi.
+* Verifică dacă sarcina pe care ai dat-o lui Claude era suficient de complexă pentru a justifica o echipă. Claude decide dacă să lanseze colegi pe baza sarcinii.
+* Dacă ai cerut explicit split panes, asigură-te că tmux e instalat și disponibil în PATH-ul tău:
+  ```bash 
+  which tmux
+  ```
+* Pentru iTerm2, verifică dacă CLI-ul `it2` e instalat și Python API e activat în preferințele iTerm2.
+
+### Prea multe prompt-uri de permisiune
+
+Cererile de permisiune ale colegilor ajung la lider, ceea ce poate crea fricțiune. Pre-aprobă operațiunile frecvente în [setările de permisiuni](/docs/permissions) înainte de a lansa colegii pentru a reduce întreruperile.
+
+### Colegii se opresc la erori
+
+Colegii se pot opri după ce întâlnesc erori în loc să recupereze. Verifică output-ul lor folosind Shift+Down în modul in-process sau dând click pe panou în modul split, apoi fie:
+
+* Oferă-le instrucțiuni suplimentare direct
+* Lansează un coleg înlocuitor pentru a continua munca
+
+### Liderul se oprește înainte să fie gata lucrul
+
+Liderul poate decide că echipa a terminat înainte ca toate sarcinile să fie de fapt complete. Dacă se întâmplă asta, spune-i să continue. Poți de asemenea să-i spui liderului să aștepte ca colegii să termine înainte de a proceda dacă începe să facă lucru în loc de a delega.
+
+### Sesiuni tmux orfane
+
+Dacă o sesiune tmux persistă după ce echipa se termină, e posibil să nu fi fost complet curățată. Listează sesiunile și oprește-o pe cea creată de echipă:
+
+```bash 
+tmux ls
+tmux kill-session -t <session-name>
+```
+
+## Limitări
+
+Agent teams sunt experimentale. Limitări curente de care trebuie să fii conștient:
+
+* **Fără reluare de sesiune cu colegi in-process**: `/resume` și `/rewind` nu restaurează colegii in-process. După reluarea unei sesiuni, liderul poate încerca să trimită mesaje colegilor care nu mai există. Dacă se întâmplă asta, spune-i liderului să lanseze colegi noi.
+* **Statusul sarcinilor poate rămâne în urmă**: colegii uneori nu reușesc să marcheze sarcinile ca finalizate, ceea ce blochează sarcinile dependente. Dacă o sarcină pare blocată, verifică dacă munca este de fapt făcută și actualizează statusul sarcinii manual sau spune-i liderului să preseze colegul.
+* **Oprirea poate fi lentă**: colegii își termină cererea curentă sau apelul de tool înainte de a se opri, ceea ce poate dura.
+* **O singură echipă per sesiune**: un lider poate administra doar o echipă pe rând. Curăță echipa curentă înainte de a porni una nouă.
+* **Fără echipe imbricate**: colegii nu pot lansa propriile echipe sau colegi. Doar liderul poate administra echipa.
+* **Liderul e fix**: sesiunea care creează echipa este liderul pe toată durata ei. Nu poți promova un coleg la lider sau transfera conducerea.
+* **Permisiunile sunt setate la lansare**: toți colegii pornesc cu modul de permisiune al liderului. Poți schimba modurile colegilor individuali după lansare, dar nu poți seta moduri per coleg la momentul lansării.
+* **Split panes necesită tmux sau iTerm2**: modul in-process implicit funcționează în orice terminal. Modul split-pane nu e suportat în terminalul integrat al VS Code, Windows Terminal sau Ghostty.
+
+<Tip>
+  **`CLAUDE.md` funcționează normal**: colegii citesc fișierele `CLAUDE.md` din directorul lor de lucru. Folosește-le pentru a oferi ghidaj specific proiectului tuturor colegilor.
+</Tip>
+
+## Pași următori
+
+Explorează abordări conexe pentru lucru paralel și delegare:
+
+* **Delegare ușoară**: [subagent](/docs/sub-agents) lansează agenți helper pentru cercetare sau verificare în cadrul sesiunii tale, mai potriviți pentru sarcini care nu necesită coordonare între agenți
+* **Sesiuni paralele manuale**: [Git worktrees](/docs/common-workflows#run-parallel-claude-code-sessions-with-git-worktrees) îți permit să rulezi mai multe sesiuni Claude Code tu însuți fără coordonare automată de echipă
+* **Compară abordările**: consultă [comparația subagent vs agent team](/docs/features-overview#compare-similar-features) pentru o detaliere side-by-side

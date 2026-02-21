@@ -1,0 +1,711 @@
+---
+title: "Referință plugin-uri"
+description: "Referință tehnică completă pentru sistemul de plugin-uri Claude Code, incluzând specificații, comenzi CLI și detalii ale componentelor."
+---
+
+<Tip>
+  Vrei să instalezi plugin-uri? Vezi [Descoperă și instalează plugin-uri](/docs/discover-plugins). Pentru crearea plugin-urilor, vezi [Plugin-uri](/docs/plugins). Pentru distribuirea plugin-urilor, vezi [Marketplace-uri de plugin-uri](/docs/plugin-marketplaces).
+</Tip>
+
+Această referință oferă specificații tehnice complete pentru sistemul de plugin-uri Claude Code, incluzând specificații de componente, comenzi CLI și instrumente de development.
+
+Un **plugin** este un director autonom de componente care extinde Claude Code cu funcționalități personalizate. Componentele plugin-ului includ skill-uri, agenți, hook-uri, servere MCP și servere LSP.
+
+## Referință componente plugin
+
+### Skill-uri
+
+Plugin-urile adaugă skill-uri la Claude Code, creând shortcut-uri `/name` pe care tu sau Claude le puteți invoca.
+
+**Locație**: directorul `skills/` sau `commands/` la rădăcina plugin-ului
+
+**Format fișier**: Skill-urile sunt directoare cu `SKILL.md`; comenzile sunt fișiere markdown simple
+
+**Structura skill-ului**:
+
+```
+skills/
+├── pdf-processor/
+│   ├── SKILL.md
+│   ├── reference.md (opțional)
+│   └── scripts/ (opțional)
+└── code-reviewer/
+    └── SKILL.md
+```
+
+**Comportament de integrare**:
+
+* Skill-urile și comenzile sunt descoperite automat când plugin-ul este instalat
+* Claude le poate invoca automat în funcție de contextul task-ului
+* Skill-urile pot include fișiere suport alături de SKILL.md
+
+Pentru detalii complete, vezi [Skill-uri](/docs/skills).
+
+### Agenți
+
+Plugin-urile pot furniza subagenți specializați pentru task-uri specifice pe care Claude îi poate invoca automat când este cazul.
+
+**Locație**: directorul `agents/` la rădăcina plugin-ului
+
+**Format fișier**: Fișiere Markdown care descriu capabilitățile agentului
+
+**Structura agentului**:
+
+```markdown 
+---
+name: agent-name
+description: What this agent specializes in and when Claude should invoke it
+---
+
+Detailed system prompt for the agent describing its role, expertise, and behavior.
+```
+
+**Puncte de integrare**:
+
+* Agenții apar în interfața `/agents`
+* Claude poate invoca agenții automat în funcție de contextul task-ului
+* Agenții pot fi invocați manual de utilizatori
+* Agenții din plugin-uri funcționează alături de agenții built-in ai lui Claude
+
+Pentru detalii complete, vezi [Subagenți](/docs/sub-agents).
+
+### Hook-uri
+
+Plugin-urile pot furniza handlere de evenimente care răspund automat la evenimentele Claude Code.
+
+**Locație**: `hooks/hooks.json` la rădăcina plugin-ului, sau inline în plugin.json
+
+**Format**: Configurare JSON cu matchere de evenimente și acțiuni
+
+**Configurarea hook-urilor**:
+
+```json 
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/scripts/format-code.sh"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+**Evenimente disponibile**:
+
+* `PreToolUse`: Înainte ca Claude să folosească orice tool
+* `PostToolUse`: După ce Claude folosește cu succes orice tool
+* `PostToolUseFailure`: După ce execuția unui tool al lui Claude eșuează
+* `PermissionRequest`: Când este afișat un dialog de permisiune
+* `UserPromptSubmit`: Când utilizatorul trimite un prompt
+* `Notification`: Când Claude Code trimite notificări
+* `Stop`: Când Claude încearcă să se oprească
+* `SubagentStart`: Când un subagent este pornit
+* `SubagentStop`: Când un subagent încearcă să se oprească
+* `SessionStart`: La începutul sesiunilor
+* `SessionEnd`: La sfârșitul sesiunilor
+* `TeammateIdle`: Când un coechipier din echipa de agenți devine inactiv
+* `TaskCompleted`: Când un task este marcat ca finalizat
+* `PreCompact`: Înainte ca istoricul conversației să fie compactat
+
+**Tipuri de hook-uri**:
+
+* `command`: Execută comenzi shell sau script-uri
+* `prompt`: Evaluează un prompt cu un LLM (folosește placeholder-ul `$ARGUMENTS` pentru context)
+* `agent`: Rulează un verificator agentic cu tool-uri pentru task-uri complexe de verificare
+
+### Servere MCP
+
+Plugin-urile pot include servere Model Context Protocol (MCP) pentru a conecta Claude Code cu tool-uri și servicii externe.
+
+**Locație**: `.mcp.json` la rădăcina plugin-ului, sau inline în plugin.json
+
+**Format**: Configurare standard de server MCP
+
+**Configurarea serverului MCP**:
+
+```json 
+{
+  "mcpServers": {
+    "plugin-database": {
+      "command": "${CLAUDE_PLUGIN_ROOT}/servers/db-server",
+      "args": ["--config", "${CLAUDE_PLUGIN_ROOT}/config.json"],
+      "env": {
+        "DB_PATH": "${CLAUDE_PLUGIN_ROOT}/data"
+      }
+    },
+    "plugin-api-client": {
+      "command": "npx",
+      "args": ["@company/mcp-server", "--plugin-mode"],
+      "cwd": "${CLAUDE_PLUGIN_ROOT}"
+    }
+  }
+}
+```
+
+**Comportament de integrare**:
+
+* Serverele MCP ale plugin-ului pornesc automat când plugin-ul este activat
+* Serverele apar ca tool-uri MCP standard în toolkit-ul lui Claude
+* Capabilitățile serverului se integrează perfect cu tool-urile existente ale lui Claude
+* Serverele plugin-ului pot fi configurate independent de serverele MCP ale utilizatorului
+
+### Servere LSP
+
+<Tip>
+  Vrei să folosești plugin-uri LSP? Instalează-le din marketplace-ul oficial: caută „lsp" în tab-ul Discover din `/plugin`. Această secțiune documentează cum se creează plugin-uri LSP pentru limbaje neacoperite de marketplace-ul oficial.
+</Tip>
+
+Plugin-urile pot furniza servere [Language Server Protocol](https://microsoft.github.io/language-server-protocol/) (LSP) pentru a oferi lui Claude code intelligence în timp real în timp ce lucrează pe codebase-ul tău.
+
+Integrarea LSP oferă:
+
+* **Diagnostice instant**: Claude vede erorile și avertismentele imediat după fiecare editare
+* **Navigare cod**: go to definition, find references și informații hover
+* **Suport pentru limbaj**: informații de tip și documentație pentru simbolurile de cod
+
+**Locație**: `.lsp.json` la rădăcina plugin-ului, sau inline în `plugin.json`
+
+**Format**: Configurare JSON care mapează numele serverelor de limbaj la configurările lor
+
+**Formatul fișierului `.lsp.json`**:
+
+```json 
+{
+  "go": {
+    "command": "gopls",
+    "args": ["serve"],
+    "extensionToLanguage": {
+      ".go": "go"
+    }
+  }
+}
+```
+
+**Inline în `plugin.json`**:
+
+```json 
+{
+  "name": "my-plugin",
+  "lspServers": {
+    "go": {
+      "command": "gopls",
+      "args": ["serve"],
+      "extensionToLanguage": {
+        ".go": "go"
+      }
+    }
+  }
+}
+```
+
+**Câmpuri obligatorii:**
+
+| Câmp                  | Descriere                                    |
+| :-------------------- | :------------------------------------------- |
+| `command`             | Binarul LSP de executat (trebuie să fie în PATH) |
+| `extensionToLanguage` | Mapează extensiile de fișier la identificatorii de limbaj |
+
+**Câmpuri opționale:**
+
+| Câmp                    | Descriere                                                 |
+| :---------------------- | :-------------------------------------------------------- |
+| `args`                  | Argumente de linie de comandă pentru serverul LSP         |
+| `transport`             | Transport de comunicare: `stdio` (implicit) sau `socket`  |
+| `env`                   | Variabile de mediu de setat la pornirea serverului        |
+| `initializationOptions` | Opțiuni transmise serverului în timpul inițializării      |
+| `settings`              | Setări transmise prin `workspace/didChangeConfiguration`  |
+| `workspaceFolder`       | Calea folderului workspace pentru server                  |
+| `startupTimeout`        | Timp maxim de așteptare pentru pornirea serverului (milisecunde) |
+| `shutdownTimeout`       | Timp maxim de așteptare pentru oprirea corectă (milisecunde) |
+| `restartOnCrash`        | Dacă să repornească automat serverul dacă se blochează   |
+| `maxRestarts`           | Numărul maxim de încercări de repornire înainte de a renunța |
+
+<Warning>
+  **Trebuie să instalezi separat binarul language server.** Plugin-urile LSP configurează modul în care Claude Code se conectează la un language server, dar nu includ serverul în sine. Dacă vezi `Executable not found in $PATH` în tab-ul Errors din `/plugin`, instalează binarul necesar pentru limbajul tău.
+</Warning>
+
+**Plugin-uri LSP disponibile:**
+
+| Plugin           | Language server            | Comandă de instalare                                                                       |
+| :--------------- | :------------------------- | :----------------------------------------------------------------------------------------- |
+| `pyright-lsp`    | Pyright (Python)           | `pip install pyright` sau `npm install -g pyright`                                         |
+| `typescript-lsp` | TypeScript Language Server | `npm install -g typescript-language-server typescript`                                     |
+| `rust-lsp`       | rust-analyzer              | [Vezi instalarea rust-analyzer](https://rust-analyzer.github.io/manual.html#installation)  |
+
+Instalează mai întâi language server-ul, apoi instalează plugin-ul din marketplace.
+
+***
+
+## Scope-uri de instalare a plugin-urilor
+
+Când instalezi un plugin, alegi un **scope** care determină unde este disponibil plugin-ul și cine altcineva îl poate folosi:
+
+| Scope     | Fișier setări                 | Caz de utilizare                                         |
+| :-------- | :---------------------------- | :------------------------------------------------------- |
+| `user`    | `~/.claude/settings.json`     | Plugin-uri personale disponibile în toate proiectele (implicit) |
+| `project` | `.claude/settings.json`       | Plugin-uri de echipă distribuite prin controlul versiunilor |
+| `local`   | `.claude/settings.local.json` | Plugin-uri specifice proiectului, ignorate de git        |
+| `managed` | `managed-settings.json`       | Plugin-uri administrate (doar citire, doar actualizare)  |
+
+Plugin-urile folosesc același sistem de scope-uri ca și celelalte configurări Claude Code. Pentru instrucțiuni de instalare și flag-uri de scope, vezi [Instalează plugin-uri](/docs/discover-plugins#install-plugins). Pentru o explicație completă a scope-urilor, vezi [Scope-uri de configurare](/docs/settings#configuration-scopes).
+
+***
+
+## Schema manifestului plugin-ului
+
+Fișierul `.claude-plugin/plugin.json` definește metadatele și configurarea plugin-ului tău. Această secțiune documentează toate câmpurile și opțiunile suportate.
+
+Manifestul este opțional. Dacă este omis, Claude Code descoperă automat componentele în [locațiile implicite](#file-locations-reference) și derivă numele plugin-ului din numele directorului. Folosește un manifest când trebuie să furnizezi metadate sau căi personalizate pentru componente.
+
+### Schema completă
+
+```json 
+{
+  "name": "plugin-name",
+  "version": "1.2.0",
+  "description": "Brief plugin description",
+  "author": {
+    "name": "Author Name",
+    "email": "author@example.com",
+    "url": "https://github.com/author"
+  },
+  "homepage": "https://docs.example.com/plugin",
+  "repository": "https://github.com/author/plugin",
+  "license": "MIT",
+  "keywords": ["keyword1", "keyword2"],
+  "commands": ["./custom/commands/special.md"],
+  "agents": "./custom/agents/",
+  "skills": "./custom/skills/",
+  "hooks": "./config/hooks.json",
+  "mcpServers": "./mcp-config.json",
+  "outputStyles": "./styles/",
+  "lspServers": "./.lsp.json"
+}
+```
+
+### Câmpuri obligatorii
+
+Dacă incluzi un manifest, `name` este singurul câmp obligatoriu.
+
+| Câmp   | Tip    | Descriere                                 | Exemplu              |
+| :----- | :----- | :---------------------------------------- | :------------------- |
+| `name` | string | Identificator unic (kebab-case, fără spații) | `"deployment-tools"` |
+
+Acest nume este folosit pentru namespace-ul componentelor. De exemplu, în UI,
+agentul `agent-creator` pentru plugin-ul cu numele `plugin-dev` va apărea ca
+`plugin-dev:agent-creator`.
+
+### Câmpuri de metadate
+
+| Câmp          | Tip    | Descriere                                                                                                                   | Exemplu                                            |
+| :------------ | :----- | :-------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------- |
+| `version`     | string | Versiune semantică. Dacă este setată și în intrarea din marketplace, `plugin.json` are prioritate. Trebuie setată doar într-un singur loc. | `"2.1.0"`                                          |
+| `description` | string | Explicație scurtă a scopului plugin-ului                                                                                    | `"Deployment automation tools"`                    |
+| `author`      | object | Informații despre autor                                                                                                     | `{"name": "Dev Team", "email": "dev@company.com"}` |
+| `homepage`    | string | URL documentație                                                                                                            | `"https://docs.example.com"`                       |
+| `repository`  | string | URL cod sursă                                                                                                               | `"https://github.com/user/plugin"`                 |
+| `license`     | string | Identificator licență                                                                                                       | `"MIT"`, `"Apache-2.0"`                            |
+| `keywords`    | array  | Etichete pentru descoperire                                                                                                 | `["deployment", "ci-cd"]`                          |
+
+### Câmpuri de căi ale componentelor
+
+| Câmp           | Tip                   | Descriere                                                                                                                                             | Exemplu                                |
+| :------------- | :-------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------- |
+| `commands`     | string\|array         | Fișiere/directoare suplimentare de comenzi                                                                                                            | `"./custom/cmd.md"` sau `["./cmd1.md"]` |
+| `agents`       | string\|array         | Fișiere suplimentare de agenți                                                                                                                        | `"./custom/agents/reviewer.md"`        |
+| `skills`       | string\|array         | Directoare suplimentare de skill-uri                                                                                                                  | `"./custom/skills/"`                   |
+| `hooks`        | string\|array\|object | Căi de configurare hook-uri sau configurare inline                                                                                                    | `"./my-extra-hooks.json"`              |
+| `mcpServers`   | string\|array\|object | Căi de configurare MCP sau configurare inline                                                                                                         | `"./my-extra-mcp-config.json"`         |
+| `outputStyles` | string\|array         | Fișiere/directoare suplimentare de stiluri de output                                                                                                  | `"./styles/"`                          |
+| `lspServers`   | string\|array\|object | Configurări [Language Server Protocol](https://microsoft.github.io/language-server-protocol/) pentru code intelligence (go to definition, find references, etc.) | `"./.lsp.json"`                        |
+
+### Reguli de comportament al căilor
+
+**Important**: Căile personalizate suplimentează directoarele implicite - nu le înlocuiesc.
+
+* Dacă `commands/` există, este încărcat pe lângă căile personalizate de comenzi
+* Toate căile trebuie să fie relative la rădăcina plugin-ului și să înceapă cu `./`
+* Comenzile din căi personalizate folosesc aceleași reguli de denumire și namespace
+* Se pot specifica mai multe căi ca array-uri pentru flexibilitate
+
+**Exemple de căi**:
+
+```json 
+{
+  "commands": [
+    "./specialized/deploy.md",
+    "./utilities/batch-process.md"
+  ],
+  "agents": [
+    "./custom-agents/reviewer.md",
+    "./custom-agents/tester.md"
+  ]
+}
+```
+
+### Variabile de mediu
+
+**`${CLAUDE_PLUGIN_ROOT}`**: Conține calea absolută către directorul plugin-ului tău. Folosește-o în hook-uri, servere MCP și script-uri pentru a asigura căi corecte indiferent de locația de instalare.
+
+```json 
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/scripts/process.sh"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+***
+
+## Cache-ul plugin-urilor și rezolvarea fișierelor
+
+Plugin-urile sunt specificate în două moduri:
+
+* Prin `claude --plugin-dir`, pe durata unei sesiuni.
+* Printr-un marketplace, instalate pentru sesiuni viitoare.
+
+Din motive de securitate și verificare, Claude Code copiază plugin-urile din *marketplace* în **cache-ul local de plugin-uri** al utilizatorului (`~/.claude/plugins/cache`) în loc să le folosească direct. Înțelegerea acestui comportament este importantă când dezvolți plugin-uri care referențiază fișiere externe.
+
+### Limitări de traversare a căilor
+
+Plugin-urile instalate nu pot referenția fișiere din afara directorului lor. Căile care traversează în afara rădăcinii plugin-ului (precum `../shared-utils`) nu vor funcționa după instalare deoarece acele fișiere externe nu sunt copiate în cache.
+
+### Lucrul cu dependențe externe
+
+Dacă plugin-ul tău trebuie să acceseze fișiere din afara directorului său, poți crea link-uri simbolice către fișierele externe în directorul plugin-ului. Link-urile simbolice sunt respectate în timpul procesului de copiere:
+
+```bash 
+# În interiorul directorului plugin-ului
+ln -s /path/to/shared-utils ./shared-utils
+```
+
+Conținutul referit prin link simbolic va fi copiat în cache-ul plugin-ului. Aceasta oferă flexibilitate menținând beneficiile de securitate ale sistemului de cache.
+
+***
+
+## Structura directoarelor plugin-ului
+
+### Layout-ul standard al plugin-ului
+
+Un plugin complet urmează această structură:
+
+```
+enterprise-plugin/
+├── .claude-plugin/           # Director de metadate (opțional)
+│   └── plugin.json             # manifestul plugin-ului
+├── commands/                 # Locația implicită a comenzilor
+│   ├── status.md
+│   └── logs.md
+├── agents/                   # Locația implicită a agenților
+│   ├── security-reviewer.md
+│   ├── performance-tester.md
+│   └── compliance-checker.md
+├── skills/                   # Agent Skills
+│   ├── code-reviewer/
+│   │   └── SKILL.md
+│   └── pdf-processor/
+│       ├── SKILL.md
+│       └── scripts/
+├── hooks/                    # Configurări hook-uri
+│   ├── hooks.json           # Configurare principală hook-uri
+│   └── security-hooks.json  # Hook-uri suplimentare
+├── settings.json            # Setări implicite pentru plugin
+├── .mcp.json                # Definiții servere MCP
+├── .lsp.json                # Configurări servere LSP
+├── scripts/                 # Script-uri hook și utilitare
+│   ├── security-scan.sh
+│   ├── format-code.py
+│   └── deploy.js
+├── LICENSE                  # Fișier licență
+└── CHANGELOG.md             # Istoricul versiunilor
+```
+
+<Warning>
+  Directorul `.claude-plugin/` conține fișierul `plugin.json`. Toate celelalte directoare (commands/, agents/, skills/, hooks/) trebuie să fie la rădăcina plugin-ului, nu în interiorul `.claude-plugin/`.
+</Warning>
+
+### Referință locații fișiere
+
+| Componentă      | Locație implicită            | Scop                                                                                                                      |
+| :-------------- | :--------------------------- | :------------------------------------------------------------------------------------------------------------------------ |
+| **Manifest**    | `.claude-plugin/plugin.json` | Metadatele și configurarea plugin-ului (opțional)                                                                         |
+| **Comenzi**     | `commands/`                  | Fișiere Markdown de skill-uri (legacy; folosește `skills/` pentru skill-uri noi)                                           |
+| **Agenți**      | `agents/`                    | Fișiere Markdown de subagenți                                                                                             |
+| **Skill-uri**   | `skills/`                    | Skill-uri cu structura `<name>/SKILL.md`                                                                                  |
+| **Hook-uri**    | `hooks/hooks.json`           | Configurarea hook-urilor                                                                                                  |
+| **Servere MCP** | `.mcp.json`                  | Definiții servere MCP                                                                                                     |
+| **Servere LSP** | `.lsp.json`                  | Configurări language server                                                                                               |
+| **Setări**      | `settings.json`              | Configurare implicită aplicată când plugin-ul este activat. Doar setările [`agent`](/docs/sub-agents) sunt suportate momentan |
+
+***
+
+## Referință comenzi CLI
+
+Claude Code oferă comenzi CLI pentru gestionarea non-interactivă a plugin-urilor, utile pentru scripting și automatizare.
+
+### plugin install
+
+Instalează un plugin din marketplace-urile disponibile.
+
+```bash 
+claude plugin install <plugin> [options]
+```
+
+**Argumente:**
+
+* `<plugin>`: Numele plugin-ului sau `plugin-name@marketplace-name` pentru un marketplace specific
+
+**Opțiuni:**
+
+| Opțiune               | Descriere                                         | Implicit |
+| :-------------------- | :------------------------------------------------ | :------ |
+| `-s, --scope <scope>` | Scope-ul instalării: `user`, `project` sau `local` | `user`  |
+| `-h, --help`          | Afișează ajutor pentru comandă                    |         |
+
+Scope-ul determină în ce fișier de setări este adăugat plugin-ul instalat. De exemplu, --scope project scrie în `enabledPlugins` din .claude/settings.json, făcând plugin-ul disponibil tuturor celor care clonează repository-ul proiectului.
+
+**Exemple:**
+
+```bash 
+# Instalare în scope-ul user (implicit)
+claude plugin install formatter@my-marketplace
+
+# Instalare în scope-ul project (distribuit echipei)
+claude plugin install formatter@my-marketplace --scope project
+
+# Instalare în scope-ul local (ignorat de git)
+claude plugin install formatter@my-marketplace --scope local
+```
+
+### plugin uninstall
+
+Elimină un plugin instalat.
+
+```bash 
+claude plugin uninstall <plugin> [options]
+```
+
+**Argumente:**
+
+* `<plugin>`: Numele plugin-ului sau `plugin-name@marketplace-name`
+
+**Opțiuni:**
+
+| Opțiune               | Descriere                                           | Implicit |
+| :-------------------- | :-------------------------------------------------- | :------ |
+| `-s, --scope <scope>` | Dezinstalare din scope-ul: `user`, `project` sau `local` | `user`  |
+| `-h, --help`          | Afișează ajutor pentru comandă                      |         |
+
+**Aliasuri:** `remove`, `rm`
+
+### plugin enable
+
+Activează un plugin dezactivat.
+
+```bash 
+claude plugin enable <plugin> [options]
+```
+
+**Argumente:**
+
+* `<plugin>`: Numele plugin-ului sau `plugin-name@marketplace-name`
+
+**Opțiuni:**
+
+| Opțiune               | Descriere                                      | Implicit |
+| :-------------------- | :--------------------------------------------- | :------ |
+| `-s, --scope <scope>` | Scope-ul de activare: `user`, `project` sau `local` | `user`  |
+| `-h, --help`          | Afișează ajutor pentru comandă                 |         |
+
+### plugin disable
+
+Dezactivează un plugin fără a-l dezinstala.
+
+```bash 
+claude plugin disable <plugin> [options]
+```
+
+**Argumente:**
+
+* `<plugin>`: Numele plugin-ului sau `plugin-name@marketplace-name`
+
+**Opțiuni:**
+
+| Opțiune               | Descriere                                       | Implicit |
+| :-------------------- | :---------------------------------------------- | :------ |
+| `-s, --scope <scope>` | Scope-ul de dezactivare: `user`, `project` sau `local` | `user`  |
+| `-h, --help`          | Afișează ajutor pentru comandă                  |         |
+
+### plugin update
+
+Actualizează un plugin la ultima versiune.
+
+```bash 
+claude plugin update <plugin> [options]
+```
+
+**Argumente:**
+
+* `<plugin>`: Numele plugin-ului sau `plugin-name@marketplace-name`
+
+**Opțiuni:**
+
+| Opțiune               | Descriere                                                 | Implicit |
+| :-------------------- | :-------------------------------------------------------- | :------ |
+| `-s, --scope <scope>` | Scope-ul de actualizare: `user`, `project`, `local` sau `managed` | `user`  |
+| `-h, --help`          | Afișează ajutor pentru comandă                            |         |
+
+***
+
+## Instrumente de troubleshooting și development
+
+### Comenzi de troubleshooting
+
+Folosește `claude --debug` (sau `/debug` în TUI) pentru a vedea detaliile de încărcare a plugin-urilor:
+
+Aceasta arată:
+
+* Ce plugin-uri sunt încărcate
+* Orice erori în manifestele plugin-urilor
+* Înregistrarea comenzilor, agenților și hook-urilor
+* Inițializarea serverelor MCP
+
+### Probleme frecvente
+
+| Problemă                            | Cauză                           | Soluție                                                                           |
+| :---------------------------------- | :------------------------------ | :-------------------------------------------------------------------------------- |
+| Plugin-ul nu se încarcă             | `plugin.json` invalid           | Validează sintaxa JSON cu `claude plugin validate` sau `/plugin validate`          |
+| Comenzile nu apar                   | Structură de directoare greșită | Asigură-te că `commands/` este la rădăcină, nu în `.claude-plugin/`               |
+| Hook-urile nu se declanșează        | Script-ul nu este executabil    | Rulează `chmod +x script.sh`                                                      |
+| Serverul MCP eșuează               | Lipsă `${CLAUDE_PLUGIN_ROOT}`   | Folosește variabila pentru toate căile plugin-ului                                 |
+| Erori de cale                       | Căi absolute folosite           | Toate căile trebuie să fie relative și să înceapă cu `./`                         |
+| LSP `Executable not found in $PATH` | Language server-ul nu este instalat | Instalează binarul (ex. `npm install -g typescript-language-server typescript`)   |
+
+### Exemple de mesaje de eroare
+
+**Erori de validare a manifestului**:
+
+* `Invalid JSON syntax: Unexpected token } in JSON at position 142`: verifică virgulele lipsă, virgulele în plus sau string-urile fără ghilimele
+* `Plugin has an invalid manifest file at .claude-plugin/plugin.json. Validation errors: name: Required`: un câmp obligatoriu lipsește
+* `Plugin has a corrupt manifest file at .claude-plugin/plugin.json. JSON parse error: ...`: eroare de sintaxă JSON
+
+**Erori de încărcare a plugin-ului**:
+
+* `Warning: No commands found in plugin my-plugin custom directory: ./cmds. Expected .md files or SKILL.md in subdirectories.`: calea de comenzi există dar nu conține fișiere de comenzi valide
+* `Plugin directory not found at path: ./plugins/my-plugin. Check that the marketplace entry has the correct path.`: calea `source` din marketplace.json indică un director inexistent
+* `Plugin my-plugin has conflicting manifests: both plugin.json and marketplace entry specify components.`: elimină definițiile duplicate ale componentelor sau elimină `strict: false` din intrarea marketplace-ului
+
+### Diagnosticarea hook-urilor
+
+**Script-ul hook-ului nu se execută**:
+
+1. Verifică dacă script-ul este executabil: `chmod +x ./scripts/your-script.sh`
+2. Verifică linia shebang: Prima linie trebuie să fie `#!/bin/bash` sau `#!/usr/bin/env bash`
+3. Verifică dacă calea folosește `${CLAUDE_PLUGIN_ROOT}`: `"command": "${CLAUDE_PLUGIN_ROOT}/scripts/your-script.sh"`
+4. Testează script-ul manual: `./scripts/your-script.sh`
+
+**Hook-ul nu se declanșează la evenimentele așteptate**:
+
+1. Verifică dacă numele evenimentului este corect (sensibil la majuscule): `PostToolUse`, nu `postToolUse`
+2. Verifică dacă pattern-ul matcher se potrivește cu tool-urile tale: `"matcher": "Write|Edit"` pentru operații cu fișiere
+3. Confirmă că tipul hook-ului este valid: `command`, `prompt` sau `agent`
+
+### Diagnosticarea serverelor MCP
+
+**Serverul nu pornește**:
+
+1. Verifică dacă comanda există și este executabilă
+2. Verifică dacă toate căile folosesc variabila `${CLAUDE_PLUGIN_ROOT}`
+3. Verifică logurile serverului MCP: `claude --debug` arată erorile de inițializare
+4. Testează serverul manual în afara Claude Code
+
+**Tool-urile serverului nu apar**:
+
+1. Asigură-te că serverul este configurat corect în `.mcp.json` sau `plugin.json`
+2. Verifică dacă serverul implementează corect protocolul MCP
+3. Verifică dacă există timeout-uri de conexiune în output-ul de debug
+
+### Greșeli de structură a directoarelor
+
+**Simptome**: Plugin-ul se încarcă dar componentele (comenzi, agenți, hook-uri) lipsesc.
+
+**Structură corectă**: Componentele trebuie să fie la rădăcina plugin-ului, nu în interiorul `.claude-plugin/`. Doar `plugin.json` aparține `.claude-plugin/`.
+
+```
+my-plugin/
+├── .claude-plugin/
+│   └── plugin.json      ← Doar manifestul aici
+├── commands/            ← La nivel rădăcină
+├── agents/              ← La nivel rădăcină
+└── hooks/               ← La nivel rădăcină
+```
+
+Dacă componentele tale sunt în `.claude-plugin/`, mută-le la rădăcina plugin-ului.
+
+**Checklist de troubleshooting**:
+
+1. Rulează `claude --debug` și caută mesajele „loading plugin"
+2. Verifică dacă fiecare director de componente este listat în output-ul de debug
+3. Verifică dacă permisiunile fișierelor permit citirea fișierelor plugin-ului
+
+***
+
+## Referință distribuție și versionare
+
+### Gestionarea versiunilor
+
+Urmează semantic versioning pentru release-urile de plugin-uri:
+
+```json 
+{
+  "name": "my-plugin",
+  "version": "2.1.0"
+}
+```
+
+**Format versiune**: `MAJOR.MINOR.PATCH`
+
+* **MAJOR**: Modificări incompatibile (schimbări incompatibile de API)
+* **MINOR**: Feature-uri noi (adăugiri backward-compatible)
+* **PATCH**: Corecții de buguri (remedieri backward-compatible)
+
+**Bune practici**:
+
+* Începe la `1.0.0` pentru primul release stabil
+* Actualizează versiunea în `plugin.json` înainte de a distribui modificări
+* Documentează schimbările într-un fișier `CHANGELOG.md`
+* Folosește versiuni pre-release precum `2.0.0-beta.1` pentru testare
+
+<Warning>
+  Claude Code folosește versiunea pentru a determina dacă să actualizeze plugin-ul tău. Dacă modifici codul plugin-ului dar nu incrementezi versiunea în `plugin.json`, utilizatorii existenți nu vor vedea modificările din cauza cache-ului.
+
+  Dacă plugin-ul tău este într-un director [marketplace](/docs/plugin-marketplaces), poți gestiona versiunea prin `marketplace.json` și poți omite câmpul `version` din `plugin.json`.
+</Warning>
+
+***
+
+## Vezi și
+
+* [Plugin-uri](/docs/plugins) - Tutoriale și utilizare practică
+* [Marketplace-uri de plugin-uri](/docs/plugin-marketplaces) - Crearea și gestionarea marketplace-urilor
+* [Skill-uri](/docs/skills) - Detalii dezvoltare skill-uri
+* [Subagenți](/docs/sub-agents) - Configurarea și capabilitățile agenților
+* [Hook-uri](/docs/hooks) - Gestionarea evenimentelor și automatizare
+* [MCP](/docs/mcp) - Integrarea tool-urilor externe
+* [Setări](/docs/settings) - Opțiuni de configurare pentru plugin-uri
